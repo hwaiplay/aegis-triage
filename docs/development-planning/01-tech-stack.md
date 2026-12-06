@@ -11,7 +11,8 @@
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 | 적용 |
 | ORM | Spring Data JPA·Hibernate | 출처·이벤트·상태 이력·지문 그룹 Entity/Repository 각각 4개, 실제 MySQL 매핑/저장 검증 완료 |
 | DB 연결 | MySQL Connector/J·HikariCP | Mac mini MySQL 8.4.11의 전용 개발/테스트 DB, db 프로필 연결·Hibernate validate·JPA 저장/조회·롤백·UTC 검증 완료 |
-| 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | 기본 39개, 별도 MySQL 통합 36개·build 통과. 범위는 [3a 기록](11-task-3a-context.md) |
+| 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | 3b 추가 후 기본 64개·build 독립 로컬 통과. 별도 MySQL 36개는 기존 [3a 기록](11-task-3a-context.md)과 해당 커밋의 CI 결과로 구분. [3b 기록](13-task-3b-output.md) |
+| 분석 출력 검증 | networknt JSON Schema Validator 3.0.9, 고정 로컬 v1 스키마 | 실제 전달 근거·논리 액션/대상·정제 DTO·보정/폴백 순수 계약 검증. Jackson은 기존 BOM 3.1.5, 실제 모델/분석 작업·DB 결과 저장 미연결 |
 | 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1 보존·V2 신규/승격·개발/테스트 적용/validate 완료. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
 | 검증 CI | GitHub Actions·일회용 MySQL 서비스 | main push 최초 실행에서 기본 test/build·별도 integrationTest·로그/보고서 보관 확인. 대상 SHA와 범위는 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록). 필수 검사·PR 승인 설정은 미적용 |
@@ -28,7 +29,7 @@ JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성
 
 ## 기능 도입 시 적용할 기준
 
-Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합 테스트를 실행했습니다. 명령·설정·범위는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. Jakarta Bean Validation은 Task 2b의 입력·@ConfigurationProperties 검증에 도입했습니다. Jackson 3은 MVC 스타터의 기존 의존성을 사용합니다. Task 3a는 기존 Jackson/마스킹/fp1 판독을 재사용하며 핵심 근거 보존을 기존 접수/DB 저장에 연결했습니다. 내부 필드는 조회에서 숨기고 실제 MySQL/재시작·기존 API 호환을 검증했습니다. 컨텍스트 선택은 순수 계약이며 분석 작업/모델에는 연결하지 않았습니다. 새 의존성은 추가하지 않았고 Spring RestClient·Testcontainers도 아직 없습니다.
+Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합 테스트를 실행했습니다. 명령·설정·범위는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. Jakarta Bean Validation은 Task 2b의 입력·@ConfigurationProperties 검증에 도입했습니다. Jackson 3은 MVC 스타터의 기존 의존성을 사용합니다. Task 3a는 기존 Jackson/마스킹/fp1 판독을 재사용하며 핵심 근거 보존을 기존 접수/DB 저장에 연결했습니다. 내부 필드는 조회에서 숨기고 실제 MySQL/재시작·기존 API 호환을 검증했습니다. 컨텍스트 선택은 순수 계약이며 분석 작업/모델에는 연결하지 않았습니다. Task 3b는 networknt JSON Schema Validator 3.0.9를 추가해 고정 로컬 v1 스키마·실제 근거/대상·정제 DTO·보정/폴백을 검증합니다. Jackson은 기존 BOM의 3.1.5를 유지하며 YAML 모듈은 제외했습니다. [Task 3b 기록](13-task-3b-output.md)을 따르고 실제 모델/결과 저장에는 연결하지 않았습니다. Spring RestClient·제공자 SDK·Testcontainers는 아직 없습니다.
 
 사다리 운영만 수집, 출처별 헤더 Webhook API Key·단일 운영자/내부 접근, MySQL 8.x·개발/테스트 DB 분리, 600초 중복 억제·정제 업무 이력 30일 기준은 문서 정책으로 확정했습니다. 구체적인 기산점/입력 상한과 [DB 최소 설계](06-task-2a-database-design.md)는 SPEC/POLICY를 따르며 인증·입력 제한·마스킹·접수/조회·같은 전송 ID 멱등성은 Task 2b에 구현했고 지문 fp1/600초/집계는 Task 2c에서 구현·검증했습니다. 삭제 배치는 미구현입니다. 개발/테스트 DB 호스트는 Mac mini, MySQL은 8.4.11 고정 다이제스트로 확인했습니다. 수동 V1을 신규 적용 스키마와 대조해 Flyway 버전 1 기준선에 편입했습니다. [DB 운영 기록](07-mac-mini-database.md)을 따릅니다. 단일 운영자 조회는 별도 Bearer 해시 검증을 사용하며 상세 실행 설정은 [Task 2b](09-task-2b-intake.md)를 따릅니다. 지문 설정·V2·테스트 실행은 [Task 2c](10-task-2c-fingerprint.md)를 따릅니다. 실제 수집 키 등록/사다리 연동·AI 제공자/모델/SDK·작업 실행 방식·운영 배포·백업 세부는 각 단계 도입 전에 정합니다. 로파이의 OAuth·유튜브·미디어·Mac mini 정책을 이 프로젝트에 자동 적용하지 않습니다.
 

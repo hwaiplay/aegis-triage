@@ -1,7 +1,7 @@
 # aegis-triage SPEC
 
 작성일: 2026년 12월 5일
-문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 핵심 근거 보존의 접수/DB 연결·조회 비노출·재시작까지 검증했습니다. 분석 호출·승인 API는 미구현입니다.
+문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 핵심 근거 보존의 접수/DB 연결·조회 비노출·재시작까지 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 호출·결과 저장·승인 API는 미구현입니다.
 
 ## 1. 목적과 현재 범위
 
@@ -17,7 +17,7 @@
 | --- | --- |
 | Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
 | Task 2: 완료 | 2a 저장 기반·2b 인증/정제 접수·2c fp1/V2/600초 집계 검증 완료 |
-| Task 3: 진행 중 | 3a 순수 계약·핵심 근거 접수/저장/조회 호환 검증 완료 → 3b 출력/폴백 규칙 → 3c 호출·영속 처리 |
+| Task 3: 진행 중 | 3a 순수 계약·핵심 근거 접수/저장/조회 호환, 3b 출력·보정/폴백 순수 계약 → 3c 실제 호출·영속 처리. 세부 검증은 각 구현 기록 기준 |
 | Task 4: 이후 구현 | 사람에게 전달: 4a 승인 대기 구성 → 4b Slack 전달 |
 | Task 5: 이후 구현 | 승인된 변경 실행: 5a 결정 API → 5b 액션 어댑터 → 5c 실행 인계·복구 |
 
@@ -75,7 +75,7 @@
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 |
 | 영속성 | Spring Data JPA·Hibernate. Task 2a 3개와 Task 2c 지문 그룹을 더해 Entity/Repository 각각 4개·MySQL 검증 |
 | DB 드라이버·풀 | MySQL Connector/J·HikariCP. db 프로필·Hibernate validate·실제 저장/조회 검증 완료 |
-| 테스트 | Task 3a 순수 계약을 더해 기본 39개·별도 MySQL 통합 36개·build 통과. 범위는 [3a 기록](docs/development-planning/11-task-3a-context.md) 참조 |
+| 테스트 | Task 3b 추가 후 기본 64개·build 독립 로컬 통과. MySQL 36개는 기존 3a 검증과 변경 커밋 CI를 구분. 범위는 [3b 기록](docs/development-planning/13-task-3b-output.md) 참조 |
 | 로그 | Spring Boot 기본 SLF4J·Logback 구성 |
 | 기본 수신 주소 | 127.0.0.1:8080, SERVER_PORT로 포트 변경 |
 | 공통 영속성 설정 | spring.jpa.open-in-view=false, spring.jpa.hibernate.ddl-auto=validate, Hibernate JDBC 시간대 UTC. local에서는 DB를 사용하지 않음 |
@@ -342,7 +342,7 @@ Task 2c의 활성 구간은 서버 UTC T0 기준 [T0,T0+600초)이며 599.999999
 
 ### 6.2 LLM 구조화 출력
 
-아래 JSON은 LLM 출력 계약 초안입니다. 서버가 설정한 제공자·모델로 생성하며 모델에 DB 상태·승인자·Slack 대상 결정권을 주지 않습니다.
+아래 JSON은 v1 LLM 출력 검증 계약의 합성 예시입니다. 실제 모델 연결은 Task 3c 범위이며 서버가 설정한 제공자·모델로 생성합니다. 모델에 DB 상태·승인자·Slack 대상 결정권을 주지 않습니다.
 
 ```json
 {
@@ -373,9 +373,11 @@ Task 2c의 활성 구간은 서버 UTC T0 기준 [T0,T0+600초)이며 599.999999
 }
 ```
 
-필수 필드는 schemaVersion·summary·severity·rootCause·evidence·suggestedAction·confidence이며 정확한 타입·허용값·길이·배열/응답 크기 상한을 버전 있는 JSON 스키마로 검증합니다. severity는 LOW/MEDIUM/HIGH/CRITICAL, confidence는 0~1 범위의 숫자로 검증하는 초안입니다. confidence는 모델의 추정값이며 자동 승인 근거로 사용하지 않습니다. suggestedAction이 안전하게 정해지지 않으면 값을 꾸며내지 않고 수동 검토 폴백으로 처리합니다. recommendations는 길이·개수가 제한된 선택 필드입니다. 세부 정책은 [POLICY.md](POLICY.md)를 따릅니다.
+필수 필드는 schemaVersion·summary·severity·rootCause·evidence·suggestedAction·confidence이며 정확한 타입·허용값·길이·배열/응답 크기 상한을 버전 있는 JSON 스키마로 검증합니다. v1은 severity=LOW/MEDIUM/HIGH/CRITICAL, confidence=0~1의 유한한 JSON 숫자입니다. confidence는 모델의 추정값이며 자동 승인 근거로 사용하지 않습니다. suggestedAction이 안전하게 정해지지 않으면 값을 꾸며내지 않고 수동 검토 폴백으로 처리합니다. recommendations는 길이·개수가 제한된 선택 필드입니다. Task 3b의 확정 계약과 구현/검증 상태는 [출력 검증 기록](docs/development-planning/13-task-3b-output.md), 정책은 [POLICY.md](POLICY.md)를 따릅니다.
 
-CREATE_ISSUE는 후속 액션의 예시이며 특정 이슈 제공자·API를 채택한 상태가 아닙니다. 허용 논리 액션·대상 참조·인자 스키마는 Task 3b에서 먼저 확정하고 대역으로 검증합니다. 실제 제공자·자격 증명·실행 어댑터는 Task 5b에서 선택·연결하며, 제공자 연동이 없다는 이유로 입력을 무검증 통과시키지 않습니다. 가이드 ID·버전·절과 프레임 인덱스가 실제 전달한 컨텍스트에 존재하는지 검증하고 허용되지 않은 필드·액션·대상을 거절합니다.
+Task 3b의 논리 액션은 CREATE_ISSUE 한 종류로 한정하며 parameters는 title·description만 허용합니다. targetRef는 호출자가 서버에서 구성한 허용 목록과 대조하고 빈 목록은 전체 거부합니다. 이는 특정 이슈 제공자·실제 운영 대상·API의 채택이 아닙니다. 실제 제공자·자격 증명·실행 어댑터는 Task 5b에서 선택·연결하며, 제공자 연동이 없다는 이유로 입력을 무검증 통과시키지 않습니다.
+
+v1 evidence는 stackFrameIndexes 외에 causeIndexes와 httpLocation을 선택 참조로 허용합니다. 프레임·원인은 3a의 실제 전달 배열 인덱스, 가이드는 전달한 guideId·revision·sectionId 조합, HTTP 위치는 전달한 method·route와 정확히 대조합니다. 근거 객체마다 참조 종류 하나 이상이 필요하며 미전달 근거·임의 필드·액션·대상은 거절합니다. 이는 프레임 없는 원인 메시지와 예외 없는 HTTP 오류를 3a 계약 안에서 검증하는 구체화이며 LLM 호출·상태 전이를 추가하는 API 변경은 아닙니다.
 
 ### 6.3 승인 대기 이벤트 조회
 
@@ -575,7 +577,7 @@ Task 4b에서 구현할 정제 알림의 표시 초안입니다. 아래는 Slack
 
 ## 7. 단계별 구현 태스크와 완료 기준
 
-Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b의 HTTP 경계도 구현했습니다. Task 2c의 지문/V2/600초 집계와 Task 3a의 순수 컨텍스트 계약·접수/DB 핵심 근거 보존도 검증했습니다. 실제 분석 연결인 Task 3b/3c와 Task 4~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
+Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b의 HTTP 경계도 구현했습니다. Task 2c의 지문/V2/600초 집계와 Task 3a의 순수 컨텍스트 계약·접수/DB 핵심 근거 보존도 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 연결인 Task 3c와 Task 4~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
 
 ### Task 1 — apps/server 골격과 DB 없는 시작 테스트
 
@@ -607,7 +609,7 @@ Task 2a·2b·2c의 완료 기록은 [08](docs/development-planning/08-task-2a-pe
 | 하위 Task | 한 가지 검증 대상·의존성 | 완료 기준(Acceptance Criteria) |
 | --- | --- | --- |
 | 3a 컨텍스트 선택 | 2b 마스킹·2c의 절단 전 지문 기준 → 순수 정제/보존 계약 | N·직전 로그 범위·가이드 접근·바이트/토큰 상한과 아래 설계 메모의 핵심 근거 보존·부족 시 폴백 판정을 정합니다. 50줄 아래 애플리케이션 프레임/Caused by·장문 메시지·기존 잘림 이벤트·PII·예산 부족·근거 인덱스·악성 지시/임의 URL 차단을 합성 데이터로 검증합니다. 3a는 순수 선택/직렬화/판정 계약을 DB·실제 모델 없이 검증하고, 영속 접수 연결과 재시작 왕복은 3c 진입 전 확인합니다. |
-| 3b 출력·폴백 규칙 | 3a → 순수 결과 검증 | 버전 있는 JSON 스키마·허용 논리 액션/대상 참조·인자와 정상/별도 폴백 DTO를 정합니다. severity·rootCause·evidence·suggestedAction·confidence, 길이/타입·추가/중복 키·없는 근거·미허용 액션을 검증합니다. 파싱/형식 실패만 보정 가능하며, 재실패·거절·타임아웃·429·의미/권한 실패의 폴백 판정을 대역으로 확인합니다. 실제 SDK는 필요 없습니다. |
+| 3b 출력·폴백 규칙 | 3a → 순수 결과 검증. [구현/검증 기록](docs/development-planning/13-task-3b-output.md) | v1 로컬 JSON 스키마·CREATE_ISSUE 논리 액션/대상 목록·불변 정상/별도 폴백 DTO를 구현했습니다. 길이/타입·추가/중복 키·실제 전달 근거·권한 위반 우선, 정제·왕복 직렬화·최초 보정/재실패/제공자 실패를 신규 25개로 검증했고 전체 기본 64개·build도 통과했습니다. SDK·실제 호출·DB 결과 저장은 미연결입니다. |
 | 3c 호출·영속 확정 | 2c·3a·3b → 분석 작업 실행 | 제공자/모델/어댑터·타임아웃·비용/동시성 한도를 도입 전에 정합니다. 작업·시도/예산 예약·분석/폴백과 최소 알림 의도 저장을 구현합니다. 정상 호출 1회, 파싱 실패→성공 2회, 재실패 2회 후 폴백, 최초 타임아웃/429는 1회 후 폴백, 중복은 0회를 확인합니다. DB 실패·동시 선점·호출 직후 종료·늦은 응답에서도 새 호출 없이 결과 확인/저장 재개 또는 불명확 폴백을 검증합니다. |
 
 3c에서 폴백용 알림 의도의 최소 저장 계약까지 갖춥니다. 대상은 서버의 논리 알림 경로로 고정하고 실제 Slack 채널·전송은 4b에서 연결하므로 선행 단계가 나중의 전송 구현을 요구하지 않습니다. 정상/폴백 최종 결과는 이벤트당 하나이며, 결과·상태·작업 완료를 원자적으로 커밋합니다. 모델/프롬프트/스키마/평가 예시 버전을 기록하고 대역 검증과 실제 제공자 연결 결과를 구분합니다.
@@ -655,7 +657,7 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 | --- | --- |
 | Task 2a~2c 구현 전 | 개발/테스트 MySQL 8.4.11·Mac mini 위치/계정·수동 V1 적용은 확인 완료. Flyway 기준선 편입·Spring/JPA 저장 검증도 완료. 2b는 별도 운영자 Bearer·키/HMAC 주입·입력 상한·전송 멱등성을 구현/테스트했습니다. 2c의 fp1·V2·600초 집계는 검증했습니다. 실제 사다리 키 등록/연동·배포·업무 이력 삭제 배치는 남아 있습니다. |
 | 보관 정리 도입 전 | 확정 30일/연동 해제 정책의 삭제 배치·권한·만료 경쟁 검증. 백업 주기·복원 후 만료 정리는 운영 전 별도 결정 |
-| Task 3a~3b 전 | 3a의 N/로그/가이드·바이트/토큰 상한·ctx1 형식·최소 근거 판정은 순수 계약으로 확정/검증. 접수 64 KiB 예산/조회 호환·재시작도 검증. 실제 가이드 카탈로그와 3b 스키마·허용 액션/대상·폴백 DTO는 남아 있음 |
+| Task 3a~3b 계약 | 3a의 N/로그/가이드·바이트/토큰 상한·ctx1 보존, 3b의 v1 스키마·CREATE_ISSUE 논리 타입·서버 제공 대상 목록·별도 폴백 DTO는 각 구현 기록 기준. 실제 운영 가이드/대상 등록과 모델/분석 작업·DB 결과 저장 연결은 남아 있음 |
 | Task 3c 전 | AI 제공자·모델·SDK/HTTP 방식·자격 정보·비용·타임아웃·동시 호출 한도·영속 작업/사용량 예약 구조 |
 | Task 4 전 | Slack 앱·전송 방식·대상·비밀 보관·알림 재시도/결과 확인 방법 |
 | Task 5a 전 | 승인 권한·인증 구현·승인 키/유효기간·현재 대상 재검증. 조회 인증은 2b에서 선행 |

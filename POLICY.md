@@ -7,7 +7,7 @@
 
 이지스 트리아지는 오류 이벤트를 정제·분석하고 사람의 승인을 거친 후속 액션만 실행하는 백엔드 서버를 목표로 합니다. 이 문서는 그 과정의 인증 경계, 중복 과금 방지, 민감정보 보호, 장애 처리와 승인 기준을 정합니다.
 
-현재 구현은 프로젝트 골격·실행 프로필·Task 2a 저장·Task 2b 수신 경계·Task 2c 지문 집계입니다. Task 2a의 시작 1·변환 2·MySQL 영속성 6개에 Task 2b의 마스킹/파싱/설정 및 실제 HTTP 테스트를 추가했습니다. Task 2a Entity/Repository 3개씩과 Mac mini MySQL의 db 프로필 연결·매핑·저장/조회·롤백·UTC·권한을 검증했고 수동 V1은 Flyway에 편입했습니다. 실행·검증은 [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md), 물리 자원은 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다. Task 2b에서 웹훅 인증·입력 제한·마스킹·접수/조회·전송 멱등성도 구현했습니다. 검증 범위와 실행 설정은 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 지문 fp1·V2·600초 중복/횟수·보관·롤백은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 핵심 근거 보존을 접수/DB에 연결하고 조회 비노출·용량 부족 표시·기존 계약/재시작을 검증했습니다. 실제 컨텍스트 분석 작업·LLM·Slack·승인·후속 액션은 아직 구현하지 않았습니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능 도입 시 지켜야 할 기준입니다.
+현재 구현은 프로젝트 골격·실행 프로필·Task 2a 저장·Task 2b 수신 경계·Task 2c 지문 집계입니다. Task 2a의 시작 1·변환 2·MySQL 영속성 6개에 Task 2b의 마스킹/파싱/설정 및 실제 HTTP 테스트를 추가했습니다. Task 2a Entity/Repository 3개씩과 Mac mini MySQL의 db 프로필 연결·매핑·저장/조회·롤백·UTC·권한을 검증했고 수동 V1은 Flyway에 편입했습니다. 실행·검증은 [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md), 물리 자원은 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다. Task 2b에서 웹훅 인증·입력 제한·마스킹·접수/조회·전송 멱등성도 구현했습니다. 검증 범위와 실행 설정은 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 지문 fp1·V2·600초 중복/횟수·보관·롤백은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 핵심 근거 보존을 접수/DB에 연결하고 조회 비노출·용량 부족 표시·기존 계약/재시작을 검증했습니다. Task 3b에 v1 출력·전달 근거·논리 액션/대상 검증과 보정/폴백 순수 판정을 구현했으며 [구현 기록](docs/development-planning/13-task-3b-output.md)의 검증 범위를 따릅니다. 실제 컨텍스트 분석 작업·LLM·분석 결과 저장·Slack·승인·후속 액션은 아직 구현하지 않았습니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능 도입 시 지켜야 할 기준입니다.
 
 - 현재 환경: Java 21, Spring Boot 4.1.1·Spring MVC, Gradle Wrapper 9.8.1, 서버 apps/server, 기본 패키지 io.aegistriage.
 - 기본 local은 DB 없이 127.0.0.1:8080에서 실행합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수이며 local과 함께 활성화하지 않습니다. Task 2b에서 동시 활성화 시 시작을 거부하고 테스트했습니다. DB 없는 실행을 업무 인증·필수 저장의 우회 수단으로 쓰지 않습니다.
@@ -137,12 +137,12 @@ LLM 출력은 버전 있는 지정 JSON 스키마의 검증을 통과해야 합�
 | summary | 비어 있지 않은 정제 요약, 문자열 길이 상한 |
 | severity | LOW·MEDIUM·HIGH·CRITICAL 중 하나인 문자열 |
 | rootCause | 비어 있지 않은 원인 가설 문자열. 근거 없는 확정 진단 금지 |
-| evidence | 비어 있지 않은 근거 배열. 원소별 타입·개수와 실제 전달한 프레임 인덱스·가이드 ID/버전/절 참조 검증 |
+| evidence | 비어 있지 않은 근거 배열. 원소별 타입·개수와 실제 전달한 프레임/원인 배열 인덱스·가이드 ID/버전/절·HTTP 위치 참조 검증 |
 | suggestedAction | 허용된 type·서버 등록 targetRef·동작별 parameters 스키마를 가진 객체. 임의 URL·명령·권한 필드 금지 |
 | confidence | 0 이상 1 이하의 유한한 JSON 숫자. 문자열·NaN 등 거절 |
 | recommendations | 선택 필드. 제공하면 문자열 배열의 길이·개수 상한 적용 |
 
-모든 객체에 허용 필드를 명시하고 미허용 필드·누락·잘못된 타입·과도한 중첩/크기·중복 키를 거절합니다. 문자열/배열/응답 바이트의 실제 상한과 실행 가능한 스키마 파일은 Task 3에서 확정·구현합니다. 현재 스키마 검증기나 제공자 SDK가 설치된 상태가 아닙니다. 합성 JSON 예시는 [SPEC의 LLM 출력 초안](SPEC.md#62-llm-구조화-출력)을 따릅니다.
+모든 객체에 허용 필드를 명시하고 미허용 필드·누락·잘못된 타입·과도한 중첩/크기·중복 키를 거절합니다. v1은 응답 UTF-8 16 KiB, summary 256·rootCause 2048 코드 포인트, evidence 8개, recommendations 5개·각 512 코드 포인트로 제한합니다. 액션은 CREATE_ISSUE와 서버 등록 targetRef, title 256·description 2048 코드 포인트만 허용합니다. 전체 대상 목록을 모델이 구성하거나 빈 목록을 전체 허용으로 해석하지 않습니다. 스키마·구현/검증 상태는 [Task 3b 기록](docs/development-planning/13-task-3b-output.md)을 따르며 제공자 SDK·실제 모델은 아직 연결하지 않았습니다. 합성 JSON 예시는 [SPEC의 LLM 출력 계약](SPEC.md#62-llm-구조화-출력)을 따릅니다.
 
 confidence는 모델의 추정값이며 검증된 확률·실행 권한이 아닙니다. severity·confidence가 높아도 자동 승인하지 않습니다. 근거가 없거나 허용된 액션을 안전하게 제안할 수 없으면 필드를 꾸며내지 않고 폴백합니다. 검증된 suggestedAction도 승인 전에는 제안 데이터입니다.
 
@@ -160,6 +160,8 @@ confidence는 모델의 추정값이며 검증된 확률·실행 권한이 아�
 | Slack 실패·승인 후 외부 액션 실패 | 각각의 별도 작업 상태로 처리. 정상 분석을 LLM 폴백으로 바꾸지 않음 |
 
 미허용 액션/대상·없는 근거·권한 위반이 형식 오류와 함께 검출돼도 의미/권한 실패의 즉시 폴백을 우선합니다. 잘못된 실행 제안을 보정 대상으로 보내 권한을 우회하지 않습니다.
+
+Task 3b의 순수 판정은 최초 시도 번호 1·보정 시도 번호 2와 호출자가 확인한 시간/비용 여유를 입력으로 받습니다. 중복 키 등 모호한 응답은 보수적으로 보정 대상에서 제외합니다. 이 판정 자체가 실제 호출·예산 예약·재시작 후 최대 횟수를 보장하지는 않으며, 영속 시도/예산과 실제 호출 연결은 Task 3c에서 검증합니다. 폴백 DTO에는 고정 원인 코드와 수동 확인 안내만 포함하고 원시 응답·추정 원인·신뢰도·실행 액션을 만들지 않습니다.
 
 최초 1회와 보정 1회를 합쳐 이벤트당 LLM 호출은 최대 2회입니다. 보정 호출은 분석 단계의 제한된 예외이며 업무 재시도 실행 권한이 아닙니다. 호출 시도·예산 예약을 호출 전에 커밋하고 실행 식별자·버전·외부 요청 ID를 영속 작업에 연결해 재시작·작업 재선점·SDK의 숨은 재시도로 한도를 늘리지 않습니다. 재시도는 한 계층이 담당합니다. 보정 시에도 정제한 최소 오류 정보만 보내며 원시 실패 응답을 다시 전송하지 않습니다. 타임아웃은 기존 요청을 새로 생성하지 않고 즉시 폴백합니다. 필요한 결과 확인도 새 생성 요청으로 바꾸지 않습니다.
 

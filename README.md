@@ -10,7 +10,7 @@
 
 운영 오류는 한 번의 장애에서도 여러 요청에 걸쳐 반복됩니다. Aegis Triage는 전송 재시도와 실제 재발생을 구분하고, 민감정보를 제거한 이벤트를 사건 단위로 묶습니다. 이후 이 자료를 바탕으로 원인 후보와 대응 방안을 제안하고, 사람이 승인한 변경만 실행하는 것이 목표입니다.
 
-첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 현재는 접수·조회·중복 집계·분석 근거 보존을 구현했습니다. 실제 사다리 수집기 연결, LLM 호출, Slack 알림, 승인/실행과 애플리케이션 운영 배포는 후속 범위입니다.
+첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 현재는 접수·조회·중복 집계·분석 근거 보존과 출력 검증·폴백의 순수 계약을 구현했습니다. 실제 사다리 수집기 연결, LLM 호출, Slack 알림, 승인/실행과 애플리케이션 운영 배포는 후속 범위입니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
@@ -115,6 +115,16 @@ flowchart LR
 등록 가이드·바이트 예산·정확한 토큰 계산기를 사용하는 컨텍스트 선택 로직도 순수 계약으로 분리했습니다. 실제 모델·작업 실행과의 연결은 이후 단계입니다. 현재 근거 보존은 원문 전체의 복원이나 AI 분석 정확도를 보장하지 않습니다.
 
 근거: [근거 보존](apps/server/src/main/java/io/aegistriage/triage/web/TriageEvidence.java) · [컨텍스트 선택](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisContext.java) · [Task 3a 설계·검증](docs/development-planning/11-task-3a-context.md)
+
+### 5. 모델 출력의 구조·근거·권한을 분리해 검증
+
+Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 정상 결과, 보정 가능 또는 별도 폴백을 반환합니다. 모델 응답은 고정된 로컬 v1 스키마로 검사하며 프레임·원인 인덱스, 가이드 ID/버전/절, HTTP 위치가 실제 전달 자료에 있는지 대조합니다. 제안 액션은 서버 허용 목록의 논리 `CREATE_ISSUE`만 수용합니다.
+
+권한·근거 위반이 형식 오류와 함께 있으면 즉시 폴백을 우선합니다. 최초 파싱/형식 실패에만 남은 시간·비용 여유를 조건으로 한 번의 보정을 허용하고, 재실패·거절·잘림·타임아웃·429·결과 불명확은 추가 생성 없이 폴백으로 분류합니다. 원문은 반환하지 않으며 자유 문자열을 다시 마스킹하고 결과를 불변 DTO로 반환합니다.
+
+이는 **순수 판정 로직**입니다. 현재 접수/조회·분석 작업에 연결하지 않았고 `ANALYZED`나 `FALLBACK_COMPLETED`를 저장하지 않습니다. 실제 호출·시도/예산 예약·최종 상태 저장은 Task 3c에서 연결합니다. 구조와 참조 검증이 실제 모델의 원인 추정 정확도를 증명하지도 않습니다.
+
+근거: [출력 검증](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisOutput.java) · [보정·폴백 판정](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisDecision.java) · [v1 스키마](apps/server/src/main/resources/triage/analysis-output-v1.schema.json) · [Task 3b 기록](docs/development-planning/13-task-3b-output.md)
 
 ## 데이터 모델
 
@@ -221,7 +231,9 @@ flowchart LR
 
 ## 검증과 CI
 
-GitHub의 일회용 MySQL에서 **기본 테스트 39개·통합 테스트 36개·build**를 검증했습니다. [검증 기준 실행](https://github.com/hwaiplay/aegis-triage/actions/runs/47657052734)은 커밋 `53d31d3` 대상이며, 최초 원격 실행의 XML·명령·SHA 대조는 [검증 기록](docs/development-planning/12-ai-verification.md#원격-ci-최초-검증-기록)에 남겼습니다. 테스트 수는 이 기준 시점의 결과입니다.
+현재 테스트 구성은 **기본 64개·별도 MySQL 통합 36개**입니다. Task 3b의 출력 검증 18개·판정 7개를 추가한 뒤 독립 로컬 실행에서 기본 64개·build가 통과했습니다. 해당 범위와 미실행 항목은 [Task 3b 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다.
+
+기존 [원격 검증 기준 실행](https://github.com/hwaiplay/aegis-triage/actions/runs/47657052734)은 커밋 `53d31d3`의 기본 39개·MySQL 36개·build 성공 기록입니다. 최초 원격 실행의 XML·명령·SHA 대조는 [검증 기록](docs/development-planning/12-ai-verification.md#원격-ci-최초-검증-기록)에 남겼습니다. 새 변경의 원격 회귀 결과는 위 CI 배지와 해당 커밋의 Actions에서 확인합니다.
 
 | 검증 영역 | 확인한 경계 |
 | --- | --- |
@@ -287,7 +299,8 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | Task 1·2a | 서버 골격, JPA·Flyway·저장 기반 | 완료 |
 | Task 2b·2c | 인증·정제 접수/조회, fp1·600초 집계 | 완료 |
 | Task 3a | 근거 보존의 접수/DB 연결, 순수 컨텍스트 선택 계약 | 완료. 실제 분석 작업에는 미연결 |
-| Task 3b·3c | 구조화 출력·근거 검증, 모델 호출·예산·폴백 결과 저장 | 다음 구현 범위 |
+| Task 3b | v1 구조·근거·논리 액션 검증, 보정·폴백 순수 판정 | 구현·단위 검증 완료. 실제 모델·분석 작업·DB 결과 저장에는 미연결 |
+| Task 3c | 모델 호출·예산/시도 예약·분석/폴백 결과 저장 | 다음 구현 범위 |
 | Task 4 | 분석 결과 전달과 Slack 실패 격리 | 예정 |
 | Task 5 | 사람 승인/반려와 허용된 후속 액션 실행 | 예정 |
 
@@ -401,6 +414,6 @@ flowchart LR
 | [SPEC](SPEC.md) / [POLICY](POLICY.md) | 기능·상태·API·단계별 완료 기준 / 인증·비용·마스킹·폴백·승인 정책 |
 | [AGENTS](AGENTS.md) / [코딩 규칙](docs/development-planning/02-coding-rules.md) | 변경 영역별 필수 문서와 개발·검증 기준 |
 | [기술 스택](docs/development-planning/01-tech-stack.md) | 실제 버전·프로필·구현 상태 |
-| [Task 2a](docs/development-planning/08-task-2a-persistence.md) / [2b](docs/development-planning/09-task-2b-intake.md) / [2c](docs/development-planning/10-task-2c-fingerprint.md) / [3a](docs/development-planning/11-task-3a-context.md) | 저장·입력·중복·분석 근거의 설계와 검증 기록 |
+| [Task 2a](docs/development-planning/08-task-2a-persistence.md) / [2b](docs/development-planning/09-task-2b-intake.md) / [2c](docs/development-planning/10-task-2c-fingerprint.md) / [3a](docs/development-planning/11-task-3a-context.md) / [3b](docs/development-planning/13-task-3b-output.md) | 저장·입력·중복·분석 근거·출력/폴백의 설계와 검증 기록 |
 | [보안 정책](SECURITY.md) | 검토 범위·필수 보안 속성·운영 전 확인 |
 | [전체 문서 안내](docs/README.md) | 기획·개발·운영 문서 진입점 |
