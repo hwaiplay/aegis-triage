@@ -3,6 +3,9 @@ package io.aegistriage.triage.web;
 import io.aegistriage.triage.EventIdOrigin;
 import io.aegistriage.triage.TriageAnalysisPersistence;
 import io.aegistriage.triage.TriageAnalysisPersistence.StoredAnalysis;
+import io.aegistriage.triage.TriageApprovalPersistence;
+import io.aegistriage.triage.TriageApprovalPersistence.StoredAction;
+import io.aegistriage.triage.TriageApprovalPersistence.StoredNotification;
 import io.aegistriage.triage.TriageEvent;
 import io.aegistriage.triage.TriageEventRepository;
 import io.aegistriage.triage.TriageEventState;
@@ -42,11 +45,15 @@ class TriageEventService {
     private final Clock clock;
     private final TriageInputLimits limits;
     private final TriageAnalysisPersistence analyses;
+    private final TriageApprovalPersistence approvals;
+    private final TriageApprovalSnapshot snapshots;
+    private final TriageAiSettings aiSettings;
 
     TriageEventService(TriageSourceRepository sources, TriageEventRepository events,
             TriageEventStateRepository states, TriageFingerprintRepository fingerprints,
             EntityManager entityManager, WebhookPayload payloads, Clock clock, TriageInputLimits limits,
-            TriageAnalysisPersistence analyses) {
+            TriageAnalysisPersistence analyses, TriageApprovalPersistence approvals,
+            TriageApprovalSnapshot snapshots, TriageAiSettings aiSettings) {
 
         this.sources = sources;
         this.events = events;
@@ -57,6 +64,9 @@ class TriageEventService {
         this.clock = clock;
         this.limits = limits;
         this.analyses = analyses;
+        this.approvals = approvals;
+        this.snapshots = snapshots;
+        this.aiSettings = aiSettings;
     }
 
     @Transactional
@@ -132,7 +142,9 @@ class TriageEventService {
 
         TriageEvent event = events.findVisible(eventId, clock.instant())
                 .orElseThrow(() -> new ApiFailure(ApiFailure.Reason.NOT_FOUND));
-        return view(event, groupOf(event), analyses.results(List.of(eventId)).get(eventId));
+        var pending = approvals.views(List.of(eventId));
+        return view(event, groupOf(event), analyses.results(List.of(eventId)).get(eventId),
+                pending.actions().get(eventId), pending.notifications().get(eventId));
     }
 
     @Transactional(readOnly = true)
@@ -149,12 +161,14 @@ class TriageEventService {
                 : fingerprints.findByIdIn(ids).stream()
                     .collect(Collectors.toMap(TriageFingerprint::getId, Function.identity()));
         Map<Long, StoredAnalysis> results = analyses.results(page.stream().map(TriageEvent::getId).toList());
+        var pending = approvals.views(page.stream().map(TriageEvent::getId).toList());
         List<EventView> items = page.stream().map(event -> {
             TriageFingerprint group = event.getFingerprintId() == null ? null : groups.get(event.getFingerprintId());
             if (event.getFingerprintId() != null && group == null) {
                 throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
             }
-            return view(event, group, results.get(event.getId()));
+            return view(event, group, results.get(event.getId()), pending.actions().get(event.getId()),
+                    pending.notifications().get(event.getId()));
         }).toList();
         return new EventPage(items, hasNext ? items.getLast().eventId() : null, hasNext);
     }
@@ -182,7 +196,8 @@ class TriageEventService {
                 group == null ? null : group.getOccurrenceCount());
     }
 
-    private EventView view(TriageEvent event, TriageFingerprint group, StoredAnalysis analysis) {
+    private EventView view(TriageEvent event, TriageFingerprint group, StoredAnalysis analysis,
+            StoredAction action, StoredNotification notification) {
 
         return new EventView(event.getId(), event.getSourceEventId(), event.getIdOrigin(), event.getStatus(),
                 event.getVersion(), event.getOccurredAt(), event.getReceivedAt(), retention(event, group),
@@ -190,7 +205,29 @@ class TriageEventService {
                 representative(event, group), group == null ? null : group.getOccurrenceCount(),
                 analysis == null ? null : new AnalysisView(analysis.id(), analysis.version(), analysis.kind(),
                         payloads.safeStored(analysis.resultJson()), analysis.reason(),
-                        payloads.safeStored(analysis.provenanceJson())), null, null);
+                        payloads.safeStored(analysis.provenanceJson())), actionView(event, group, action),
+                notification == null ? null : new NotificationView(notification.id(), notification.kind(),
+                        notification.status(), notification.target(), notification.retainUntil()));
+    }
+
+    private ActionView actionView(TriageEvent event, TriageFingerprint group, StoredAction action) {
+
+        if (action == null) {
+            return null;
+        }
+        JsonNode fixed = snapshots.safeView(action.snapshotJson(), action.hash(), aiSettings.apiKey());
+        String blocked = null;
+        if (fixed == null) {
+            blocked = "STORED_ACTION_INVALID";
+        } else if (!event.getSource().isEnabled() || event.getSource().getDisabledAt() != null) {
+            blocked = "SOURCE_DISABLED";
+        } else if (!retention(event, group).isAfter(clock.instant())) {
+            blocked = "EVENT_EXPIRED";
+        } else if (!aiSettings.snapshot().targets().contains(fixed.path("targetRef").stringValue())) {
+            blocked = "TARGET_NOT_ALLOWED";
+        }
+        return new ActionView(action.id(), action.version(), action.analysisId(), action.analysisVersion(),
+                fixed, action.hash(), action.executionStatus(), blocked, retention(event, group));
     }
 
     record Receipt(long eventId, String sourceEventId, EventIdOrigin eventIdOrigin, TriageStatus status,
@@ -200,11 +237,18 @@ class TriageEventService {
     record EventView(long eventId, String sourceEventId, EventIdOrigin eventIdOrigin, TriageStatus status,
             long version, Instant occurredAt, Instant receivedAt, Instant retainUntil, boolean truncated,
             JsonNode payload, Long duplicateOfEventId, Long occurrenceCount,
-            AnalysisView analysis, Object action, Object notification) {
+            AnalysisView analysis, ActionView action, NotificationView notification) {
     }
 
     record AnalysisView(long analysisId, long analysisVersion, String kind, JsonNode result,
             String fallbackReasonCode, JsonNode provenance) {
+    }
+
+    record ActionView(long actionId, long actionVersion, long analysisId, long analysisVersion,
+            JsonNode proposal, String actionHash, String executionStatus, String blockReason, Instant retainUntil) {
+    }
+
+    record NotificationView(long notificationId, String kind, String status, String targetRef, Instant retainUntil) {
     }
 
     record EventPage(List<EventView> items, Long nextCursor, boolean hasNext) {

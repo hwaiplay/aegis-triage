@@ -107,9 +107,10 @@ class V2MigrationIntegrationTests {
         assertThatThrownBy(() -> jdbc.update("DELETE FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
-        Map<String, Object> beforeV3 = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event);
+        Map<String, Object> beforeV3 = jdbc.queryForMap(
+                "SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event);
         Flyway latest = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("3").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
         latest.validate();
         assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
@@ -124,6 +125,43 @@ class V2MigrationIntegrationTests {
                   AND TABLE_NAME <> 'flyway_schema_history'
                 """, Long.class)).isEqualTo(9);
         assertThat(latest.migrate().migrationsExecuted).isZero();
+
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_ANALYSIS_JOB
+                (TRIAGE_EVENT_SN,STATUS_CD,RETAIN_UNTIL_DT,FRST_REGIST_DT,LAST_UPDT_DT)
+                VALUES (?,'COMPLETED',TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """, event);
+        long job = jdbc.queryForObject("SELECT TRIAGE_ANALYSIS_JOB_SN FROM CT_TRIAGE_ANALYSIS_JOB", Long.class);
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_ANALYSIS
+                (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_JOB_SN,KIND_CD,RESULT_CN,REASON_CD,PROVENANCE_CN,
+                 ANALYSIS_VERSION_CNT,RETAIN_UNTIL_DT,FRST_REGIST_DT)
+                VALUES (?,?,'FALLBACK','{}','TIMEOUT','{}',1,TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6))
+                """, event, job);
+        long analysis = jdbc.queryForObject("SELECT TRIAGE_ANALYSIS_SN FROM CT_TRIAGE_ANALYSIS", Long.class);
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_NOTIFICATION
+                (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_SN,KIND_CD,TARGET_REFERENCE_CN,STATUS_CD,
+                 RETAIN_UNTIL_DT,FRST_REGIST_DT)
+                VALUES (?,?,'FALLBACK','operator-review','PENDING',
+                        TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6))
+                """, event, analysis);
+        Map<String, Object> previousAnalysis = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS");
+        Map<String, Object> previousNotification = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
+        Flyway v4 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
+        v4.validate();
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS")).isEqualTo(previousAnalysis);
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION")).isEqualTo(previousNotification);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ACTION", Long.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2", "3", "4");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME <> 'flyway_schema_history'
+                """, Long.class)).isEqualTo(10);
+        assertThat(v4.migrate().migrationsExecuted).isZero();
     }
 
     private static String required(String name) {

@@ -60,6 +60,7 @@ class TriageRestartIntegrationTests {
         stack.add("at org.our.sadari.RestartService.run(RestartService.java:42)");
         long representative;
         String preservedBeforeRestart;
+        String pendingHash;
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             try (ConfigurableApplicationContext server = start(url)) {
                 HttpResponse<String> response = send(client, server, mapper.writeValueAsString(body), key);
@@ -97,6 +98,41 @@ class TriageRestartIntegrationTests {
                 var detail = client.send(lookup, HttpResponse.BodyHandlers.ofString());
                 assertThat(detail.statusCode()).isEqualTo(200);
                 assertThat(detail.body()).doesNotContain(TriageEvidence.FIELD);
+                var analysisStore = server.getBean(io.aegistriage.triage.TriageAnalysisPersistence.class);
+                var aiSettings = server.getBean(TriageAiSettings.class);
+                var work = analysisStore.claim(aiSettings.snapshot());
+                var context = selector.select(restored, true, java.util.List.of(), json -> 100, 0);
+                cleanup.update("UPDATE CT_TRIAGE_ANALYSIS_JOB SET CONTEXT_CN=? WHERE TRIAGE_EVENT_SN=?",
+                        context.contextJson(), representative);
+                String result = """
+                        {"schemaVersion":"1","summary":"재시작 검토","severity":"HIGH","rootCause":"연결 확인",
+                         "evidence":[{"stackFrameIndexes":[0]}],"confidence":0.75,
+                         "suggestedAction":{"type":"CREATE_ISSUE","targetRef":"sample-tracker",
+                         "parameters":{"title":"장애 검토","description":"수동 확인"}}}
+                        """;
+                assertThat(analysisStore.finish(work,
+                        new io.aegistriage.triage.TriageAnalysisPersistence.Resolution(false, null, result))).isTrue();
+                var approvalStore = server.getBean(io.aegistriage.triage.TriageApprovalPersistence.class);
+                assertThat(new TriageApprovalWorker(approvalStore, server.getBean(TriageApprovalSnapshot.class),
+                        aiSettings, server.getBean(java.time.Clock.class)).runBatch()).isEqualTo(1);
+                var pending = server.getBean(TriageEventService.class).find(representative);
+                pendingHash = pending.action().actionHash();
+                assertThat(pending.action().blockReason()).isNull();
+                assertThat(pending.status()).isEqualTo(io.aegistriage.triage.TriageStatus.PENDING_APPROVAL);
+            }
+            try (ConfigurableApplicationContext server = start(url, "")) {
+                var pending = server.getBean(TriageEventService.class).find(representative);
+                assertThat(pending.status()).isEqualTo(io.aegistriage.triage.TriageStatus.PENDING_APPROVAL);
+                assertThat(pending.action().actionHash()).isEqualTo(pendingHash);
+                assertThat(pending.action().blockReason()).isEqualTo("TARGET_NOT_ALLOWED");
+                assertThat(new TriageApprovalWorker(
+                        server.getBean(io.aegistriage.triage.TriageApprovalPersistence.class),
+                        server.getBean(TriageApprovalSnapshot.class), server.getBean(TriageAiSettings.class),
+                        server.getBean(java.time.Clock.class)).runBatch()).isZero();
+                assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ACTION WHERE TRIAGE_EVENT_SN=?",
+                        Long.class, representative)).isEqualTo(1);
+                assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION WHERE TRIAGE_EVENT_SN=?",
+                        Long.class, representative)).isEqualTo(1);
             }
             assertThat(cleanup.queryForObject("""
                     SELECT COUNT(*) FROM TB_TRIAGE_FINGERPRINT WHERE TRIAGE_SOURCE_SN = ?
@@ -118,12 +154,19 @@ class TriageRestartIntegrationTests {
 
     private ConfigurableApplicationContext start(String url) {
 
+        return start(url, "sample-tracker");
+    }
+
+    private ConfigurableApplicationContext start(String url, String targets) {
+
         Map<String, Object> settings = Map.of(
-                "aegis.ai.enabled", false, "server.port", 0, "spring.datasource.url", url,
+                "aegis.approval.enabled", false, "aegis.ai.enabled", false,
+                "server.port", 0, "spring.datasource.url", url,
                 "spring.datasource.username", required("AEGIS_TEST_DB_USERNAME"),
                 "spring.datasource.password", required("AEGIS_TEST_DB_PASSWORD"),
                 "aegis.triage.operator-token-hash", TriageApiSettings.sha256("synthetic_restart_operator_token"),
-                "aegis.triage.active-key-id", "k1", "aegis.triage.payload-keys.k1", "c".repeat(64));
+                "aegis.triage.active-key-id", "k1", "aegis.triage.payload-keys.k1", "c".repeat(64),
+                "aegis.ai.targets", targets);
         return new SpringApplicationBuilder(AegisTriageApplication.class).profiles("db")
                 .initializers(context -> context.getEnvironment().getPropertySources()
                         .addFirst(new MapPropertySource("isolated-restart-settings", settings))).run();

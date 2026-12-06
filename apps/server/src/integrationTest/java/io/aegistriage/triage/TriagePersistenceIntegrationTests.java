@@ -32,7 +32,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "aegis.ai.enabled=false", webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.approval.enabled=false"},
+        webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("db")
 class TriagePersistenceIntegrationTests {
 

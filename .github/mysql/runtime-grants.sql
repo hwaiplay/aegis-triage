@@ -17,3 +17,5 @@ GRANT SELECT, INSERT
     ON aegis_triage_test_0000000001.CT_TRIAGE_ANALYSIS TO 'aegis_test'@'%';
 GRANT SELECT, INSERT
     ON aegis_triage_test_0000000001.CT_TRIAGE_NOTIFICATION TO 'aegis_test'@'%';
+GRANT SELECT, INSERT
+    ON aegis_triage_test_0000000001.CT_TRIAGE_ACTION TO 'aegis_test'@'%';

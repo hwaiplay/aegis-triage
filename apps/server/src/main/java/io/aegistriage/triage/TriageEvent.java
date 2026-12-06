@@ -161,6 +161,18 @@ public class TriageEvent {
         retainUntil = deadline.isAfter(retainUntil) ? deadline : retainUntil;
     }
 
+    public void requestApproval(Instant now, Instant minimumRetention) {
+
+        if (id == null || status != TriageStatus.ANALYZED) {
+            throw new IllegalStateException("Only an analyzed event can request approval");
+        }
+        status = TriageStatus.PENDING_APPROVAL;
+        updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+        Instant deadline = updatedAt.plus(30, ChronoUnit.DAYS);
+        deadline = minimumRetention.isAfter(deadline) ? minimumRetention : deadline;
+        retainUntil = deadline.isAfter(retainUntil) ? deadline : retainUntil;
+    }
+
     public Long getId() {
 
         return id;

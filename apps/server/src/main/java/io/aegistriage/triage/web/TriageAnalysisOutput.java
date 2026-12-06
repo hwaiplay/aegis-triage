@@ -61,7 +61,17 @@ final class TriageAnalysisOutput {
     /** 반환값은 검증 결과이며 ANALYZED 저장이나 외부 액션의 승인이 아님. */
     Validation validate(byte[] response, TriageAnalysisContext.Selection selection) {
 
-        JsonNode context = context(selection);
+        return validate(response, context(selection));
+    }
+
+    /** 이미 저장한 분석의 구조·근거 재검증. 새 호출/토큰 계산 권한을 만들지 않음. */
+    Validation validateStored(byte[] response, String storedContext) {
+
+        return validate(response, context(storedContext));
+    }
+
+    private Validation validate(byte[] response, JsonNode context) {
+
         if (context == null) {
             return failed(Reason.CONTEXT_UNAVAILABLE);
         }
@@ -116,14 +126,21 @@ final class TriageAnalysisOutput {
 
         if (selection == null || !selection.ready() || selection.contextJson() == null
                 || selection.inputTokens() < 1 || selection.inputTokens() > 4096
-                || selection.outputTokens() < 1 || selection.outputTokens() > 1024
-                || !StandardCharsets.UTF_8.newEncoder().canEncode(selection.contextJson())
-                || selection.contextJson().getBytes(StandardCharsets.UTF_8).length > 16384) {
+                || selection.outputTokens() < 1 || selection.outputTokens() > 1024) {
+            return null;
+        }
+        return context(selection.contextJson());
+    }
+
+    private JsonNode context(String stored) {
+
+        if (stored == null || !StandardCharsets.UTF_8.newEncoder().canEncode(stored)
+                || stored.getBytes(StandardCharsets.UTF_8).length > 16384) {
             return null;
         }
         JsonNode context;
         try {
-            context = read(selection.contextJson());
+            context = read(stored);
         } catch (UnsafeInput exception) {
             return null;
         }

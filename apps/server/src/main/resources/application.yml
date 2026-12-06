@@ -17,6 +17,9 @@ spring:
           time_zone: UTC
 
 aegis:
+  approval:
+    enabled: ${AEGIS_APPROVAL_ENABLED:false}
+    poll-delay: ${AEGIS_APPROVAL_POLL_DELAY:5s}
   ai:
     enabled: ${AEGIS_AI_ENABLED:false}
     provider: ${AEGIS_AI_PROVIDER:openai}

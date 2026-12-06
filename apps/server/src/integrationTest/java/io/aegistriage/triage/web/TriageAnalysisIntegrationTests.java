@@ -55,7 +55,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(properties = "aegis.ai.enabled=false", webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.approval.enabled=false"},
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("db")
 class TriageAnalysisIntegrationTests {
 
@@ -494,26 +495,33 @@ class TriageAnalysisIntegrationTests {
     @Test
     void aLateNotificationConflictRollsBackTheResultAndAllFinalStateChanges() {
 
-        long previous = receive("previous-fallback", "previous failure").eventId();
-        persistence.finish(persistence.claim(settings.snapshot()), Resolution.fallback("TIMEOUT"));
-        long previousAnalysis = jdbc.queryForObject(
-                "SELECT TRIAGE_ANALYSIS_SN FROM CT_TRIAGE_ANALYSIS WHERE TRIAGE_EVENT_SN=?", Long.class, previous);
         long event = receive("notification-rollback", "different failure").eventId();
         Work work = persistence.claim(settings.snapshot());
-        admin.update("""
-                INSERT INTO CT_TRIAGE_NOTIFICATION
-                    (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_SN,KIND_CD,TARGET_REFERENCE_CN,STATUS_CD,
-                     RETAIN_UNTIL_DT,FRST_REGIST_DT)
-                VALUES (?,?,'FALLBACK','operator-review','PENDING',?,?)
-                """, event, previousAnalysis, Timestamp.from(now.plus(Duration.ofDays(30))), Timestamp.from(now));
-        assertThatThrownBy(() -> persistence.finish(work, Resolution.fallback("TIMEOUT")))
-                .isInstanceOf(DataAccessException.class);
+        // V4의 사건 FK를 위반하는 fixture 대신 실제 트랜잭션의 마지막 삽입만 실패.
+        Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(persistence);
+        var original = (jakarta.persistence.EntityManager) org.springframework.test.util.ReflectionTestUtils
+                .getField(target, "entityManager");
+        var failing = mock(jakarta.persistence.EntityManager.class,
+                org.mockito.AdditionalAnswers.delegatesTo(original));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            if (invocation.getArgument(0).getClass().getSimpleName().equals("TriageNotification")) {
+                throw new org.springframework.dao.DataAccessResourceFailureException("synthetic late insert failure");
+            }
+            original.persist(invocation.getArgument(0));
+            return null;
+        }).when(failing).persist(any());
+        org.springframework.test.util.ReflectionTestUtils.setField(target, "entityManager", failing);
+        try {
+            assertThatThrownBy(() -> persistence.finish(work, Resolution.fallback("TIMEOUT")))
+                    .isInstanceOf(DataAccessException.class);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(target, "entityManager", original);
+        }
         assertThat(events.find(event).status()).isEqualTo(TriageStatus.RECEIVED);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS WHERE TRIAGE_EVENT_SN=?",
                 Long.class, event)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?",
                 Long.class, event)).isEqualTo(1);
-        admin.update("DELETE FROM CT_TRIAGE_NOTIFICATION WHERE TRIAGE_EVENT_SN=?", event);
         assertThat(persistence.finish(work, Resolution.fallback("TIMEOUT"))).isTrue();
     }
 

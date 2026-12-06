@@ -135,6 +135,12 @@ public class TriageFingerprint {
         return occurrenceCount;
     }
 
+    public void recordApprovalRequest(Instant now, Instant minimumRetention) {
+
+        recordAnalysis(now);
+        retainUntil = minimumRetention.isAfter(retainUntil) ? minimumRetention : retainUntil;
+    }
+
     public Instant getRetainUntil() {
 
         return retainUntil;

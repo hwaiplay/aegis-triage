@@ -127,6 +127,23 @@ public class TriageEventState {
         return id;
     }
 
+    public static TriageEventState approvalRequested(TriageEvent event, Instant now) {
+
+        if (event.getStatus() != TriageStatus.PENDING_APPROVAL || event.getVersion() < 2) {
+            throw new IllegalStateException("Approval request history requires the flushed transition");
+        }
+        TriageEventState state = new TriageEventState();
+        state.event = event;
+        state.eventVersion = event.getVersion();
+        state.previousStatus = TriageStatus.ANALYZED;
+        state.status = TriageStatus.PENDING_APPROVAL;
+        state.reasonCode = "APPROVAL_REQUESTED";
+        state.actorType = ActorType.SYSTEM;
+        state.actorId = "triage-approval";
+        state.createdAt = now.truncatedTo(ChronoUnit.MICROS);
+        return state;
+    }
+
     public long getEventVersion() {
 
         return eventVersion;

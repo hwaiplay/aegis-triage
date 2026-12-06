@@ -1,7 +1,7 @@
 # Task 2a 전용 DB 최소 설계
 
 설계일: 2026년 12월 6일
-상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. Task 3c는 V1/V2를 보존한 V3로 분석 작업·시도·예산·최종 결과·폴백 알림 의도 5개를 추가합니다. 초기 전체 모델 9개에서 시도/예산을 분리해 전체 계획은 11개가 되며 V3까지의 스키마는 9개, 액션/결정 감사 2개는 후속 Task입니다. V3의 정확한 컬럼·제약·검증 환경은 [Task 3c](14-task-3c-analysis.md)와 SQL을 따릅니다. 기존 Mac mini 개발/테스트 DB에 V3를 적용했다는 뜻은 아닙니다. 이전 물리 적용 기록은 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
+상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. Task 3c는 V1/V2를 보존한 V3로 분석 작업·시도·예산·최종 결과·폴백 알림 의도 5개를 추가합니다. 초기 전체 모델 9개에서 시도/예산을 분리해 전체 계획은 11개가 되며 V3까지 9개, V4의 고정 액션을 포함해 현재 10개이며 결정 감사 1개는 후속 Task입니다. V3의 정확한 컬럼·제약·검증 환경은 [Task 3c](14-task-3c-analysis.md)와 SQL을 따릅니다. [Task 4a](15-task-4a-approval.md)·V4의 액션/사건 범위 제약이 기존 초안을 갱신합니다. 기존 Mac mini 개발/테스트 DB에 V3/V4를 적용했다는 뜻은 아닙니다. 이전 물리 적용 기록은 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
 
 ## 범위와 기준
 
@@ -9,7 +9,7 @@
 
 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. MySQL 8.x·InnoDB·utf8mb4, UTC DATETIME(6), OSIV 비활성·ddl-auto=validate를 유지합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받으며 local과 함께 활성화하지 않습니다. 이 문서가 현재의 DB 없는 시작 테스트 1개를 DB 테스트로 바꾸지 않습니다.
 
-아래는 7개 상태·최종 분석·승인 감사를 수용하는 단계별 모델입니다. Task 3c에서 확정한 실제 형식은 아래 5·6·9~11절의 V3 기준을 우선하며, Task 4~5 컬럼은 후속 설계입니다. **Task 2a 구현 범위는 출처·접수·상태 이력 3개이고**, 그룹/분석/승인/알림은 각 Task에서 순차 도입합니다. 나중에 필요한 스키마를 설계했다는 이유로 모든 테이블을 먼저 만들지 않습니다.
+아래는 7개 상태·최종 분석·승인 감사를 수용하는 단계별 모델입니다. Task 3c에서 확정한 실제 형식은 아래 5·6·9~11절의 V3 기준을 우선하며, 4a 실제 형식은 V4/구현 기록을 우선하고 4b/5 컬럼은 후속 설계입니다. **Task 2a 구현 범위는 출처·접수·상태 이력 3개이고**, 그룹/분석/승인/알림은 각 Task에서 순차 도입합니다. 나중에 필요한 스키마를 설계했다는 이유로 모든 테이블을 먼저 만들지 않습니다.
 
 개발/테스트 DB는 Mac mini 전용 MySQL 8.4.11 이미지 다이제스트로 확인하고 수동 V1 SQL을 적용했습니다. Flyway 12.4.0으로 신규 적용과 기존 기준선 편입을 검증했습니다. 운영 DB 배포 버전은 이후 별도로 검증합니다. CHECK 강제를 사용하는 호환성 하한은 8.0.16이며 최신 설치 권고 버전이라는 뜻은 아닙니다. 실제 선택 버전에서 제약·FK·잠금·시간 왕복을 확인합니다. [MySQL CHECK](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)
 
@@ -126,27 +126,26 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 
 도입: Task 3c. `TRIAGE_EVENT_SN`과 `TRIAGE_ANALYSIS_JOB_SN` 각각 유일한 불변 최종 결과입니다. `KIND_CD=AI/FALLBACK`, `RESULT_CN` 정제 JSON, `REASON_CD` 폴백 사유, `PROVENANCE_CN`의 모델/프롬프트/스키마/평가 버전, `ANALYSIS_VERSION_CNT=1`, 보관·확정 시각을 저장합니다. 모델별 개별 컬럼·별도 근거 JSON의 이전 초안은 이 형식과 작업의 `CONTEXT_CN`으로 대체합니다.
 
-정상 JSON은 Task 3b v1 검증 결과만, 폴백은 원인·신뢰도·실행 액션을 꾸며내지 않은 별도 결과만 저장합니다. 최종 결과·이벤트 버전/상태 이력·작업 완료와 폴백 알림 의도를 원자적으로 확정합니다. 컬럼/형식·FK·고유/CHECK의 실행 기준은 [V3](../../apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql)입니다. 액션의 복합 범위 FK·인덱스는 실제 Task 4a 도입 시 추가 마이그레이션으로 확정합니다.
+정상 JSON은 Task 3b v1 검증 결과만, 폴백은 원인·신뢰도·실행 액션을 꾸며내지 않은 별도 결과만 저장합니다. 최종 결과·이벤트 버전/상태 이력·작업 완료와 폴백 알림 의도를 원자적으로 확정합니다. 컬럼/형식·FK·고유/CHECK의 실행 기준은 [V3](../../apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql)입니다. 액션의 분석/사건/버전 복합 FK와 알림 사건 FK·인덱스는 V4에 추가합니다.
 
 ### 7. CT_TRIAGE_ACTION — 고정 제안·실행 결과
 
-도입: Task 4a, 실행 컬럼 동작은 5c.
+도입: Task 4a. 실제 단일 기준은 [V4](../../apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql)와 [4a 기록](15-task-4a-approval.md)입니다.
 
 | 컬럼 | 타입 | NULL | 의미 |
 | --- | --- | --- | --- |
 | TRIAGE_ACTION_SN | BIGINT | N | PK |
-| TRIAGE_EVENT_SN, TRIAGE_ANALYSIS_SN | BIGINT 각각 | N | 같은 이벤트의 정상 AI 결과 참조 |
-| ACTION_TYPE_CD | VARCHAR(32) | N | 허용 논리 액션, 실제 제공자는 5b에서 결정 |
-| ACTION_SNAPSHOT_CN | JSON | N | 고정 대상 참조·인자, 자격 증명 없음 |
-| ACTION_HASH_CN | CHAR(64) | N | 고정 스냅샷의 해시 |
-| EXECUTION_STATUS_CD | VARCHAR(16) | N | NOT_REQUESTED / WAITING / RUNNING / SUCCEEDED / FAILED / UNKNOWN |
-| EXECUTION_REQUEST_ID | VARCHAR(128) | Y | 승인 뒤 실행 의도의 안정적인 식별자 |
-| CLAIM_EXPIRES_DT, EXECUTED_DT | DATETIME(6) 각각 | Y | 선점 기한/확인된 완료 시각 |
-| LAST_ERROR_CD | VARCHAR(64) | Y | 분류된 실행 실패 |
-| VERSION_CNT | BIGINT | N | 조건부 선점/결과 갱신 |
-| FRST_REGIST_DT, LAST_UPDT_DT | DATETIME(6) 각각 | N | 공통 시각 |
+| TRIAGE_EVENT_SN, TRIAGE_ANALYSIS_SN | BIGINT 각각 | N | 같은 사건/분석의 복합 참조 |
+| ANALYSIS_VERSION_CNT | BIGINT | N | 고정 분석 버전 1 |
+| ACTION_TYPE_CD | VARCHAR(32) | N | CREATE_ISSUE 제안 |
+| ACTION_SNAPSHOT_CN | JSON | N | 마스킹/재검증된 논리 대상과 title/description |
+| ACTION_HASH_CN | CHAR(64) | N | 정규 고정본 UTF-8 SHA-256 |
+| EXECUTION_STATUS_CD | VARCHAR(32) | N | NOT_REQUESTED만 허용, 실행 기능 없음 |
+| VERSION_CNT | BIGINT | N | 고정 제안 버전 0 |
+| RETAIN_UNTIL_DT | DATETIME(6) | N | 사건 묶음 보관 하한 |
+| FRST_REGIST_DT, LAST_UPDT_DT | DATETIME(6) 각각 | N | 동일한 등록 UTC 시각 |
 
-기존 초안의 DECIDED_BY_ID·DECIDED_DT·DECISION_REASON_CN은 아래 TH_ 감사로 옮깁니다. 승인/반려 결정을 실행 결과 갱신과 함께 덮어쓰지 않기 위한 정규화이며, API의 승인자/결정 조회는 감사와 조인합니다.
+실행 요청/선점/결과/실패 컬럼과 승인자/결정 감사는 아직 생성하지 않았습니다. Task 5에서 필요한 최소 마이그레이션을 별도로 적용하며 기존 고정 제안과 분석을 덮어쓰지 않습니다.
 
 ### 8. TH_TRIAGE_ACTION_DECISION — 승인/반려·멱등 응답 감사
 
@@ -167,7 +166,7 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 
 ### 9. CT_TRIAGE_NOTIFICATION — 영속 Slack 전송 의도
 
-현재 Task 3c는 이벤트·분석 FK, `KIND_CD=FALLBACK`, 고정 논리 `TARGET_REFERENCE_CN=operator-review`, `STATUS_CD=PENDING`, 보관/등록 시각의 최소 8개 컬럼만 제공합니다. 실제 형식은 V3입니다. 정상 의도는 4a, 실제 전송은 4b이며 아래 표는 그 시점에 검토할 확장 초안입니다. V3가 이미 전송/시도 컬럼을 갖췄다고 해석하지 않습니다. 변경 시 새 마이그레이션과 최소 권한 갱신이 필요합니다.
+현재 Task 3c는 이벤트·분석 FK, `KIND_CD=FALLBACK`, 고정 논리 `TARGET_REFERENCE_CN=operator-review`, `STATUS_CD=PENDING`, 보관/등록 시각의 최소 8개 컬럼만 제공합니다. 실제 형식은 V3입니다. V4는 같은 8개 컬럼에 APPROVAL_REQUEST를 허용하고 사건/분석 복합 FK를 추가합니다. 실제 전송은 4b이며 아래 표는 그 시점에 검토할 확장 초안입니다. V3가 이미 전송/시도 컬럼을 갖췄다고 해석하지 않습니다. 변경 시 새 마이그레이션과 최소 권한 갱신이 필요합니다.
 
 | 컬럼 | 타입 | NULL | 의미 |
 | --- | --- | --- | --- |
@@ -301,13 +300,13 @@ MVP는 사다리 운영 한 출처이므로 출처 행 1개 직렬화를 선택�
 
 사건/그룹 기한이 지나면 신규 결정·실행 허가·LLM 선점을 차단합니다. 진행 중 제어 버전을 무효화하고 늦은 응답을 거절하며, 원격 실행 결과를 이미 확인한 경우만 감사 기록으로 반영합니다. 만료 뒤 새 업무를 시작해 보관을 무한 연장하지 않습니다. 정리 주기·배치 크기·실제 백업/복원/운영 실행 권한은 도입 전에 정하고 현재 스케줄러가 있다고 가정하지 않습니다.
 
-후속 정리기는 만료 작업의 실행 버전을 무효화하고 GLOBAL의 해당 작업 참조를 해제한 뒤 알림 → 상태 이력 → 결정 감사 → 액션 → 분석 → 생성 시도 → 분석 작업 → 이벤트의 그룹 FK 해제 → 그룹 삭제 → 이벤트 삭제 순서를 따릅니다. 아직 없는 결정/액션 테이블은 도입 후 적용합니다. 기간별 예산은 현재 기간 통제를 보존하고 참조가 없는 별도 운영 정리 계약 전에는 함께 삭제하지 않습니다. 만료된 사건 묶음만 전용 정리 권한으로 제한 트랜잭션에서 수행합니다. 순환 FK 해제는 정리 트랜잭션 안에서만 허용하고 완료/실패 시 전체 정합성을 확인합니다. 출처 마스터는 해제 상태로 보존합니다. FK 비활성화·전역 삭제·볼륨 삭제를 사용하지 않습니다.
+후속 정리기는 만료 작업의 실행 버전을 무효화하고 GLOBAL의 해당 작업 참조를 해제한 뒤 알림 → 상태 이력 → 결정 감사 → 액션 → 분석 → 생성 시도 → 분석 작업 → 이벤트의 그룹 FK 해제 → 그룹 삭제 → 이벤트 삭제 순서를 따릅니다. 아직 없는 결정 감사 테이블은 도입 후 적용합니다. 기간별 예산은 현재 기간 통제를 보존하고 참조가 없는 별도 운영 정리 계약 전에는 함께 삭제하지 않습니다. 만료된 사건 묶음만 전용 정리 권한으로 제한 트랜잭션에서 수행합니다. 순환 FK 해제는 정리 트랜잭션 안에서만 허용하고 완료/실패 시 전체 정합성을 확인합니다. 출처 마스터는 해제 상태로 보존합니다. FK 비활성화·전역 삭제·볼륨 삭제를 사용하지 않습니다.
 
 MySQL DDL의 전체 롤백을 가정하지 않습니다. 적용 전 빈 격리 DB와 기존 버전에서의 변경을 각각 확인하고, 부분 적용 실패 시 마이그레이션을 중단합니다. 사다리 운영 데이터로 복구 테스트를 하지 않습니다. 런타임·스키마 변경·만료 정리 계정의 권한을 분리하고 DB 밖 비밀 관리·로그 마스킹·예외 코드 기준을 유지합니다.
 
 ## 단계별 검증 기준
 
-다음은 단계별 완료 기준입니다. Task 2a의 물리 제약·Flyway·Hibernate validate·JPA 커밋/롤백·UTC·권한을 검증했습니다. [DB 운영 기록](07-mac-mini-database.md)과 [저장 구현](08-task-2a-persistence.md)을 따르며 2b/2c 검증은 [접수 기록](09-task-2b-intake.md)·[지문 기록](10-task-2c-fingerprint.md)을 따릅니다. 분석/승인/운영 단계는 아직 검증하지 않았습니다.
+다음은 단계별 완료 기준입니다. Task 2a의 물리 제약·Flyway·Hibernate validate·JPA 커밋/롤백·UTC·권한을 검증했습니다. [DB 운영 기록](07-mac-mini-database.md)과 [저장 구현](08-task-2a-persistence.md)을 따르며 2b/2c 검증은 [접수 기록](09-task-2b-intake.md)·[지문 기록](10-task-2c-fingerprint.md)을 따릅니다. 분석/고정 제안 인계의 실제 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)를 따르며 사람의 승인/실행·운영은 아직 검증하지 않았습니다.
 
 | 단계 | 검증 |
 | --- | --- |
@@ -319,4 +318,4 @@ MySQL DDL의 전체 롤백을 가정하지 않습니다. 적용 전 빈 격리 D
 | 5a~5c | 승인/반려 경쟁·동일 키 재요청·다른 키 재결정, 다른 사건 참조 차단, 승인 전/해제 후/보관 만료 후 새 외부 쓰기 0, UNKNOWN 자동 재호출 0 |
 | 정리 도입 전 | 늦은 승인 이력의 30일 보관, 키 TTL 만료로 이력 삭제 없음, 해제 후 이력 유지, 순환 FK 정리·만료 경쟁·진행 작업·롤백/격리 백업 복원 |
 
-개발/테스트 호스트·MySQL 패치·수동 V1 적용은 확인했습니다. Flyway와 Task 2a JPA 저장은 도입·검증했고 모델/Slack/후속 액션 제공자는 아직 연결하지 않았습니다. 설계의 검증 완료와 애플리케이션 구현 완료를 구분합니다.
+개발/테스트 호스트·MySQL 패치·수동 V1 적용은 확인했습니다. Flyway와 Task 2a JPA 저장은 도입·검증했고 모델 연결은 3c 기록을 따르며 Slack/실제 후속 액션 제공자는 아직 연결하지 않았습니다. 설계의 검증 완료와 애플리케이션 구현 완료를 구분합니다.

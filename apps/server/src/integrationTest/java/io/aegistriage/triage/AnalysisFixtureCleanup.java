@@ -18,7 +18,7 @@ public final class AnalysisFixtureCleanup {
                     budget.CLAIM_EXPIRES_DT = NULL
                 WHERE event.TRIAGE_SOURCE_SN = ? AND budget.PERIOD_CD = 'GLOBAL'
                 """, sourceId);
-        for (String table : new String[] {"CT_TRIAGE_NOTIFICATION", "CT_TRIAGE_ANALYSIS",
+        for (String table : new String[] {"CT_TRIAGE_NOTIFICATION", "CT_TRIAGE_ACTION", "CT_TRIAGE_ANALYSIS",
                 "CT_TRIAGE_ANALYSIS_ATTEMPT", "CT_TRIAGE_ANALYSIS_JOB"}) {
             String relation = table.equals("CT_TRIAGE_ANALYSIS_ATTEMPT")
                     ? "JOIN CT_TRIAGE_ANALYSIS_JOB job ON job.TRIAGE_ANALYSIS_JOB_SN = owned.TRIAGE_ANALYSIS_JOB_SN "
