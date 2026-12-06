@@ -21,7 +21,7 @@ final class FingerprintV1 {
     private static final int MAX_FRAMES = 3;
     static final Pattern CAUSE = Pattern.compile(
             "Caused by:\\s*([A-Za-z_$][A-Za-z0-9_.$]*)(?:\\s*:\\s*(.*))?");
-    private static final Pattern FRAME = Pattern.compile("\\bat\\s+([^\\s(]+)\\([^)]*\\)");
+    private static final Pattern FRAME = Pattern.compile("\\bat\\s+([^\\s()]+)\\([^()\\r\\n]*\\)");
     private static final Pattern TIME = Pattern.compile(
             "\\b\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?\\b");
     private static final Pattern UUID = Pattern.compile(

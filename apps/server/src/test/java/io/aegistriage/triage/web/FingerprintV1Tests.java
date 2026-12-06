@@ -137,6 +137,27 @@ class FingerprintV1Tests {
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> assertThat(hash(input)).matches("[a-f0-9]{64}"));
     }
 
+    @Test
+    void rejectsMalformedNestedAndCrossLineFramesWhileKeepingModuleFrames() {
+
+        assertThat(FingerprintV1.frameMethod("at org.our.sadari.Service.run(Service.java:1(nested))")).isNull();
+        assertThat(FingerprintV1.frameMethod("at org.our.sadari.Service.run(Service.java:1\nnext)")).isNull();
+        assertThat(FingerprintV1.frameMethod("at org.our.sadari.Service.run)Service.java:1)")).isNull();
+        assertThat(FingerprintV1.frameMethod("at org.our.sadari.Service.run(Service.java:1")).isNull();
+        assertThat(FingerprintV1.frameMethod("at module/org.our.sadari.Service.run(Service.java:1)"))
+                .isEqualTo("org.our.sadari.Service.run");
+    }
+
+    @Test
+    void boundsRepeatedUnclosedFrames() {
+
+        for (int size : new int[] {30000, 90000, 240000}) {
+            String malicious = "at p.C.m(".repeat(size / 9);
+            assertTimeoutPreemptively(Duration.ofSeconds(2),
+                    () -> assertThat(FingerprintV1.frameMethod(malicious)).isNull());
+        }
+    }
+
     private String hash(ObjectNode input) {
 
         return normalizer.hash(input);

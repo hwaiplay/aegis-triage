@@ -6,7 +6,7 @@ aegis-triage 저장소의 보안 검토 범위와 필수 속성입니다. 이 �
 
 ## 시스템과 범위
 
-대상은 apps/server의 Java·Spring Boot 서버, Gradle·프로필·실행 설정과 이후 추가할 트리아지·DB·파일·외부 연동·도구 실행입니다. 현재 구현은 서버 골격·Task 2a 영속성과 Task 2b 웹훅 인증·입력 제한·마스킹·접수/조회입니다. Task 2c의 지문/600초 집계와 Task 3a의 근거 보존, Task 3b의 모델 출력 구조·실제 근거/권한·보정/폴백 순수 판정도 구현했습니다. 새 검증기는 현재 접수/조회 파이프라인에 연결하지 않았습니다. AI 호출·분석 결과 저장·승인/실행·에이전트 도구·운영 배포는 없습니다.
+대상은 apps/server의 Java·Spring Boot 서버, Gradle·프로필·실행 설정과 이후 추가할 트리아지·DB·파일·외부 연동·도구 실행입니다. 현재 구현은 서버 골격·Task 2a 영속성과 Task 2b 웹훅 인증·입력 제한·마스킹·접수/조회입니다. Task 2c의 지문/600초 집계와 Task 3a의 근거 보존, Task 3b의 모델 출력 구조·실제 근거/권한·보정/폴백 순수 판정도 구현했습니다. Task 3c의 실제 OpenAI 호출·영속 비용/시도 예약·분석/폴백 저장 연결과 검증 상태는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. Slack 전송·승인/실행·에이전트 도구·운영 배포는 없습니다.
 
 기본 local 프로필은 DB 없이 loopback에서 실행하고 db 프로필은 전용 환경 변수를 받습니다. 목표 배포 구조는 [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)를 따르며 아직 미적용입니다. 단일 운영자 조회는 별도 Bearer 해시 검증을 사용하고 업무 보관 30일은 정책으로 정했습니다. 실제 운영 노출·비밀 전달/회전·백업/삭제 배치·운영 호스트 설정은 별도 준비/검증 범위입니다. 로파이 아뜰리에·사다리의 계정·파일·서비스는 이 저장소의 소유 자원이 아닙니다.
 
@@ -39,6 +39,6 @@ aegis-triage 저장소의 보안 검토 범위와 필수 속성입니다. 이 �
 
 ## 현재 한계와 운영 전 확인
 
-전용 개발/테스트 DB의 SQL 제약·계정 분리·런타임 DDL/이력 변경 거부는 확인했습니다. Spring/JPA 연결·런타임 이력 변경 거부·버전 충돌은 Task 2a에서 확인했습니다. Task 2b의 인증 실패 무쓰기·저장 전 마스킹·전송 멱등성·안전한 오류/조회·DB 롤백을 합성 데이터와 격리 MySQL/실제 HTTP로 검증했습니다. [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 중복/횟수·동시성·롤백·V2·보관/재시작 검증은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. 실제 사다리 수집기·공개 경로·AI/승인/도구 실행·운영 배포는 미구현/미검증입니다. 공개 경로, 실행 범위, 한도, 비밀 보관·교체, 데이터 보관·삭제, HTTPS·프록시·백업·신고 연락 경로는 해당 기능과 운영 준비 시 정합니다.
+전용 개발/테스트 DB의 SQL 제약·계정 분리·런타임 DDL/이력 변경 거부는 확인했습니다. Spring/JPA 연결·런타임 이력 변경 거부·버전 충돌은 Task 2a에서 확인했습니다. Task 2b의 인증 실패 무쓰기·저장 전 마스킹·전송 멱등성·안전한 오류/조회·DB 롤백을 합성 데이터와 격리 MySQL/실제 HTTP로 검증했습니다. [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 중복/횟수·동시성·롤백·V2·보관/재시작 검증은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. 실제 사다리 수집기·공개 경로·Slack·승인/도구 실행·운영 배포는 미구현/미검증입니다. Task 3c의 HTTP 대역·격리 DB 검증을 실제 OpenAI 유료 호출·모델 품질·운영 보안 검증으로 확대하지 않습니다. 공개 경로, 실행 범위, 한도, 비밀 보관·교체, 데이터 보관·삭제, HTTPS·프록시·백업·신고 연락 경로는 해당 기능과 운영 준비 시 정합니다.
 
 [보안 개발 규칙](docs/development-planning/rules/securityRules.md)과 [보안 경계·검증 기준](docs/development-planning/03-security-design.md)을 함께 확인합니다. 비밀·개인정보·악용 세부를 공개 이슈에 기록하지 않으며 공개 운영 전 비공개 신고 절차를 마련합니다.

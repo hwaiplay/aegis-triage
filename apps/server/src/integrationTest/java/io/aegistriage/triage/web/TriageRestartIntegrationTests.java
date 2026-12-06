@@ -102,6 +102,7 @@ class TriageRestartIntegrationTests {
                     SELECT COUNT(*) FROM TB_TRIAGE_FINGERPRINT WHERE TRIAGE_SOURCE_SN = ?
                     """, Long.class, sourceId)).isEqualTo(1);
         } finally {
+            io.aegistriage.triage.AnalysisFixtureCleanup.forSource(cleanup, sourceId);
             cleanup.update("""
                     DELETE state FROM TH_TRIAGE_EVENT_STATE state
                     JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN = state.TRIAGE_EVENT_SN
@@ -118,7 +119,7 @@ class TriageRestartIntegrationTests {
     private ConfigurableApplicationContext start(String url) {
 
         Map<String, Object> settings = Map.of(
-                "server.port", 0, "spring.datasource.url", url,
+                "aegis.ai.enabled", false, "server.port", 0, "spring.datasource.url", url,
                 "spring.datasource.username", required("AEGIS_TEST_DB_USERNAME"),
                 "spring.datasource.password", required("AEGIS_TEST_DB_PASSWORD"),
                 "aegis.triage.operator-token-hash", TriageApiSettings.sha256("synthetic_restart_operator_token"),

@@ -15,3 +15,21 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+
+aegis:
+  ai:
+    enabled: ${AEGIS_AI_ENABLED:false}
+    provider: ${AEGIS_AI_PROVIDER:openai}
+    api-key: ${AEGIS_OPENAI_API_KEY:}
+    model: ${AEGIS_AI_MODEL:gpt-6-luna}
+    monthly-budget-usd: ${AEGIS_AI_MONTHLY_BUDGET_USD:10}
+    daily-budget-usd: ${AEGIS_AI_DAILY_BUDGET_USD:1}
+    daily-call-limit: ${AEGIS_AI_DAILY_CALL_LIMIT:100}
+    targets: ${AEGIS_AI_TARGETS:}
+    input-usd-per-million: ${AEGIS_AI_INPUT_USD_PER_MILLION:}
+    output-usd-per-million: ${AEGIS_AI_OUTPUT_USD_PER_MILLION:}
+    connect-timeout: ${AEGIS_AI_CONNECT_TIMEOUT:3s}
+    request-timeout: ${AEGIS_AI_REQUEST_TIMEOUT:15s}
+    job-timeout: ${AEGIS_AI_JOB_TIMEOUT:60s}
+    claim-lease: ${AEGIS_AI_CLAIM_LEASE:90s}
+    poll-delay: ${AEGIS_AI_POLL_DELAY:5s}

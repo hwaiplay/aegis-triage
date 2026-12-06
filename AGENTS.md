@@ -2,11 +2,11 @@
 
 ## 현재 범위와 구조
 
-- 백엔드 트리아지 에이전트 서버입니다. Task 2a의 출처·이벤트·상태 이력 Entity/Repository와 MySQL 연결·저장/조회·롤백·UTC·권한을 검증했습니다. 기본 DB 없는 테스트와 별도 integrationTest를 구분합니다. Task 2b의 인증·정제 접수/조회와 Task 2c의 fp1·V2·600초 중복 집계를 구현·검증했습니다. Task 3a의 핵심 근거 보존을 접수/저장에 연결하고 조회 비노출·기존 API 호환·MySQL/재시작을 검증했습니다. Task 3b의 v1 출력·근거·논리 액션 검증과 보정/폴백 판정도 순수 계약으로 구현했습니다. 컨텍스트 선택·출력 검증은 실제 분석 작업/모델·결과 DB 저장에는 연결하지 않았습니다. 실제 검증 범위는 각 구현 기록을 따릅니다.
+- 백엔드 트리아지 에이전트 서버입니다. Task 2a의 출처·이벤트·상태 이력 Entity/Repository와 MySQL 연결·저장/조회·롤백·UTC·권한을 검증했습니다. 기본 DB 없는 테스트와 별도 integrationTest를 구분합니다. Task 2b의 인증·정제 접수/조회와 Task 2c의 fp1·V2·600초 중복 집계를 구현·검증했습니다. Task 3a의 핵심 근거 보존을 접수/저장에 연결하고 조회 비노출·기존 API 호환·MySQL/재시작을 검증했습니다. Task 3b의 v1 출력·근거·논리 액션 검증과 보정/폴백 판정도 순수 계약으로 구현했습니다. Task 3c의 실제 호출·영속 비용 예약·분석/폴백 결과 확정과 검증 상태는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 실제 검증 범위는 각 구현 기록을 따릅니다.
 - Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.8.1, Spring MVC, Spring Data JPA, MySQL Connector/J를 사용합니다. 실제 버전과 상태는 [기술 스택](docs/development-planning/01-tech-stack.md)을 확인합니다.
 - 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. 기능이 생기면 기능별 패키지로 나누고 필요 전 공통 모듈·추상화 계층·빈 패키지를 만들지 않습니다.
 - 기본 local 프로필은 DB 없이 실행합니다. db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD와 Task 2b 운영자/HMAC 설정을 필수로 받습니다. local과 db를 함께 활성화하지 않습니다.
-- 웹 화면·AI 연동·승인/실행·추가 DB 기능·애플리케이션 배포는 해당 Task 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
+- 웹 화면·Slack 전송·승인/실행·추가 DB 기능·애플리케이션 배포는 해당 Task 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
 
@@ -23,8 +23,9 @@
 | 인증·중복·마스킹·스키마 검증/폴백·승인 게이트 | [POLICY.md](POLICY.md): 웹훅 인증의 401 차단, 지문(Fingerprint) 중복 억제·쿨다운, 컨텍스트 제한·민감정보 마스킹, JSON 스키마 검증·재시도·폴백, Slack 실패 격리, Human-in-the-loop 승인 게이트를 적용·구현·검토하거나 테스트를 작성할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
 | Java·서버 테스트·API | [Java](docs/development-planning/rules/javaRules.md). 웹훅 인증·입력 제한·마스킹·전송 멱등성·접수/조회 구현·테스트·실행 설정은 [Task 2b 구현](docs/development-planning/09-task-2b-intake.md)을 함께 읽습니다. |
 | 지문 정규화·쿨다운·집계·V2 | [Task 2c 구현](docs/development-planning/10-task-2c-fingerprint.md): fp1·절단 전 계산·600초 경계·출처 잠금·횟수/버전·그룹 보관·V2 적용 및 테스트 시 읽습니다. Java·JPA·SQL·DB 명명·보안 규칙도 함께 적용합니다. |
-| 분석 컨텍스트·핵심 근거·가이드·토큰 예산 | [Task 3a 구현](docs/development-planning/11-task-3a-context.md): ctx1 접수/저장·조회 비노출·용량 부족 표시·기존 데이터 호환·순수 가이드/토큰 선택과 실제 모델 미연결 경계를 확인·구현·검토할 때 읽습니다. Java·보안·SPEC/POLICY도 함께 적용합니다. |
+| 분석 컨텍스트·핵심 근거·가이드·토큰 예산 | [Task 3a 구현](docs/development-planning/11-task-3a-context.md): ctx1 접수/저장·조회 비노출·용량 부족 표시·기존 데이터 호환·순수 가이드/토큰 선택과 Task 3c의 실제 분석 연결 경계를 확인·구현·검토할 때 읽습니다. Java·보안·SPEC/POLICY도 함께 적용합니다. |
 | 분석 출력·JSON 스키마·근거 참조·폴백 판정 | [Task 3b](docs/development-planning/13-task-3b-output.md): v1 구조·실제 전달 근거·논리 액션/허용 대상·반환 전 마스킹·보정/폴백 순수 판정을 확인·구현·검토할 때 읽습니다. 실제 호출·영속 전이는 Task 3c와 구분하고 Java·보안·SPEC/POLICY도 적용합니다. |
+| 실제 AI 호출·비용 가드·분석 결과 저장·V3 | [Task 3c](docs/development-planning/14-task-3c-analysis.md): OpenAI 설정·정확한 입력 토큰 계산·월/일 영속 예약·선점/불명확 복구·분석/폴백 원자 저장·안전 조회와 테스트를 확인·구현·검토할 때 읽습니다. Java·JPA·SQL·DB 명명·보안·설정 규칙과 SPEC/POLICY도 적용하며 Slack 전송·승인/실행과 구분합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 인증·권한·API·DB·파일·외부 연동·에이전트 도구·배포 | 해당 규칙 + [보안](docs/development-planning/rules/securityRules.md), 검토 경계는 [SECURITY.md](SECURITY.md) |

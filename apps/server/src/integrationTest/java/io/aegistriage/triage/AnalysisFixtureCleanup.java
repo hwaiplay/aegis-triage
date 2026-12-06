@@ -1,0 +1,31 @@
+package io.aegistriage.triage;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** 테스트 소유 출처에 연결된 Task 3c FK만 역순으로 정리. 전역 기간 예산은 보존. */
+public final class AnalysisFixtureCleanup {
+
+    private AnalysisFixtureCleanup() {
+    }
+
+    public static void forSource(JdbcTemplate jdbc, long sourceId) {
+
+        jdbc.update("""
+                UPDATE TB_TRIAGE_AI_BUDGET budget
+                JOIN CT_TRIAGE_ANALYSIS_JOB job ON job.TRIAGE_ANALYSIS_JOB_SN = budget.TRIAGE_ANALYSIS_JOB_SN
+                JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN = job.TRIAGE_EVENT_SN
+                SET budget.TRIAGE_ANALYSIS_JOB_SN = NULL, budget.ACTIVE_EXECUTION_ID = NULL,
+                    budget.CLAIM_EXPIRES_DT = NULL
+                WHERE event.TRIAGE_SOURCE_SN = ? AND budget.PERIOD_CD = 'GLOBAL'
+                """, sourceId);
+        for (String table : new String[] {"CT_TRIAGE_NOTIFICATION", "CT_TRIAGE_ANALYSIS",
+                "CT_TRIAGE_ANALYSIS_ATTEMPT", "CT_TRIAGE_ANALYSIS_JOB"}) {
+            String relation = table.equals("CT_TRIAGE_ANALYSIS_ATTEMPT")
+                    ? "JOIN CT_TRIAGE_ANALYSIS_JOB job ON job.TRIAGE_ANALYSIS_JOB_SN = owned.TRIAGE_ANALYSIS_JOB_SN "
+                            + "JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN = job.TRIAGE_EVENT_SN "
+                    : "JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN = owned.TRIAGE_EVENT_SN ";
+            jdbc.update("DELETE owned FROM " + table + " owned " + relation
+                    + "WHERE event.TRIAGE_SOURCE_SN = ?", sourceId);
+        }
+    }
+}

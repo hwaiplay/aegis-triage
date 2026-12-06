@@ -1,5 +1,6 @@
 package io.aegistriage.triage.web;
 
+import java.math.BigDecimal;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -88,7 +89,25 @@ final class SensitiveDataMasker {
         if (node.isTextual()) {
             return JsonNodeFactory.instance.stringNode(mask(node.stringValue(), knownKey));
         }
+        if (node.isNumber() && numericPii(node)) {
+            return JsonNodeFactory.instance.stringNode("***");
+        }
         return node.deepCopy();
+    }
+
+    private boolean numericPii(JsonNode node) {
+
+        if ((node.isDouble() || node.isFloat()) && !Double.isFinite(node.doubleValue())) {
+            return false;
+        }
+        BigDecimal number = node.decimalValue().abs();
+        long digits = (long) number.precision() - number.scale();
+        // 부호·소수 접미부로 PII를 우회하지 않되 큰 지수는 정수 변환 전에 차단.
+        if (digits < 10 || digits > 13) {
+            return false;
+        }
+        String value = number.toBigInteger().toString();
+        return PHONE.matcher(value).matches() || RESIDENT.matcher(value).matches();
     }
 
     private String plain(String value, String knownKey) {
@@ -137,10 +156,13 @@ final class SensitiveDataMasker {
             }
             return value.length();
         }
-        // A structured or unterminated credential is discarded through the end of the diagnostic line.
+        // 명시적 비밀 컨테이너는 개행·미종결 내부 값까지 진단 문자열 끝으로 폐기.
+        if (first == '{' || first == '[') {
+            return value.length();
+        }
         int index = start;
         while (index < value.length() && value.charAt(index) != '\n' && value.charAt(index) != '\r'
-                && (first == '{' || first == '[' || ",;&".indexOf(value.charAt(index)) < 0)) {
+                && ",;&".indexOf(value.charAt(index)) < 0) {
             index++;
         }
         return index;

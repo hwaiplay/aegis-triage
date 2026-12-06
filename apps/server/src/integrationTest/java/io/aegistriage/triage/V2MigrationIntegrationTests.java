@@ -57,7 +57,7 @@ class V2MigrationIntegrationTests {
         Map<String, Object> original = jdbc.queryForMap(
                 "SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event);
         Flyway current = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("2").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
         current.validate();
         assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
@@ -106,6 +106,24 @@ class V2MigrationIntegrationTests {
                 """, group)).isInstanceOf(DataAccessException.class).hasMessageContaining("3819");
         assertThatThrownBy(() -> jdbc.update("DELETE FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
                 .isInstanceOf(DataIntegrityViolationException.class);
+
+        Map<String, Object> beforeV3 = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event);
+        Flyway latest = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(1);
+        latest.validate();
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
+                .isEqualTo(beforeV3);
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2", "3");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS_JOB", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_AI_BUDGET WHERE PERIOD_CD = 'GLOBAL'",
+                Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME <> 'flyway_schema_history'
+                """, Long.class)).isEqualTo(9);
+        assertThat(latest.migrate().migrationsExecuted).isZero();
     }
 
     private static String required(String name) {

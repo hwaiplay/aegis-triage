@@ -61,6 +61,43 @@ class SensitiveDataMaskerTests {
     }
 
     @Test
+    void masksMultilineStructuredCredentialAssignmentsThroughTheDiagnosticEnd() {
+
+        for (String value : new String[] {
+                "credentials={\n\"value\":\"private-container-value\",\n\"nested\":{\"data\":\"private-nested\"}}",
+                "PASSWORD=[\r\n\"private-container-value\",[\"private-nested\"]]",
+                "apiKey={\n\"value\":\"private-container-value\"\n"}) {
+            assertThat(masker.mask("before; " + value, "")).isEqualTo(
+                    "before; " + value.substring(0, value.indexOf('=') + 1) + "***");
+        }
+        assertThat(masker.mask("count=42; password=\"private\\\"quoted\"; normal=ok", ""))
+                .isEqualTo("count=42; password=***; normal=ok");
+    }
+
+    @Test
+    void masksNumericPiiIncludingScientificNotationWithoutChangingOrdinaryNumbers() {
+
+        var precise = JsonMapper.builder()
+                .enable(tools.jackson.databind.cfg.JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+        var input = precise.readTree("""
+                {"items":[9001011234567,821012345678,9.001011234567e12,9001011234567e0,
+                          -9001011234567,9001011234567.5,-8.21012345678e11],
+                 "count":42,"ratio":0.125,"confidence":0.62,"indexes":[0,1,2],"negative":-1,
+                 "fraction":0.9001011234567,"ordinaryExponent":4.2e1,
+                 "huge":1e100000000,"hugeWithZeros":100e2147483647,"tiny":1e-100000000}
+                """);
+        var safe = masker.maskTree(input, "");
+        assertThat(safe.get("items")).allSatisfy(item -> {
+            assertThat(item.isTextual()).isTrue();
+            assertThat(item.stringValue()).isEqualTo("***");
+        });
+        for (String field : new String[] {"count", "ratio", "confidence", "indexes", "negative",
+                "fraction", "ordinaryExponent", "huge", "hugeWithZeros", "tiny"}) {
+            assertThat(safe.get(field)).as(field).isEqualTo(input.get(field));
+        }
+    }
+
+    @Test
     void boundsRuntimeForTheLargestAllowedDiagnostic() {
 
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {

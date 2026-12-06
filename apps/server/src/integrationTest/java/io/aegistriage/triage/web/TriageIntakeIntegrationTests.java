@@ -48,7 +48,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = "aegis.ai.enabled=false", webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("db")
 class TriageIntakeIntegrationTests {
 
@@ -129,6 +129,7 @@ class TriageIntakeIntegrationTests {
         ((Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).detachAppender(logs);
         try {
             for (long id : sourceIds) {
+                io.aegistriage.triage.AnalysisFixtureCleanup.forSource(cleanup, id);
                 cleanup.update("""
                         DELETE state FROM TH_TRIAGE_EVENT_STATE state
                         JOIN CT_TRIAGE_EVENT event ON state.TRIAGE_EVENT_SN = event.TRIAGE_EVENT_SN

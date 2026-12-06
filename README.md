@@ -6,11 +6,11 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.4.11-4479A1?logo=mysql&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-9.8.1-02303A?logo=gradle&logoColor=white)
 
-**백엔드 장애 이벤트를 안전하게 수집하고, 반복 발생을 집계하며, AI 분석에 필요한 근거를 보존하는 트리아지 서버입니다.**
+**백엔드 장애 이벤트를 수집·집계하고, 제한된 비용 안에서 AI 분석 또는 안전한 폴백을 저장하는 트리아지 서버입니다.**
 
 운영 오류는 한 번의 장애에서도 여러 요청에 걸쳐 반복됩니다. Aegis Triage는 전송 재시도와 실제 재발생을 구분하고, 민감정보를 제거한 이벤트를 사건 단위로 묶습니다. 이후 이 자료를 바탕으로 원인 후보와 대응 방안을 제안하고, 사람이 승인한 변경만 실행하는 것이 목표입니다.
 
-첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 현재는 접수·조회·중복 집계·분석 근거 보존과 출력 검증·폴백의 순수 계약을 구현했습니다. 실제 사다리 수집기 연결, LLM 호출, Slack 알림, 승인/실행과 애플리케이션 운영 배포는 후속 범위입니다.
+첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 실제 사다리 수집기 연결, Slack 전송, 승인/실행과 애플리케이션 운영 배포는 후속 범위입니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
@@ -35,7 +35,12 @@ flowchart LR
     Producer["오류 웹훅 클라이언트<br/>사다리 수집기 연결 예정"] --> Auth["출처 키 인증·활성 확인<br/>TriageAccessFilter"]
     Auth --> Prepare["입력·출처 범위 검증·본문 HMAC<br/>마스킹·fp1·ctx1 준비"]
     Prepare --> Intake["접수 트랜잭션<br/>출처 잠금·멱등성·쿨다운 판정"]
-    Intake --> DB[("MySQL<br/>출처·이벤트·지문 그룹·상태 이력")]
+    Intake --> DB[("MySQL<br/>접수·집계·분석 작업·비용·결과·이력")]
+    DB --> Job["대표 작업 선점·비용 예약<br/>AI 명시적 활성화 시"]
+    Job --> AI["OpenAI Responses<br/>정확한 입력 계산·제한된 생성"]
+    AI --> Validate["스키마·근거·권한 검증<br/>또는 규칙 폴백"]
+    Validate --> Finalize["결과·상태 이력·작업 완료<br/>폴백 알림 의도 원자 저장"]
+    Finalize --> DB
     Operator["운영자 조회"] --> OperatorAuth["별도 Bearer 인증"]
     OperatorAuth --> Query["보관 범위·커서 조회<br/>내부 근거 필드 제거"]
     Query --> DB
@@ -44,9 +49,9 @@ flowchart LR
 접수는 다음 두 단계로 나뉩니다.
 
 1. **제한된 메모리에서 입력 준비:** 본문 형식·출처를 검증하고 의미 본문의 HMAC을 계산합니다. 이후 민감정보를 마스킹한 데이터에서 `fp1` 지문과 `ctx1` 근거를 만들고 저장 한도에 맞춥니다. 원문은 DB·파일·로그에 저장하지 않습니다.
-2. **트랜잭션 안에서 수락 여부 결정:** 출처 행을 잠근 뒤 키·활성 상태·범위를 재확인하고 서버 UTC 시각을 읽습니다. 같은 발생 ID의 전송 멱등성을 먼저 판정하며, 새로운 발생에 대해서만 지문 그룹 조회·집계·이벤트·상태 이력을 함께 커밋합니다.
+2. **트랜잭션 안에서 수락 여부 결정:** 출처 행을 잠근 뒤 키·활성 상태·범위를 재확인하고 서버 UTC 시각을 읽습니다. 같은 발생 ID의 전송 멱등성을 먼저 판정하며, 새로운 발생에 대해서만 지문 그룹 조회·집계·이벤트·상태 이력과 대표의 분석 대기 작업을 함께 커밋합니다.
 
-자료 준비와 중복 판정은 서로 다른 단계입니다. 재전송도 입력 준비는 거치지만 새 이벤트·횟수·분석 의도를 만들지 않습니다. 실제 분석 작업기나 외부 모델 클라이언트는 이 경로에 연결하지 않았습니다.
+자료 준비와 중복 판정은 서로 다른 단계입니다. 재전송도 입력 준비는 거치지만 새 이벤트·횟수·분석 의도를 만들지 않습니다. 분석은 명시적으로 활성화한 별도 작업기가 수신 커밋 뒤 실행하며 웹훅 응답에서 모델 완료를 기다리지 않습니다.
 
 구현 진입점: [인증 필터](apps/server/src/main/java/io/aegistriage/triage/web/TriageAccessFilter.java) · [입력 준비](apps/server/src/main/java/io/aegistriage/triage/web/WebhookPayload.java) · [접수·조회 서비스](apps/server/src/main/java/io/aegistriage/triage/web/TriageEventService.java)
 
@@ -112,7 +117,7 @@ flowchart LR
 - 새 대표에만 저장하고 중복 이벤트에는 복제하지 않습니다. GET 단건·목록에서는 내부 필드를 제거합니다.
 - 원인 관계가 모순되거나 근거를 담을 수 없으면 `CONTEXT_UNAVAILABLE` 표시를 보존합니다. 이때 접수 상태는 `RECEIVED`이며 분석 성공이나 폴백 완료로 바꾸지 않습니다.
 
-등록 가이드·바이트 예산·정확한 토큰 계산기를 사용하는 컨텍스트 선택 로직도 순수 계약으로 분리했습니다. 실제 모델·작업 실행과의 연결은 이후 단계입니다. 현재 근거 보존은 원문 전체의 복원이나 AI 분석 정확도를 보장하지 않습니다.
+등록 가이드·바이트 예산·정확한 토큰 계산기를 사용하는 컨텍스트 선택 로직도 순수 계약으로 분리했습니다. Task 3c는 이 선택기에 실제 입력 토큰 계산을 연결하고 부족한 근거를 호출 없는 폴백으로 확정합니다. 현재 근거 보존은 원문 전체의 복원이나 AI 분석 정확도를 보장하지 않습니다.
 
 근거: [근거 보존](apps/server/src/main/java/io/aegistriage/triage/web/TriageEvidence.java) · [컨텍스트 선택](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisContext.java) · [Task 3a 설계·검증](docs/development-planning/11-task-3a-context.md)
 
@@ -122,13 +127,23 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 
 권한·근거 위반이 형식 오류와 함께 있으면 즉시 폴백을 우선합니다. 최초 파싱/형식 실패에만 남은 시간·비용 여유를 조건으로 한 번의 보정을 허용하고, 재실패·거절·잘림·타임아웃·429·결과 불명확은 추가 생성 없이 폴백으로 분류합니다. 원문은 반환하지 않으며 자유 문자열을 다시 마스킹하고 결과를 불변 DTO로 반환합니다.
 
-이는 **순수 판정 로직**입니다. 현재 접수/조회·분석 작업에 연결하지 않았고 `ANALYZED`나 `FALLBACK_COMPLETED`를 저장하지 않습니다. 실제 호출·시도/예산 예약·최종 상태 저장은 Task 3c에서 연결합니다. 구조와 참조 검증이 실제 모델의 원인 추정 정확도를 증명하지도 않습니다.
+Task 3b 자체는 **순수 판정 로직**이고, Task 3c가 실제 호출·영속 시도/예산 예약·`ANALYZED` 또는 `FALLBACK_COMPLETED` 저장에 연결합니다. 구조와 참조 검증이 실제 모델의 원인 추정 정확도를 증명하지도 않습니다.
 
 근거: [출력 검증](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisOutput.java) · [보정·폴백 판정](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisDecision.java) · [v1 스키마](apps/server/src/main/resources/triage/analysis-output-v1.schema.json) · [Task 3b 기록](docs/development-planning/13-task-3b-output.md)
 
+### 6. AI 호출 전에 비용과 실행 권한을 DB에 예약
+
+Task 3c는 위 순수 계약을 실제 OpenAI 호출과 연결하는 단계입니다. 호출을 시작하기 전에 작업 선점·시도 번호·월/일 비용을 DB에 커밋하고, 네트워크 대기는 트랜잭션 밖에서 수행합니다. 같은 이벤트의 재전송이나 `DUPLICATED`에는 새 분석 작업과 호출을 만들지 않습니다.
+
+기본 모델은 `gpt-6-luna`, 비용 상한은 **월 USD 10·일 USD 1·일 생성 100회**입니다. 최초 생성과 허용된 형식 보정 모두 한도에 포함합니다. 정확한 토큰 계산에는 제공자의 입력 계산 API를 사용하며 프롬프트·스키마·컨텍스트 전체를 검사합니다. 모델을 바꿀 때는 검증한 단가도 함께 명시해야 합니다.
+
+요청을 보냈는지 불분명하거나 결과를 잃으면 새 생성을 시도하지 않습니다. 안전한 폴백으로 종료하고 과금 여부가 불명확한 예약은 보수적으로 유지합니다. 정제 결과의 DB 저장만 실패한 경우에는 결과 저장만 제한적으로 재개합니다. 결과·이벤트 버전·상태 이력·작업 완료가 함께 저장되며, 폴백에는 향후 알림을 위한 DB 의도만 추가합니다.
+
+AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db` 환경에서 활성화합니다. 정상 결과의 `ANALYZED`와 폴백의 `FALLBACK_COMPLETED`는 Slack 도착이나 외부 이슈 생성을 뜻하지 않습니다. 실제 설정·V3·검증 결과와 미검증 범위는 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다.
+
 ## 데이터 모델
 
-현재 스키마는 **업무 테이블 4개·51개 컬럼**, 별도 Flyway 관리 테이블로 구성합니다.
+V3까지의 스키마는 **업무/제어 테이블 9개·116개 컬럼**과 별도 Flyway 관리 테이블입니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, V3의 격리 검증과 영구 DB 적용은 구분합니다.
 
 | 테이블 | 책임 | 관계·제약 |
 | --- | --- | --- |
@@ -136,16 +151,21 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 | `CT_TRIAGE_EVENT` | 발생 ID, 본문 HMAC/버전, 정제 JSON, 상태·보관 기한 | 출처+발생 ID 고유. 지문 그룹 참조와 이벤트 버전 유지 |
 | `TB_TRIAGE_FINGERPRINT` | 지문/버전, 대표 이벤트, 고정 구간, 발생 횟수 | 출처+버전+지문+시작 시각 고유. 만료는 시작+600초 |
 | `TH_TRIAGE_EVENT_STATE` | 상태 전이·이벤트 버전·사유·처리 주체 | 이벤트+버전 고유. 전이 CHECK와 추가 전용 런타임 권한 |
+| `CT_TRIAGE_ANALYSIS_JOB` | 대표별 대기·선점·완료와 고정 컨텍스트 | 이벤트당 1개, 실행/버전/기한 대조 |
+| `CT_TRIAGE_ANALYSIS_ATTEMPT` | 최초/보정 예약·전송 표시·사용량 | 작업+시도 번호 유일, 최대 2회 |
+| `TB_TRIAGE_AI_BUDGET` | 앱 전체 일/월 금액과 횟수·전역 선점 | 기간별 유일 집계, USD DECIMAL, 고정 GLOBAL 제어 |
+| `CT_TRIAGE_ANALYSIS` | 검증한 정상/폴백 결과·출처 버전 | 이벤트·작업당 최종 1개, 런타임 수정 금지 |
+| `CT_TRIAGE_NOTIFICATION` | 폴백 수동 검토 알림 의도 | 이벤트+유형 유일, PENDING만 저장·전송 없음 |
 
 출처 하나에 여러 그룹·이벤트가 속하고, 그룹은 대표 및 개별 발생을 연결하며 이벤트마다 상태 이력을 남깁니다. 이벤트↔그룹의 복합 FK에 출처를 포함해 다른 출처의 대표·그룹 연결을 막습니다. 새 그룹은 같은 트랜잭션에서 `그룹 생성 → 이벤트 저장 → 대표 연결`을 완료하고 커밋 전에 연결을 검증합니다. 기존 V1 이벤트의 그룹 NULL은 호환을 위해 허용하며 소급 생성하지 않습니다.
 
-쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 현재 신규 발생 집계 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 실제 삭제 배치와 운영 백업·복원은 후속 구현입니다.
+쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 실제 삭제 배치와 운영 백업·복원은 후속 구현입니다.
 
-스키마는 JPA 자동 생성 대신 Flyway `V1 → V2`로 관리합니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
+스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3`로 관리합니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
 
-[V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
+[V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [V3 분석/예산](apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
 
-[DB 명세 Google 스프레드시트](https://docs.google.com/spreadsheets/d/1Er3NLF9nEoH5pnN64bS_woVgkbQTWoC7F4RCZgc3LGg/edit)는 V1 당시 3개 테이블·39개 컬럼 기록입니다. 현재 구조는 위 V2와 구현 문서를 기준으로 확인합니다.
+[DB 명세 Google 스프레드시트](https://docs.google.com/spreadsheets/d/1Er3NLF9nEoH5pnN64bS_woVgkbQTWoC7F4RCZgc3LGg/edit)는 V1 당시 3개 테이블·39개 컬럼 기록입니다. 현재 구조는 위 SQL과 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)을 기준으로 확인합니다.
 
 ## API 계약
 
@@ -157,7 +177,7 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 | `GET /api/v1/triage/events/{eventId}` | 운영자 Bearer | 보관 범위 안의 단건 이벤트 조회 |
 | `GET /api/v1/triage/events` | 운영자 Bearer | ID 내림차순 커서 조회. `status`, `size`, `beforeEventId` 지원 |
 
-목록 크기는 기본 20·최대 100이며 `items`, `nextCursor`, `hasNext`를 반환합니다. 단건·목록 모두 마스킹한 payload만 공개하고 `analysis`, `action`, `notification`은 아직 NULL입니다.
+목록 크기는 기본 20·최대 100이며 `items`, `nextCursor`, `hasNext`를 반환합니다. 단건·목록은 마스킹한 payload와 완료된 `analysis`만 공개합니다. 분석은 analysisId·analysisVersion·kind·result·fallbackReasonCode·provenance로 구성하고, 내부 컨텍스트·예약·키는 반환하지 않습니다. `action`·`notification`은 아직 NULL이며 폴백 알림 의도는 DB 내부에만 저장합니다.
 
 ### 접수 예시
 
@@ -222,16 +242,16 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 | --- | --- | --- |
 | Language / Web | Java 21, Spring Boot 4.1.1, Spring MVC | 동기 HTTP API, `apps/server`, `io.aegistriage` |
 | Persistence | Spring Data JPA, Hibernate, MySQL 8.4.11, Connector/J·HikariCP | 명시적 물리 매핑, 트랜잭션·잠금·버전 관리 |
-| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1/V2 적용·검증 |
+| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1/V2 보존·V3 추가 |
 | Input / Error | Jakarta Bean Validation, Jackson 3, Spring ProblemDetail | 구조·범위 검증, 엄격한 JSON 처리, 안전한 오류 계약 |
 | Build / Test | Gradle Wrapper 9.8.1, JUnit Jupiter, Spring Boot 테스트 | 기본 test와 실제 HTTP/MySQL integrationTest 분리 |
 | CI | GitHub Actions, 일회용 MySQL 서비스 | 최소 읽기 권한, 분리 계정·스키마, 보고서 보존 |
 
-실제 버전·프로필의 기준은 [기술 스택 문서](docs/development-planning/01-tech-stack.md)입니다. AI 제공자·모델·SDK와 Redis는 아직 도입하지 않았습니다.
+실제 버전·프로필의 기준은 [기술 스택 문서](docs/development-planning/01-tech-stack.md)입니다. AI는 OpenAI·gpt-6-luna·Java 21 HttpClient를 사용하며 제공자 SDK는 추가하지 않았습니다. Redis는 도입하지 않았습니다.
 
 ## 검증과 CI
 
-현재 테스트 구성은 **기본 64개·별도 MySQL 통합 36개**입니다. Task 3b의 출력 검증 18개·판정 7개를 추가한 뒤 독립 로컬 실행에서 기본 64개·build가 통과했습니다. 해당 범위와 미실행 항목은 [Task 3b 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다.
+Task 3c 최초 구현 시점의 독립 검증 기록은 **기본 88개·MySQL 통합 53개·build 통과**입니다. 모두 실패·오류·건너뜀 0이며, 새 일회용 DB에서 V1~V3 적용·승격·제한 권한과 함께 실행했습니다. 후속 경계 보완의 검증 범위와 파일 해시·명령·결과, 실제 유료 모델 미검증 범위는 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다.
 
 기존 [원격 검증 기준 실행](https://github.com/hwaiplay/aegis-triage/actions/runs/47657052734)은 커밋 `53d31d3`의 기본 39개·MySQL 36개·build 성공 기록입니다. 최초 원격 실행의 XML·명령·SHA 대조는 [검증 기록](docs/development-planning/12-ai-verification.md#원격-ci-최초-검증-기록)에 남겼습니다. 새 변경의 원격 회귀 결과는 위 CI 배지와 해당 커밋의 Actions에서 확인합니다.
 
@@ -242,6 +262,8 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 | 트랜잭션·동시성 | 동시 동일 지문 요청, 상태 이력 실패 시 그룹·이벤트·횟수 롤백, 버전 정합성 |
 | 영속성·복구 | 실제 커밋 후 조회, UTC 왕복, V1→V2 승격, 서버 재시작 후 집계·근거 보존 |
 | 컨텍스트 | 깊은 원인·프레임 선택, 내부 필드 비노출, 한글/이모지 64 KiB 예산, 근거 부족 표시 |
+| AI 호출·비용 | 정확한 입력 계산·정상/보정/폴백 호출 수, 월/일 예약과 UTC 기간 경계·동시 선점 |
+| 분석 확정·복구 | 원자적 결과/이력/알림 의도, 저장 재개·롤백, 불명확/늦은 결과의 재호출 방지, 키 비노출 |
 
 [검증 워크플로](.github/workflows/verify.yml)는 PR·main push·수동 실행을 대상으로 기본 test/build와 별도 integrationTest를 수행합니다. 개발/운영 DB와 연결하지 않으며, 주 테스트 DB·빈 승격 DB와 실행/마이그레이션 계정을 분리합니다. 실행 SHA·명령·종료 코드·JUnit XML·HTML 보고서는 성공/실패 시 보존하도록 구성했고 아티팩트 보관 기간은 14일입니다.
 
@@ -264,7 +286,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 ### 2. DB 기반 API 실행
 
-먼저 전용 MySQL 스키마에 Flyway V1·V2를 적용하고 최소 권한 실행 계정과 별도 마이그레이션 계정을 준비합니다. 수집 출처·키 해시는 관리 절차로 등록해야 하며 출처 등록 API나 기본 키는 제공하지 않습니다.
+먼저 전용 MySQL 스키마에 Flyway V1·V2·V3를 적용하고 최소 권한 실행 계정과 별도 마이그레이션 계정을 준비합니다. 수집 출처·키 해시는 관리 절차로 등록해야 하며 출처 등록 API나 기본 키는 제공하지 않습니다.
 
 | 필수 환경 변수 | 용도 |
 | --- | --- |
@@ -282,7 +304,13 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 `local`과 `db`는 함께 활성화할 수 없습니다. 앱은 스키마를 생성·갱신하지 않습니다. 마이그레이션 명령은 별도 `AEGIS_MIGRATION_DB_*` 환경과 계정으로 실행하며 [저장·Flyway 가이드](docs/development-planning/08-task-2a-persistence.md)를 따릅니다.
 
-### 3. 실제 MySQL 통합 테스트
+### 3. AI 분석 선택 활성화
+
+위 DB·인증 설정에 더해 `AEGIS_AI_ENABLED=true`, 비밀 환경의 `AEGIS_OPENAI_API_KEY`, 서버가 허용할 논리 대상 `AEGIS_AI_TARGETS`가 필요합니다. 기본값은 비활성이며 키·대상이 없으면 활성화를 거부합니다. 실행 명령은 위 `db` 실행과 같습니다.
+
+기본 모델은 `gpt-6-luna`, 월 USD 10·일 USD 1·일 생성 시도 예약 100회입니다. 모델 변경 시 `AEGIS_AI_INPUT_USD_PER_MILLION`·`AEGIS_AI_OUTPUT_USD_PER_MILLION`을 모두 명시해야 합니다. 비용·시간·한도 환경 변수 전체와 활성화 시 기존 대기 작업 처리, V3 적용/권한은 [Task 3c 실행 계약](docs/development-planning/14-task-3c-analysis.md)을 확인합니다. 원시 키를 명령 인자·문서·로그에 넣지 않습니다.
+
+### 4. 실제 MySQL 통합 테스트
 
 `build`에는 `integrationTest`가 포함되지 않습니다. 주 테스트 DB와 별도 빈 승격 DB, 여섯 필수 `AEGIS_TEST_*` 설정을 준비한 후 실행합니다.
 
@@ -298,19 +326,19 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | --- | --- | --- |
 | Task 1·2a | 서버 골격, JPA·Flyway·저장 기반 | 완료 |
 | Task 2b·2c | 인증·정제 접수/조회, fp1·600초 집계 | 완료 |
-| Task 3a | 근거 보존의 접수/DB 연결, 순수 컨텍스트 선택 계약 | 완료. 실제 분석 작업에는 미연결 |
-| Task 3b | v1 구조·근거·논리 액션 검증, 보정·폴백 순수 판정 | 구현·단위 검증 완료. 실제 모델·분석 작업·DB 결과 저장에는 미연결 |
-| Task 3c | 모델 호출·예산/시도 예약·분석/폴백 결과 저장 | 다음 구현 범위 |
+| Task 3a | 근거 보존의 접수/DB 연결, 제한된 컨텍스트 선택 | 완료, 3c에서 분석 연결 |
+| Task 3b | v1 구조·근거·논리 액션 검증, 보정·폴백 판정 | 완료, 3c에서 호출/결과 확정 연결 |
+| Task 3c | OpenAI 호출·전역 예산/시도 예약·분석/폴백 결과 저장 | 구현·HTTP 대역/격리 MySQL 검증 완료. [3c 기록](docs/development-planning/14-task-3c-analysis.md) |
 | Task 4 | 분석 결과 전달과 Slack 실패 격리 | 예정 |
 | Task 5 | 사람 승인/반려와 허용된 후속 액션 실행 | 예정 |
 
-후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 현재 실제 접수 경로의 상태 전이는 `RECEIVED → DUPLICATED`까지이고 분석·승인 API는 구현하지 않았습니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
+후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석 작업은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`까지 처리하며 승인/반려·후속 실행 API는 아직 구현하지 않았습니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
 
 현재 개발/테스트 DB는 Mac mini의 전용 MySQL에 구성했습니다. 앱은 개발 환경에서 실행·검증하며 운영 수신 경로는 없습니다. 목표 배포는 전용 Docker Compose, GitHub Actions·GHCR, Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 운영 접근용 Tailscale입니다. 컨테이너·계정·볼륨·포트는 다른 프로젝트와 분리하며 실제 앱 배포·공개 경로·백업/복원은 별도로 검증합니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
 
 ## AI 개발 방법
 
-**명세를 먼저 확정하고, 구현과 검증을 별도 AI에게 맡기며, 실행 증거로 완료를 판단하는 방식**을 사용합니다. 개발을 돕는 AI 에이전트와 앞으로 제품 안에서 장애를 분석할 LLM은 별개의 구성입니다.
+**명세를 먼저 확정하고, 구현과 검증을 별도 AI에게 맡기며, 실행 증거로 완료를 판단하는 방식**을 사용합니다. 개발을 돕는 AI 에이전트와 제품 안에서 장애를 분석하는 LLM은 별개의 구성입니다.
 
 진행은 Codex의 메인 대화에서 관리하고, 동작에 영향을 주는 작업은 기획·구현·검증을 별도 서브에이전트 스레드에 위임합니다. 각 에이전트에는 역할, 읽을 문서, 수정 가능한 파일과 금지 행동을 명시합니다. 작업은 기본적으로 순차 인계하며 별도 에이전트 프레임워크는 설치하지 않았습니다.
 

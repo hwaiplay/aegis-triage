@@ -104,6 +104,24 @@ public class TriageEventState {
         return state;
     }
 
+    public static TriageEventState analysisFinished(TriageEvent event, String reason, Instant now) {
+
+        if ((event.getStatus() != TriageStatus.ANALYZED && event.getStatus() != TriageStatus.FALLBACK_COMPLETED)
+                || event.getVersion() < 1 || !reason.matches("[A-Z][A-Z0-9_]{0,63}")) {
+            throw new IllegalStateException("Analysis history requires a flushed valid transition");
+        }
+        TriageEventState state = new TriageEventState();
+        state.event = event;
+        state.eventVersion = event.getVersion();
+        state.previousStatus = TriageStatus.RECEIVED;
+        state.status = event.getStatus();
+        state.reasonCode = reason;
+        state.actorType = ActorType.SYSTEM;
+        state.actorId = "triage-analysis";
+        state.createdAt = now.truncatedTo(ChronoUnit.MICROS);
+        return state;
+    }
+
     public Long getId() {
 
         return id;

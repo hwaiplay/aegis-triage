@@ -108,6 +108,13 @@ public class TriageFingerprint {
         return !now.isBefore(startedAt) && now.isBefore(expiresAt);
     }
 
+    public void recordAnalysis(Instant now) {
+
+        Instant deadline = now.plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        retainUntil = deadline.isAfter(retainUntil) ? deadline : retainUntil;
+        updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+    }
+
     public Long getId() {
 
         return id;

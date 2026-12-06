@@ -501,7 +501,7 @@ final class TriageAnalysisOutput {
 
     record Analysis(String schemaVersion, String summary, Severity severity, String rootCause,
             List<EvidenceRef> evidence, SuggestedAction suggestedAction, BigDecimal confidence,
-            List<String> recommendations) {
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> recommendations) {
 
         Analysis {
 

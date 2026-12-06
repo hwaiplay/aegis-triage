@@ -66,6 +66,11 @@ public final class TriageApiSettings {
         return allowedRoutes.contains(route);
     }
 
+    Set<String> allowedRoutes() {
+
+        return allowedRoutes;
+    }
+
     public static String sha256(String value) {
 
         try {

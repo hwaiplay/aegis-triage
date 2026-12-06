@@ -32,7 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(properties = "aegis.ai.enabled=false", webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("db")
 class TriagePersistenceIntegrationTests {
 
@@ -106,6 +106,7 @@ class TriagePersistenceIntegrationTests {
         }
         cleanupTransactions.executeWithoutResult(transaction -> {
             for (Long sourceId : sourceIds) {
+                AnalysisFixtureCleanup.forSource(cleanupJdbc, sourceId);
                 cleanupJdbc.update("""
                         DELETE state
                         FROM TH_TRIAGE_EVENT_STATE state

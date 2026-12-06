@@ -150,6 +150,17 @@ public class TriageEvent {
         updatedAt = now.truncatedTo(ChronoUnit.MICROS);
     }
 
+    public void finishAnalysis(boolean fallback, Instant now) {
+
+        if (id == null || status != TriageStatus.RECEIVED) {
+            throw new IllegalStateException("Only a received representative can finish analysis");
+        }
+        status = fallback ? TriageStatus.FALLBACK_COMPLETED : TriageStatus.ANALYZED;
+        updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+        Instant deadline = updatedAt.plus(30, ChronoUnit.DAYS);
+        retainUntil = deadline.isAfter(retainUntil) ? deadline : retainUntil;
+    }
+
     public Long getId() {
 
         return id;

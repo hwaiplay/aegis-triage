@@ -280,6 +280,75 @@ class WebhookPayloadTests {
                 .isEqualTo(TriageAnalysisContext.Reason.CONTEXT_UNAVAILABLE);
     }
 
+    @Test
+    void removesMultilineContainersFromStoredPublicAndSelectedDiagnostics() {
+
+        for (String secret : java.util.List.of(
+                "credentials={\n\"value\":\"private-container-value\",\n\"inner\":[\"private-nested\"]}",
+                "password=[\r\n{\"value\":\"private-container-value\"},\"private-nested\"]",
+                "apiKey={\n\"value\":\"private-container-value\"")) {
+            ObjectNode input = input();
+            ((ObjectNode) input.get("exception")).put("message", secret);
+            input.putArray("precedingLogs").addObject().put("timestamp", "2026-12-05T23:59:59Z")
+                    .put("level", "ERROR").put("message", secret);
+            var prepared = parse(input);
+            assertThat(prepared.sanitizedJson()).doesNotContain("private-container-value", "private-nested");
+            assertThat(parser.safeStored(prepared.sanitizedJson()).toString())
+                    .doesNotContain("private-container-value", "private-nested");
+            var selected = new TriageAnalysisContext(new TriageEvidence(FINGERPRINTS), Map.of(), Set.of(),
+                    new TriageAnalysisContext.Limits()).select(prepared.sanitizedJson(), prepared.truncated(),
+                        java.util.List.of(), text -> 100, 0);
+            assertThat(selected.ready()).isTrue();
+            assertThat(selected.contextJson()).doesNotContain("private-container-value", "private-nested");
+        }
+    }
+
+    @Test
+    void masksNumericMetadataButPreservesOrdinaryMeasurementsAndHmacIdentity() {
+
+        ObjectNode input = input();
+        input.set("metadata", mapper.readTree("""
+                {"items":[9001011234567,821012345678,9.001011234567e12,-9001011234567,9001011234567.5],
+                 "count":42,"ratio":0.125,"indexes":[0,1,2],"negative":-1}
+                """));
+        var prepared = parse(input);
+        var metadata = mapper.readTree(prepared.sanitizedJson()).get("metadata");
+        assertThat(metadata.get("items")).allSatisfy(item -> {
+            assertThat(item.isTextual()).isTrue();
+            assertThat(item.stringValue()).isEqualTo("***");
+        });
+        assertThat(metadata.get("count").isIntegralNumber()).isTrue();
+        assertThat(metadata.get("count").intValue()).isEqualTo(42);
+        assertThat(metadata.get("ratio").decimalValue()).isEqualByComparingTo("0.125");
+        assertThat(metadata.get("indexes")).isEqualTo(input.at("/metadata/indexes"));
+        assertThat(metadata.get("negative").intValue()).isEqualTo(-1);
+        assertThat(parser.safeStored(prepared.sanitizedJson()).get("metadata").toString())
+                .isEqualTo(metadata.toString());
+        ((ArrayNode) input.at("/metadata/items")).set(0, mapper.valueToTree(9001011234568L));
+        var other = parse(input);
+        assertThat(other.sanitizedJson()).isEqualTo(prepared.sanitizedJson());
+        assertThat(other.digests()).isNotEqualTo(prepared.digests());
+    }
+
+    @Test
+    void boundsFullPayloadWithUnclosedFramesWhilePreservingEvidencePastTheFirstFiftyFrames() {
+
+        ObjectNode input = input();
+        ((ObjectNode) input.get("exception")).put("message", "at p.C.m(".repeat(240000 / 9));
+        var stack = ((ObjectNode) input.get("exception")).putArray("stackTrace");
+        for (int index = 0; index < 50; index++) {
+            stack.add("at org.framework.Dispatcher.run(Dispatcher.java:1)");
+        }
+        stack.add("Caused by: java.sql.SQLException: dependency unavailable");
+        stack.add("at org.our.sadari.Database.connect(Database.java:12)");
+        assertThat(mapper.writeValueAsBytes(input).length).isLessThanOrEqualTo(WebhookPayload.MAX_BODY_BYTES);
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(3), () -> {
+            var prepared = parse(input);
+            assertThat(mapper.readTree(prepared.sanitizedJson()).at("/_triageEvidence/frames/0/method").stringValue())
+                    .isEqualTo("org.our.sadari.Database.connect");
+        });
+    }
+
     private void parseWithStatus(int status) {
 
         ObjectNode input = input();

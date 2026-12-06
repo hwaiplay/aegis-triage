@@ -183,6 +183,41 @@ class TriageAnalysisOutputTests {
     }
 
     @Test
+    void preservesOptionalRecommendationsAndTheDenseUnicodeBoundaryAcrossTypedSerialization() {
+
+        ObjectNode dense = valid();
+        dense.remove("recommendations");
+        dense.put("summary", "a".repeat(255)).put("rootCause", "😀".repeat(2048));
+        parameters(dense).put("title", "a".repeat(256))
+                .put("description", "😀".repeat(1794) + "a".repeat(254));
+        // 공백 패딩 없이 선택 필드 생략과 UTF-8 경계의 왕복 보존 검증.
+        assertThat(bytes(dense).length).isBetween(16350, 16384);
+        ObjectNode empty = validWithoutRecommendations();
+        empty.putArray("recommendations");
+        for (ObjectNode candidate : List.of(dense, validWithoutRecommendations(), empty)) {
+            var accepted = validate(candidate);
+            assertThat(accepted.valid()).isTrue();
+            byte[] serialized = mapper.writeValueAsBytes(accepted.analysis());
+            assertThat(output.validate(serialized, select(input())).valid()).isTrue();
+            if (accepted.analysis().recommendations().isEmpty()) {
+                assertThat(mapper.readTree(serialized).has("recommendations")).isFalse();
+            }
+        }
+        var populated = validate(valid());
+        assertThat(output.validate(mapper.writeValueAsBytes(populated.analysis()), select(input())).valid()).isTrue();
+        ObjectNode invalid = valid();
+        invalid.putNull("recommendations");
+        assertThat(validate(invalid).reason()).isEqualTo(Reason.FORMAT_INVALID);
+    }
+
+    private ObjectNode validWithoutRecommendations() {
+
+        ObjectNode result = valid();
+        result.remove("recommendations");
+        return result;
+    }
+
+    @Test
     void enforcesRequiredFieldsTypesAdditionalPropertiesAndSchemaVersion() {
 
         for (String field : List.of("schemaVersion", "summary", "severity", "rootCause", "evidence",
