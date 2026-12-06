@@ -36,7 +36,7 @@
 | Schema | Flyway 12.4.0, V1·V2 변경 이력. 서버 실행과 분리한 관리 명령 |
 | Build | Gradle Wrapper 9.8.1, Java toolchain 21 |
 | Test | JUnit Jupiter, Spring Boot 테스트, 실제 HTTP·MySQL 통합 테스트 |
-| Verification | GitHub Actions 검증 워크플로 작성, 일회용 MySQL 서비스와 실행 증거 보관. 원격 최초 실행 확인 예정 |
+| Verification | GitHub Actions, 일회용 MySQL 서비스와 실행 증거 보관. main push 최초 검증 성공. [실행 기록](docs/development-planning/12-ai-verification.md#원격-ci-최초-검증-기록) |
 
 AI 제공자·모델은 아직 정하지 않았으며 Redis도 도입하지 않았습니다. 버전·프로필과 구현 상태의 기준은 [기술 스택 문서](docs/development-planning/01-tech-stack.md)입니다.
 
@@ -169,11 +169,11 @@ AI 응답을 그대로 믿지 않고 필요한 항목과 근거가 있는지 검
 | 구분 | 확인한 범위 |
 | --- | --- |
 | 기존 제품 검증 기록 | 기본 테스트 39개·실제 MySQL 통합 테스트 36개·build 통과. [Task 3a 기록](docs/development-planning/11-task-3a-context.md) |
-| 독립 검증 도입 시 재실행 | 기본 테스트 39개·build 직접 실행 통과. MySQL 통합 36개는 이 실행에서 재수행하지 않음 |
+| 독립 검증 도입 시 로컬 재실행 | 기본 테스트 39개·build 직접 실행 통과. MySQL 통합 36개는 이 로컬 실행에서 재수행하지 않음 |
 | CI 설정 검증 | Action 문법과 Bash 문법, 성공/실패 종료 코드 전달 검사 통과. CI MySQL 컨테이너 전체 실행을 대신하지 않음 |
-| GitHub 원격 실행 | 워크플로를 작성했으며 최초 푸시 후 실행 결과 확인 예정. 필수 상태 검사·PR 승인에 의한 병합 차단은 아직 미적용 |
+| GitHub 원격 실행 | main push 최초 실행에서 기본 39개·MySQL 통합 36개·build 통과와 보고서 보관 확인. [검증 대상·증거·남은 확인](docs/development-planning/12-ai-verification.md#원격-ci-최초-검증-기록). 필수 상태 검사·PR 승인에 의한 병합 차단은 아직 미적용 |
 
-[검증 CI](.github/workflows/verify.yml)는 PR·main push·수동 실행에서 기본 테스트/빌드와 별도 MySQL 통합 테스트를 수행하도록 작성했습니다. DB는 GitHub 실행기 안의 일회용 서비스로 Mac mini와 연결하지 않으며, 실행 SHA·명령·종료 코드·로그·XML/HTML 보고서를 성공/실패 시 14일 보관합니다. CI 배지는 원격 실행 결과를 표시하며, 설정 파일 작성 자체가 성공을 뜻하지 않습니다.
+[검증 CI](.github/workflows/verify.yml)는 PR·main push·수동 실행에서 기본 테스트/빌드와 별도 MySQL 통합 테스트를 수행합니다. DB는 GitHub 실행기 안의 일회용 서비스로 Mac mini와 연결하지 않으며, 실행 SHA·명령·종료 코드·로그·XML/HTML 보고서를 성공/실패 시 14일 보관합니다. 확인한 성공은 실행 기록에 명시한 SHA에 한정하며 이후 변경의 통과를 보장하지 않습니다. PR 이벤트와 실제 원격 실패 경로는 아직 검증하지 않았습니다.
 
 [검증 실행 가이드](docs/development-planning/12-ai-verification.md)에서 인계 양식과 실행·보관·승인 기준을 확인할 수 있습니다. 실제 AI 모델을 도입할 때는 분석 정확도와 근거·안전성을 확인하는 별도 평가 사례도 준비합니다.
 

@@ -1,7 +1,7 @@
 # 사다리 구조를 기준으로 한 배포 가이드
 
 기준일: 2026년 12월 5일
-상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 6일 기준 Task 2a~2c의 저장·접수/조회·지문/600초 집계를 구현·검증했고 Mac mini 개발/테스트 DB에 V2를 적용했습니다. 검증 전용 CI는 작성했으나 GitHub 실행은 미확인입니다. 앱 배포·이미지 게시/CD·공개 경로는 미구성이며 실제 DB 결과는 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
+상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 6일 기준 Task 2a~2c의 저장·접수/조회·지문/600초 집계를 구현·검증했고 Mac mini 개발/테스트 DB에 V2를 적용했습니다. 검증 전용 CI의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. 앱 배포·이미지 게시/CD·공개 경로는 미구성이며 실제 DB 결과는 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
 
 ## 목적과 적용 범위
 
@@ -61,7 +61,7 @@ flowchart LR
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
 | Tailscale Serve | Tailnet 안의 운영 접근 | 전용 경로·권한·포트 미구성 |
-| GitHub Actions·GHCR | 검증 산출물 이미지화·게시 | 검증 verify.yml 작성·원격 실행 미확인. 배포 워크플로/GHCR 이미지·게시 권한은 미구성 |
+| GitHub Actions·GHCR | 검증 산출물 이미지화·게시 | verify.yml의 main push 최초 검증 성공. 배포 워크플로/GHCR 이미지·게시 권한은 미구성 |
 | Mac mini 자체 실행기 | 검증된 이미지를 내려받아 앱만 교체 | 전용 실행기·라벨·환경 미등록 |
 
 이 구성은 단일 호스트 장애·정전·Docker Desktop 중단 시 함께 영향을 받습니다. 고가용성·무중단 배포를 보장하지 않습니다. JVM·DB·Docker VM·실행기·기존 서비스의 메모리와 디스크를 함께 측정한 뒤 한도를 정합니다.
@@ -126,12 +126,12 @@ cloudflared를 컨테이너로 배치한다면 해당 컨테이너의 localhost�
 
 ## CI/CD 흐름
 
-사다리의 검증 → 이미지 게시 → 자체 실행기 배포 역할을 유지하고 이 프로젝트의 빌드와 정책에 맞춥니다. 검증 단계는 [.github/workflows/verify.yml](../../.github/workflows/verify.yml)에 작성했습니다. PR·main push·수동 실행에서 기본 test/build와 별도 MySQL integrationTest를 수행하고 실행 SHA·로그·XML/HTML을 14일 보관하는 구성입니다. GitHub 실제 실행·main 필수 검사 설정은 아직 확인/적용하지 않았습니다. 아래 표의 이미지 게시·배포와 산출물 전달은 후속 계약입니다.
+사다리의 검증 → 이미지 게시 → 자체 실행기 배포 역할을 유지하고 이 프로젝트의 빌드와 정책에 맞춥니다. 검증 단계는 [.github/workflows/verify.yml](../../.github/workflows/verify.yml)에 작성했습니다. PR·main push·수동 실행에서 기본 test/build와 별도 MySQL integrationTest를 수행하고 실행 SHA·로그·XML/HTML을 14일 보관하는 구성입니다. main push 최초 검증 성공의 대상 SHA·아티팩트와 남은 확인은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. main 필수 검사·PR 승인 설정은 아직 미적용입니다. 아래 표의 이미지 게시·배포와 산출물 전달은 후속 계약입니다.
 
 | 단계 | 실행 위치 | 수행 내용과 완료 기준 |
 | --- | --- | --- |
 | PR 검증 | GitHub 제공 실행기 | Java 21·Wrapper, :apps:server:test/build 및 별도 integrationTest. 일회용 MySQL·합성 계정만 사용하며 운영 비밀·이미지 게시·운영 실행기 접근 없음 |
-| 기본 브랜치 검증 | GitHub 제공 실행기 | 같은 검증과 보고서 보존 구성 작성. 배포용 bootJar 식별·전달은 이미지 게시 도입 시 추가 |
+| 기본 브랜치 검증 | GitHub 제공 실행기 | main push 최초 검증과 보고서 보관 확인. 대상 SHA·범위는 위 실행 기록 기준. 배포용 bootJar 식별·전달은 이미지 게시 도입 시 추가 |
 | 이미지 게시 | GitHub 제공 실행기 | 같은 실행의 검증 산출물을 ID로 내려받아 무결성 확인 후 Java 21 JRE 이미지에 복사. npm·Gradle 재빌드 없음 |
 | 플랫폼/레지스트리 | GHCR | linux/arm64 및 사다리와 같은 linux/amd64 이미지 구성을 검토·검증. 배포는 커밋 SHA와 이미지 다이제스트로 고정 |
 | 배포 | 전용 Mac mini ARM64 실행기 | 허용된 기본 브랜치 push/수동 실행만 수락. 전용 Environment·라벨·디렉터리·포트·이미지 출처 확인 |
@@ -145,14 +145,14 @@ PR·외부 포크의 코드는 운영 자체 실행기에서 실행하지 않습
 
 ## 이후 생성할 파일과 구현 순서
 
-다음은 구현 순서별 산출물입니다. compose.infra.yml의 DB 부분은 존재·적용했고 검증 verify.yml은 작성·원격 미확인입니다. 그 외 배포 파일은 예정이며 실제 파일을 작성할 때 경로·설정·명령을 동기화합니다.
+다음은 구현 순서별 산출물입니다. compose.infra.yml의 DB 부분은 존재·적용했고 검증 verify.yml은 main push 최초 실행을 확인했습니다. 그 외 배포 파일은 예정이며 실제 파일을 작성할 때 경로·설정·명령을 동기화합니다.
 
 | 예정 파일 | 역할 |
 | --- | --- |
 | 루트 Dockerfile·.dockerignore | Java 21 실행 JAR 이미지와 비밀/로컬 산출물 제외 |
 | 루트 compose.app.yml | 앱 교체, loopback 포트 게시, 전용 네트워크 연결, 환경/로그/자원 제한 |
 | 루트 compose.infra.yml | 전용 MySQL·영속 볼륨·상태 확인을 작성·적용. Redis는 미도입 |
-| .github/workflows/verify.yml·.github/mysql/ | 검증 전용 CI와 일회용 DB 초기화·권한 파일 작성. GitHub 실제 실행은 미확인 |
+| .github/workflows/verify.yml·.github/mysql/ | 검증 전용 CI와 일회용 DB 초기화·권한 파일. main push 최초 성공은 위 실행 기록 기준 |
 | .github/workflows/ci-cd.yml | 검증·게시·전용 자체 실행기 배포 |
 | 비밀값 없는 배포 설정 예시 | 변수 이름·단위·필수 조건·주입 경로 |
 | 컨테이너/운영 프로필·헬스 계약 | 내부 수신 주소·DB·종료·readiness 경계 |
@@ -190,4 +190,4 @@ PR·외부 포크의 코드는 운영 자체 실행기에서 실행하지 않습
 
 백업에는 필요한 DB·설정/비밀 복구 수단·사용 중인 영속 파일을 포함하고 접근 권한·암호화·호스트 밖 보관·격리 복원을 검증합니다. 주기·보관 기간·RPO/RTO는 아직 미정입니다. TTL 만료로 업무 이력을 삭제하지 않습니다. 원문 로그·PII를 백업이나 Docker 로그에 새로 보관하지 않습니다.
 
-이 가이드의 앱/공개 경로/이미지 게시/CD는 아직 운영 결과가 아닙니다. 검증 CI 작성과 GitHub 실행도 구분합니다. DB의 실제 결과는 [운영 기록](07-mac-mini-database.md)을 따릅니다. 이후 앱 배포 파일이 생기면 실제 실행 위치·도구 버전·명령·헬스 경로·제한 시간·복구 결과를 이 가이드와 연결해 기록합니다.
+이 가이드의 앱/공개 경로/이미지 게시/CD는 아직 운영 결과가 아닙니다. 검증 CI의 main push 최초 성공과 앱 운영 배포는 별개입니다. DB의 실제 결과는 [운영 기록](07-mac-mini-database.md)을 따릅니다. 이후 앱 배포 파일이 생기면 실제 실행 위치·도구 버전·명령·헬스 경로·제한 시간·복구 결과를 이 가이드와 연결해 기록합니다.
