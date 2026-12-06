@@ -1,0 +1,3 @@
+rootProject.name = 'aegis-triage'
+
+include('apps:server')

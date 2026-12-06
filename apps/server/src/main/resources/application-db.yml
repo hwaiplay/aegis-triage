@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: ${AEGIS_DB_URL}
+    username: ${AEGIS_DB_USERNAME}
+    password: ${AEGIS_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 3
+      minimum-idle: 0
+      connection-timeout: 10000

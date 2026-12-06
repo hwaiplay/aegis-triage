@@ -1,0 +1,55 @@
+name: aegis-triage-infra
+
+services:
+  mysql:
+    image: mysql:8.4.11@sha256:85b9bf2e29cf836ecb8c2a15a935d4ba0c606631dff1dd79531a11983c638f2a
+    container_name: aegis-triage-mysql
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    environment:
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql-root-password
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+      - --lower-case-table-names=0
+      - --innodb-buffer-pool-size=128M
+      - --mysqlx=0
+      - --max-connections=40
+      - --max-allowed-packet=1M
+    ports:
+      - "127.0.0.1:${AEGIS_MYSQL_PORT:-13306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    secrets:
+      - mysql-root-password
+      - mysql-root-client.cnf
+    networks:
+      - infra
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --defaults-extra-file=/run/secrets/mysql-root-client.cnf --batch --skip-column-names -e 'SELECT 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  infra:
+    name: aegis-triage-infra
+
+volumes:
+  mysql-data:
+    name: aegis-triage-mysql-data
+
+secrets:
+  mysql-root-password:
+    file: ./secrets/mysql-root-password
+  mysql-root-client.cnf:
+    file: ./secrets/mysql-root-client.cnf
