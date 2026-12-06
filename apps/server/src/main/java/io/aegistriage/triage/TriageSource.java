@@ -8,6 +8,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -105,6 +107,18 @@ public class TriageSource {
     public String getServiceName() {
 
         return serviceName;
+    }
+
+    public String getEnvironmentCode() {
+
+        return environmentCode;
+    }
+
+    public boolean acceptsWebhook(String hash) {
+
+        return enabled && disabledAt == null
+                && MessageDigest.isEqual(apiKeyHash.getBytes(StandardCharsets.US_ASCII),
+                    hash.getBytes(StandardCharsets.US_ASCII));
     }
 
     public boolean isEnabled() {

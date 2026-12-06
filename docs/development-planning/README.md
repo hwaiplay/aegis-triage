@@ -10,5 +10,8 @@
 | [06 Task 2a 전용 DB 최소 설계](06-task-2a-database-design.md) | 확정 기준선에 따른 테이블/컬럼·키/제약·상태·600초/30일·단계별 검증 설계 |
 | [07 Mac mini DB 운영과 검증](07-mac-mini-database.md) | 실제 생성한 개발/테스트 DB·Task 2a 테이블·접근·권한·수동 V1 적용과 미검증 범위 |
 | [08 Task 2a 저장 구현](08-task-2a-persistence.md) | Entity/Repository·실제 MySQL 통합 테스트·별도 Flyway 관리 명령·V1 기준선 편입 결과 |
+| [09 Task 2b 인증·정제 접수/조회](09-task-2b-intake.md) | 수집/운영자 인증·입력 제한·마스킹·발생 ID/HMAC 재전송·실제 HTTP/MySQL 테스트와 실행 설정 |
+| [10 Task 2c 지문·쿨다운 집계](10-task-2c-fingerprint.md) | fp1·절단 전 지문·Flyway V2·600초/횟수·버전/보관·MySQL 검증 |
+| [11 Task 3a 컨텍스트·근거 보존 계약](11-task-3a-context.md) | ctx1·핵심 프레임/원인·등록 가이드·바이트/토큰·기존 데이터/폴백 판정·순수 테스트와 남은 접수 연결 |
 
 세부 규칙은 [rules](02-coding-rules.md#영역별-규칙)에 있습니다. 제품 요구사항이 확정되면 별도 문서로 연결하며 이 문서가 제품 동작을 임의로 정하지 않습니다.

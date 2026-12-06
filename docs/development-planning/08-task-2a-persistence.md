@@ -35,6 +35,7 @@ Y/N 변환기는 미지 값이나 DB에서 읽은 null을 false로 바꾸지 않
 | 변수 | 의미 |
 | --- | --- |
 | AEGIS_TEST_DB_URL | SSH 터널의 loopback 포트와 aegis_triage_test 또는 실행 전용 aegis_triage_test_<소문자/숫자> DB |
+| AEGIS_TEST_UPGRADE_DB_URL | Task 2c 이후 필수. 주 테스트 DB와 다른 빈 일회용 승격 스키마, [2c 준비 기준](10-task-2c-fingerprint.md) |
 | AEGIS_TEST_DB_USERNAME / AEGIS_TEST_DB_PASSWORD | 해당 테스트 DB의 aegis_test 실행 계정 |
 | AEGIS_TEST_MIGRATION_USERNAME / AEGIS_TEST_MIGRATION_PASSWORD | 같은 DB의 합성 데이터 정리 전용 마이그레이션 계정 |
 
@@ -95,3 +96,13 @@ flyway_schema_history는 공식 이름과 컬럼을 유지하는 프레임워크
 | 정리 | 합성 행 0, 이번 실행의 임시 DB/권한·SSH 터널 정리 |
 
 이번 단계로 Task 2a를 완료합니다. 수집 인증·원문 마스킹·전송 멱등성·HTTP 오류 응답은 다음 Task 2b이고, 지문 그룹/쿨다운·LLM·Slack·승인·30일 삭제 배치·백업/복원·운영 배포는 아직 구현/검증하지 않았습니다.
+
+## Task 2b 이후 실행 참고
+
+위 결과는 Task 2a 완료 당시 기록입니다. 이후 [Task 2b](09-task-2b-intake.md)에서 인증·정제 접수/조회와 테스트를 추가했으며 db 프로필 시작에는 DB 설정 외에 별도 운영자 토큰 해시·HMAC 키 설정이 필요합니다. 기존 2a 통합 테스트에도 테스트 전용 합성 인증 설정을 주입했습니다. V1과 테이블/컬럼 수는 그대로 유지합니다. Flyway 관리 명령에는 업무 API의 인증 설정이 필요하지 않습니다.
+
+## Task 2c 이후 적용 사항
+
+위 테스트 수·3개 테이블/39개 컬럼·NULL 그룹 응답은 해당 Task 완료 당시 기록입니다. [Task 2c 구현](10-task-2c-fingerprint.md)에서 V1을 유지한 채 V2 지문 그룹을 추가했고 현재는 4개 업무 테이블·51개 컬럼입니다. fp1·600초·200/202/409·그룹 횟수/보관·동시성/재시작 검증과 기본 26개·MySQL 32개·build 결과는 2c 기록을 따릅니다. 새 발생의 동일 지문은 200/DUPLICATED이며 기존 HMAC 재전송/충돌 계약은 유지합니다.
+
+integrationTest의 현재 필수 변수는 기존 5개에 AEGIS_TEST_UPGRADE_DB_URL을 더한 6개입니다. 승격 DB는 주 테스트 DB와 다른 빈 일회용 aegis_triage_test_<소문자/숫자> 스키마로 준비하며 같은 테스트 마이그레이션 계정에 접근 권한이 필요합니다. 반복 실행 전 새 빈 승격 스키마를 준비하고 작업 소유 자원만 정리합니다. 기본 build에는 integrationTest가 포함되지 않습니다.

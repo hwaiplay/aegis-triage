@@ -70,6 +70,9 @@ class TriagePersistenceIntegrationTests {
     @DynamicPropertySource
     static void databaseSettings(DynamicPropertyRegistry registry) {
 
+        registry.add("aegis.triage.operator-token-hash", () -> "b".repeat(64));
+        registry.add("aegis.triage.active-key-id", () -> "k1");
+        registry.add("aegis.triage.payload-keys.k1", () -> "c".repeat(64));
         String url = required("AEGIS_TEST_DB_URL");
         if (!url.matches("jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/aegis_triage_test(?:_[a-z0-9]+)?\\?.*")) {
             throw new IllegalArgumentException("loopback의 명시적 aegis_triage_test DB만 사용할 수 있습니다.");

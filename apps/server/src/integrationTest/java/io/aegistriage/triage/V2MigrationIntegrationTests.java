@@ -1,0 +1,119 @@
+package io.aegistriage.triage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+class V2MigrationIntegrationTests {
+
+    @Test
+    void upgradesAPopulatedV1WithoutBackfillingOrChangingLegacyPayloadsAndEnforcesV2Constraints() {
+
+        String url = required("AEGIS_TEST_UPGRADE_DB_URL");
+        if (!url.matches("jdbc:mysql://127\\.0\\.0\\.1:[0-9]+/aegis_triage_test_[a-f0-9]{10}\\?.*")
+                || url.equals(required("AEGIS_TEST_DB_URL"))) {
+            throw new IllegalArgumentException("A separate empty isolated upgrade database is required");
+        }
+        String username = required("AEGIS_TEST_MIGRATION_USERNAME");
+        String password = required("AEGIS_TEST_MIGRATION_PASSWORD");
+        JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(url, username, password));
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()
+                """, Long.class)).isZero();
+        Flyway v1 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .target("1").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v1.migrate().migrationsExecuted).isEqualTo(1);
+        jdbc.update("""
+                INSERT INTO TM_TRIAGE_SOURCE
+                    (PROJECT_CD, SOURCE_CD, SERVICE_NM, ENVIRONMENT_CD, API_KEY_HASH_CN, API_KEY_VERSION_CNT,
+                     USE_YN, VERSION_CNT, FRST_REGIST_DT, LAST_UPDT_DT)
+                VALUES ('SADARI', 'V1_UPGRADE', 'synthetic-service', 'prod', ?, 1, 'Y', 0,
+                        UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, "b".repeat(64));
+        long source = jdbc.queryForObject("SELECT TRIAGE_SOURCE_SN FROM TM_TRIAGE_SOURCE", Long.class);
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_EVENT
+                    (TRIAGE_SOURCE_SN, SOURCE_EVENT_ID, EVENT_ID_ORIGIN_CD, EVENT_TYPE_CD,
+                     PAYLOAD_HASH_CN, PAYLOAD_HASH_VERSION_CD, OCCURRED_DT, SANITIZED_PAYLOAD_CN,
+                     TRUNCATED_YN, STATUS_CD, RETAIN_UNTIL_DT, VERSION_CNT, FRST_REGIST_DT, LAST_UPDT_DT)
+                VALUES (?, 'legacy-upgrade', 'SOURCE', 'UNHANDLED_EXCEPTION', ?, 'json1_k1',
+                        UTC_TIMESTAMP(6), '{"message":"already ***"}', 'N', 'RECEIVED',
+                        TIMESTAMPADD(DAY, 30, UTC_TIMESTAMP(6)), 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, source, "a".repeat(64));
+        long event = jdbc.queryForObject("SELECT TRIAGE_EVENT_SN FROM CT_TRIAGE_EVENT", Long.class);
+        jdbc.update("""
+                INSERT INTO TH_TRIAGE_EVENT_STATE
+                    (TRIAGE_EVENT_SN, EVENT_VERSION_CNT, STATUS_CD, REASON_CD, ACTOR_TYPE_CD, ACTOR_ID, FRST_REGIST_DT)
+                VALUES (?, 0, 'RECEIVED', 'EVENT_RECEIVED', 'SYSTEM', 'upgrade-fixture', UTC_TIMESTAMP(6))
+                """, event);
+        // 승격 전후 모든 기존 컬럼의 보존 대조.
+        Map<String, Object> original = jdbc.queryForMap(
+                "SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event);
+        Flyway current = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(current.migrate().migrationsExecuted).isEqualTo(1);
+        current.validate();
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
+                .isEqualTo(original);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_FINGERPRINT", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2");
+        assertThat(current.migrate().migrationsExecuted).isZero();
+
+        jdbc.update("""
+                INSERT INTO TB_TRIAGE_FINGERPRINT
+                    (TRIAGE_SOURCE_SN, FINGERPRINT_VERSION_CD, FINGERPRINT_CN, TRIAGE_EVENT_SN,
+                     COOLDOWN_STARTED_DT, EXPIRES_DT, OCCURRENCE_CNT, RETAIN_UNTIL_DT, VERSION_CNT,
+                     FRST_REGIST_DT, LAST_UPDT_DT)
+                VALUES (?, 'fp1', ?, ?, UTC_TIMESTAMP(6), TIMESTAMPADD(SECOND, 600, UTC_TIMESTAMP(6)),
+                        1, TIMESTAMPADD(DAY, 30, UTC_TIMESTAMP(6)), 0, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, source, "c".repeat(64), event);
+        long group = jdbc.queryForObject("SELECT TRIAGE_FINGERPRINT_SN FROM TB_TRIAGE_FINGERPRINT", Long.class);
+        jdbc.update("UPDATE CT_TRIAGE_EVENT SET TRIAGE_FINGERPRINT_SN = ? WHERE TRIAGE_EVENT_SN = ?", group, event);
+        jdbc.update("""
+                INSERT INTO TM_TRIAGE_SOURCE
+                    (PROJECT_CD, SOURCE_CD, SERVICE_NM, ENVIRONMENT_CD, API_KEY_HASH_CN, API_KEY_VERSION_CNT,
+                     USE_YN, VERSION_CNT, FRST_REGIST_DT, LAST_UPDT_DT)
+                VALUES ('SADARI', 'V2_OTHER', 'synthetic-service', 'prod', ?, 1, 'Y', 0,
+                        UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, "d".repeat(64));
+        long otherSource = jdbc.queryForObject("""
+                SELECT TRIAGE_SOURCE_SN FROM TM_TRIAGE_SOURCE WHERE SOURCE_CD = 'V2_OTHER'
+                """, Long.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE CT_TRIAGE_EVENT SET TRIAGE_SOURCE_SN = ? WHERE TRIAGE_EVENT_SN = ?
+                """, otherSource, event)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE TB_TRIAGE_FINGERPRINT SET TRIAGE_SOURCE_SN = ? WHERE TRIAGE_FINGERPRINT_SN = ?
+                """, otherSource, group)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE TB_TRIAGE_FINGERPRINT SET OCCURRENCE_CNT = 0 WHERE TRIAGE_FINGERPRINT_SN = ?
+                """, group)).isInstanceOf(DataAccessException.class).hasMessageContaining("3819");
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE TB_TRIAGE_FINGERPRINT
+                SET EXPIRES_DT = TIMESTAMPADD(SECOND, 601, COOLDOWN_STARTED_DT) WHERE TRIAGE_FINGERPRINT_SN = ?
+                """, group)).isInstanceOf(DataAccessException.class).hasMessageContaining("3819");
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE TB_TRIAGE_FINGERPRINT SET VERSION_CNT = -1 WHERE TRIAGE_FINGERPRINT_SN = ?
+                """, group)).isInstanceOf(DataAccessException.class).hasMessageContaining("3819");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", event))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private static String required(String name) {
+
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Missing integration-test setting: " + name);
+        }
+        return value;
+    }
+}

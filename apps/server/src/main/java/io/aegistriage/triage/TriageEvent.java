@@ -133,9 +133,31 @@ public class TriageEvent {
         return event;
     }
 
+    public void connectBeforeReceipt(TriageFingerprint group) {
+
+        if (id != null || fingerprintId != null || !source.getId().equals(group.getSourceId())) {
+            throw new IllegalStateException("Fingerprint must be connected before event insertion");
+        }
+        fingerprintId = Objects.requireNonNull(group.getId());
+    }
+
+    public void markDuplicated(Instant now) {
+
+        if (id == null || fingerprintId == null || status != TriageStatus.RECEIVED || version != 0) {
+            throw new IllegalStateException("Only a newly received event can be duplicated");
+        }
+        status = TriageStatus.DUPLICATED;
+        updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+    }
+
     public Long getId() {
 
         return id;
+    }
+
+    public Long getFingerprintId() {
+
+        return fingerprintId;
     }
 
     public TriageSource getSource() {
@@ -146,6 +168,21 @@ public class TriageEvent {
     public String getSourceEventId() {
 
         return sourceEventId;
+    }
+
+    public EventIdOrigin getIdOrigin() {
+
+        return idOrigin;
+    }
+
+    public String getPayloadHash() {
+
+        return payloadHash;
+    }
+
+    public String getPayloadHashVersion() {
+
+        return payloadHashVersion;
     }
 
     public TriageStatus getStatus() {

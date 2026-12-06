@@ -87,6 +87,23 @@ public class TriageEventState {
         return state;
     }
 
+    public static TriageEventState duplicated(TriageEvent event, Instant now) {
+
+        if (event.getStatus() != TriageStatus.DUPLICATED || event.getVersion() != 1) {
+            throw new IllegalStateException("Duplicated history requires the flushed first transition");
+        }
+        TriageEventState state = new TriageEventState();
+        state.event = event;
+        state.eventVersion = event.getVersion();
+        state.previousStatus = TriageStatus.RECEIVED;
+        state.status = TriageStatus.DUPLICATED;
+        state.reasonCode = "FINGERPRINT_DUPLICATED";
+        state.actorType = ActorType.SYSTEM;
+        state.actorId = "triage-server";
+        state.createdAt = now.truncatedTo(ChronoUnit.MICROS);
+        return state;
+    }
+
     public Long getId() {
 
         return id;

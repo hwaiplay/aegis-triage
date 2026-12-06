@@ -1,6 +1,6 @@
 # Mac mini 전용 DB 운영과 검증
 
-확인일: 2026년 12월 6일. 물리 DB 생성에 이어 Task 2a의 Entity/Repository·Spring/JPA 저장 검증과 Flyway 기준선 편입을 완료했습니다. 구현·명령·검증 결과는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. 업무 API는 아직 없습니다.
+확인일: 2026년 12월 6일. 물리 DB 생성에 이어 Task 2a의 Entity/Repository·Spring/JPA 저장 검증과 Flyway 기준선 편입을 완료했습니다. 구현·명령·검증 결과는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. 현재 Task 2b 접수/조회·Task 2c V2 지문 집계까지 검증했습니다. 아래 V1 수치는 당시 기록이며 최신 변경은 마지막 V2 절을 따릅니다.
 
 ## 생성한 자원
 
@@ -49,7 +49,7 @@ TRIAGE_FINGERPRINT_SN과 TRIAGE_ACTION_DECISION_SN은 후속 연결용 NULL 컬�
 - db-dev.env / db-test.env: AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD의 실행 계정 설정.
 - db-dev-migration.env / db-test-migration.env: 별도 스키마 변경 계정 설정.
 - root 설정은 컨테이너 초기 관리/상태 확인용입니다. 애플리케이션에 주입하지 않습니다.
-- 런타임은 출처·이벤트 SELECT/INSERT/UPDATE, 상태 이력 SELECT/INSERT만 허용합니다. 이력 UPDATE/DELETE와 DDL은 거부됩니다. 만료 정리 계정/배치는 아직 없습니다.
+- 런타임은 출처·이벤트·지문 그룹 SELECT/INSERT/UPDATE, 상태 이력 SELECT/INSERT만 허용합니다. 이력 UPDATE/DELETE와 DDL은 거부됩니다. 만료 정리 계정/배치는 아직 없습니다.
 - 환경 파일을 출력하거나 셸로 무조건 source하지 않습니다. 향후 실행 도구에서 env 파일로 읽고 JDBC URL의 &를 명령으로 재해석하지 않게 합니다.
 - 수집 출처 행·실제 Webhook 키·운영자 토큰·사다리 원본 데이터는 등록하지 않았습니다.
 
@@ -91,3 +91,15 @@ docker exec aegis-triage-mysql mysql --defaults-extra-file=/run/secrets/mysql-ro
 시트는 실제 INFORMATION_SCHEMA 결과를 기반으로 작성했고 Google Sheets 변환 뒤 39개 컬럼을 원본과 대조했습니다. 시트는 생성 시점 스냅샷이며 스키마를 변경하면 SQL 변경 이력과 함께 갱신합니다. 비밀번호나 실제 이벤트 본문을 시트에 추가하지 않습니다.
 
 추가 작업에서 Entity/Repository·Hibernate validate·Spring db 프로필 연결·JPA 실제 커밋/롤백·JSON/UTC 마이크로초 왕복·버전 충돌·이력 권한 검증을 완료했습니다. 기본 테스트 3개·MySQL 통합 테스트 6개와 build가 통과했고 합성 행/임시 DB를 정리했습니다. Task 2a는 완료이며 상세 결과는 [저장 구현 기록](08-task-2a-persistence.md)을 따릅니다. 인증/마스킹·수신/중복/승인 업무 트랜잭션과 동시성·30일 정리·백업/복원·운영 배포는 아직입니다. DB CHECK는 한 이력 행의 허용 전이만 검사하며 후속 상태 전이 서비스의 구현/검증을 대신하지 않습니다.
+
+## Task 2c V2 적용 결과
+
+2026년 12월 6일, 격리 스키마의 V1 신규→V2 적용과 합성 V1 행/이력 보존 승격을 검증한 뒤 aegis_triage_dev·aegis_triage_test에 별도 마이그레이션 계정으로 V2를 적용했습니다. 양쪽 Flyway 이력은 1/BASELINE/success=1, 2/SQL/success=1이며 dbValidate가 통과했습니다. V1 파일/기준선을 수정하거나 재적용하지 않았습니다.
+
+- TB_TRIAGE_FINGERPRINT 12개 컬럼과 복합 FK·활성 조회/보관 인덱스·CHECK를 추가해 업무 테이블은 4개·51개 컬럼입니다. 공식 flyway_schema_history는 별도입니다.
+- 신규 V1+V2 스키마와 양쪽 DB의 업무 테이블 4개 SHOW CREATE TABLE을 대조해 AUTO_INCREMENT 현재 순번 외 동일함을 확인했습니다. 적용 전 양쪽 이벤트는 0행이었으며 원본 업무 데이터/사다리 DB는 변경하지 않았습니다.
+- 각 앱 계정에 해당 DB의 지문 그룹 SELECT/INSERT/UPDATE만 추가했습니다. 상태 이력 수정/삭제·업무 DELETE·DDL은 계속 금지하며 스키마 변경 계정과 분리합니다.
+- 실제 MySQL 통합 테스트 32개·기본 테스트 26개·build가 통과했습니다. 테스트 소유 임시 스키마 2개·권한·SSH 터널은 정리했습니다.
+- 기존 Google 스프레드시트는 V1 당시 3개/39개 컬럼 기록입니다. 현재 V2/51개 컬럼의 기준은 [SQL](../../apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql)·[Task 2c 기록](10-task-2c-fingerprint.md)입니다.
+
+앱 배포·실제 운영 키/사다리 수집기·공개 경로·AI/Slack/승인·삭제 배치·백업/복원은 진행하지 않았습니다. MySQL DDL 부분 실패 시 실제 메타데이터와 Flyway 이력을 확인해 전진 복구를 준비하며 테이블/볼륨 초기화를 하지 않습니다.

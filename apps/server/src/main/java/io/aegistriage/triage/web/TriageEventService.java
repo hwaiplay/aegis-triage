@@ -1,0 +1,197 @@
+package io.aegistriage.triage.web;
+
+import io.aegistriage.triage.EventIdOrigin;
+import io.aegistriage.triage.TriageEvent;
+import io.aegistriage.triage.TriageEventRepository;
+import io.aegistriage.triage.TriageEventState;
+import io.aegistriage.triage.TriageEventStateRepository;
+import io.aegistriage.triage.TriageFingerprint;
+import io.aegistriage.triage.TriageFingerprintRepository;
+import io.aegistriage.triage.TriageSource;
+import io.aegistriage.triage.TriageSourceRepository;
+import io.aegistriage.triage.TriageStatus;
+import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+
+@Service
+@Profile("db")
+class TriageEventService {
+
+    private final TriageSourceRepository sources;
+    private final TriageEventRepository events;
+    private final TriageEventStateRepository states;
+    private final TriageFingerprintRepository fingerprints;
+    private final EntityManager entityManager;
+    private final WebhookPayload payloads;
+    private final Clock clock;
+    private final TriageInputLimits limits;
+
+    TriageEventService(TriageSourceRepository sources, TriageEventRepository events,
+            TriageEventStateRepository states, TriageFingerprintRepository fingerprints,
+            EntityManager entityManager, WebhookPayload payloads, Clock clock, TriageInputLimits limits) {
+
+        this.sources = sources;
+        this.events = events;
+        this.states = states;
+        this.fingerprints = fingerprints;
+        this.entityManager = entityManager;
+        this.payloads = payloads;
+        this.clock = clock;
+        this.limits = limits;
+    }
+
+    @Transactional
+    public Receipt receive(WebhookPayload.Prepared input, long sourceId, String keyHash) {
+
+        TriageSource source = sources.findLockedById(sourceId)
+                .orElseThrow(() -> new ApiFailure(ApiFailure.Reason.UNAUTHORIZED));
+        if (!source.acceptsWebhook(keyHash) || !source.getSourceCode().equals(input.source())
+                || !source.getServiceName().equals(input.service())
+                || !source.getEnvironmentCode().equals(input.environment())) {
+            throw new ApiFailure(ApiFailure.Reason.UNAUTHORIZED);
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        var existing = events.findBySource_IdAndSourceEventId(sourceId, input.sourceEventId());
+        if (existing.isPresent()) {
+            TriageEvent event = existing.get();
+            TriageFingerprint group = groupOf(event);
+            if (!retention(event, group).isAfter(now)) {
+                throw new ApiFailure(ApiFailure.Reason.NOT_FOUND);
+            }
+            String digest = input.digests().get(event.getPayloadHashVersion());
+            if (digest == null) {
+                throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
+            }
+            if (!MessageDigest.isEqual(digest.getBytes(StandardCharsets.US_ASCII),
+                    event.getPayloadHash().getBytes(StandardCharsets.US_ASCII))) {
+                throw new ApiFailure(ApiFailure.Reason.CONFLICT);
+            }
+            return receipt(event, group, true);
+        }
+        ApiFailure.require(!input.occurredAt().isBefore(now.minus(limits.maxEventAge()))
+                && !input.occurredAt().isAfter(now.plus(limits.futureTolerance())));
+        List<TriageFingerprint> active = fingerprints.findUnexpired(sourceId, FingerprintV1.VERSION,
+                input.fingerprint(), now, PageRequest.of(0, 2));
+        if (active.size() > 1) {
+            throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
+        }
+        boolean duplicate = !active.isEmpty();
+        TriageFingerprint group = duplicate ? active.getFirst()
+                : fingerprints.save(TriageFingerprint.open(sourceId, FingerprintV1.VERSION, input.fingerprint(), now));
+        if (duplicate && (!group.isActiveAt(now) || group.getRepresentativeId() == null
+                || group.getOccurrenceCount() == Long.MAX_VALUE)) {
+            throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
+        }
+        TriageEvent event = TriageEvent.receive(source, input.sourceEventId(), input.origin(),
+                input.eventType(), input.httpStatus(), input.digests().get(input.hashVersion()),
+                input.hashVersion(), input.occurredAt(), duplicate ? input.duplicateJson() : input.sanitizedJson(),
+                input.truncated() || (duplicate && !input.sanitizedJson().equals(input.duplicateJson())), now);
+        event.connectBeforeReceipt(group);
+        events.save(event);
+        states.save(TriageEventState.received(event));
+        if (duplicate) {
+            group.recordOccurrence(now);
+            event.markDuplicated(now);
+        } else {
+            group.connectRepresentative(event);
+        }
+        // 응답/감사에 실제 @Version을 사용하고 대표 연결 실패도 응답 전에 검증.
+        entityManager.flush();
+        if (group.getRepresentativeId() == null) {
+            throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
+        }
+        if (duplicate) {
+            states.save(TriageEventState.duplicated(event, now));
+        }
+        return receipt(event, group, false);
+    }
+
+    @Transactional(readOnly = true)
+    public EventView find(long eventId) {
+
+        TriageEvent event = events.findVisible(eventId, clock.instant())
+                .orElseThrow(() -> new ApiFailure(ApiFailure.Reason.NOT_FOUND));
+        return view(event, groupOf(event));
+    }
+
+    @Transactional(readOnly = true)
+    public EventPage list(TriageStatus status, int size, Long beforeEventId) {
+
+        ApiFailure.require(size >= 1 && size <= 100 && (beforeEventId == null || beforeEventId > 0));
+        List<TriageEvent> found = events.findVisiblePage(status, beforeEventId, clock.instant(),
+                PageRequest.of(0, size + 1));
+        boolean hasNext = found.size() > size;
+        List<TriageEvent> page = found.stream().limit(size).toList();
+        Collection<Long> ids = page.stream().map(TriageEvent::getFingerprintId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, TriageFingerprint> groups = ids.isEmpty() ? Map.of()
+                : fingerprints.findByIdIn(ids).stream()
+                    .collect(Collectors.toMap(TriageFingerprint::getId, Function.identity()));
+        List<EventView> items = page.stream().map(event -> {
+            TriageFingerprint group = event.getFingerprintId() == null ? null : groups.get(event.getFingerprintId());
+            if (event.getFingerprintId() != null && group == null) {
+                throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
+            }
+            return view(event, group);
+        }).toList();
+        return new EventPage(items, hasNext ? items.getLast().eventId() : null, hasNext);
+    }
+
+    private TriageFingerprint groupOf(TriageEvent event) {
+
+        return event.getFingerprintId() == null ? null : fingerprints.findById(event.getFingerprintId())
+                .orElseThrow(() -> new ApiFailure(ApiFailure.Reason.UNAVAILABLE));
+    }
+
+    private Instant retention(TriageEvent event, TriageFingerprint group) {
+
+        return group == null ? event.getRetainUntil() : group.getRetainUntil();
+    }
+
+    private Long representative(TriageEvent event, TriageFingerprint group) {
+
+        return event.getStatus() == TriageStatus.DUPLICATED && group != null ? group.getRepresentativeId() : null;
+    }
+
+    private Receipt receipt(TriageEvent event, TriageFingerprint group, boolean replayed) {
+
+        return new Receipt(event.getId(), event.getSourceEventId(), event.getIdOrigin(), event.getStatus(),
+                event.getVersion(), representative(event, group), replayed, event.getReceivedAt(),
+                group == null ? null : group.getOccurrenceCount());
+    }
+
+    private EventView view(TriageEvent event, TriageFingerprint group) {
+
+        return new EventView(event.getId(), event.getSourceEventId(), event.getIdOrigin(), event.getStatus(),
+                event.getVersion(), event.getOccurredAt(), event.getReceivedAt(), retention(event, group),
+                event.isTruncated(), payloads.safeStored(event.getSanitizedPayload()),
+                representative(event, group), group == null ? null : group.getOccurrenceCount(), null, null, null);
+    }
+
+    record Receipt(long eventId, String sourceEventId, EventIdOrigin eventIdOrigin, TriageStatus status,
+            long version, Long duplicateOfEventId, boolean replayed, Instant receivedAt, Long occurrenceCount) {
+    }
+
+    record EventView(long eventId, String sourceEventId, EventIdOrigin eventIdOrigin, TriageStatus status,
+            long version, Instant occurredAt, Instant receivedAt, Instant retainUntil, boolean truncated,
+            JsonNode payload, Long duplicateOfEventId, Long occurrenceCount,
+            Object analysis, Object action, Object notification) {
+    }
+
+    record EventPage(List<EventView> items, Long nextCursor, boolean hasNext) {
+    }
+}

@@ -28,13 +28,14 @@ sourceSets {
 }
 
 configurations {
-  integrationTestImplementation.extendsFrom testImplementation
-  integrationTestRuntimeOnly.extendsFrom testRuntimeOnly, runtimeOnly
+  integrationTestImplementation.extendsFrom testImplementation, databaseImplementation
+  integrationTestRuntimeOnly.extendsFrom testRuntimeOnly, runtimeOnly, databaseRuntimeOnly
 }
 
 dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
 
   runtimeOnly 'com.mysql:mysql-connector-j'
 
@@ -59,7 +60,7 @@ tasks.register('integrationTest', Test) {
   systemProperty 'user.timezone', 'Asia/Seoul'
   outputs.upToDateWhen { false }
   doFirst {
-    ['AEGIS_TEST_DB_URL', 'AEGIS_TEST_DB_USERNAME', 'AEGIS_TEST_DB_PASSWORD',
+    ['AEGIS_TEST_DB_URL', 'AEGIS_TEST_UPGRADE_DB_URL', 'AEGIS_TEST_DB_USERNAME', 'AEGIS_TEST_DB_PASSWORD',
      'AEGIS_TEST_MIGRATION_USERNAME', 'AEGIS_TEST_MIGRATION_PASSWORD'].each { key ->
       if (!System.getenv(key)) {
         throw new GradleException("Missing required integration-test setting: " + key)

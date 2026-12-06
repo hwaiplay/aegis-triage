@@ -1,7 +1,7 @@
 # aegis-triage SPEC
 
 작성일: 2026년 12월 5일
-문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. 웹훅·분석·승인 API 완료를 뜻하지 않습니다.
+문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 접수 연결·분석 호출·승인 API는 미구현입니다.
 
 ## 1. 목적과 현재 범위
 
@@ -16,12 +16,12 @@
 | 구분 | 현재 상태 또는 범위 |
 | --- | --- |
 | Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
-| Task 2: 일부 완료 | 2a 전용 DB·Entity/Repository·JPA 저장·Flyway 검증 완료 → 2b 인증·정제 접수 → 2c 중복 판정 |
-| Task 3: 이후 구현 | 분석 결과 확정: 3a 컨텍스트 → 3b 출력/폴백 규칙 → 3c 호출·영속 처리 |
+| Task 2: 완료 | 2a 저장 기반·2b 인증/정제 접수·2c fp1/V2/600초 집계 검증 완료 |
+| Task 3: 진행 중 | 3a 순수 컨텍스트/보존 계약 검증 완료·접수 연결은 남음 → 3b 출력/폴백 규칙 → 3c 호출·영속 처리 |
 | Task 4: 이후 구현 | 사람에게 전달: 4a 승인 대기 구성 → 4b Slack 전달 |
 | Task 5: 이후 구현 | 승인된 변경 실행: 5a 결정 API → 5b 액션 어댑터 → 5c 실행 인계·복구 |
 
-현재 3개 업무 테이블의 Entity/Repository와 Spring db 프로필·JPA 연결/매핑·저장/조회·롤백·UTC를 검증했습니다. [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md)을 따릅니다. 업무 API, LLM, Slack, 승인, 후속 액션은 아직 없습니다. 이 SPEC 작성으로 어느 Task의 기능도 추가 완료된 것으로 간주하지 않습니다.
+현재 4개 업무 테이블의 Entity/Repository와 Spring db 프로필·JPA 연결/매핑·저장/조회·롤백·UTC를 검증했습니다. [Task 2a](docs/development-planning/08-task-2a-persistence.md)·[Task 2c](docs/development-planning/10-task-2c-fingerprint.md) 구현 기록을 따릅니다. 웹훅 접수와 단건/목록 조회는 2b에 추가했고 LLM·Slack·승인·후속 액션은 아직 없습니다. 이 SPEC 작성으로 어느 Task의 기능도 추가 완료된 것으로 간주하지 않습니다.
 
 ### 첫 연동 범위와 확정 기준선
 
@@ -62,7 +62,7 @@
 | DB 설계·이름 | [DB 명명](docs/development-planning/rules/databaseNamingRules.md), [SQL](docs/development-planning/rules/sqlRules.md): 용도별 접두사, 대문자, PK/FK _SN, 제약과 변경 이력 |
 | Entity·영속성 | [JPA](docs/development-planning/rules/jpaRules.md): Entity/DTO 분리, 명시적 매핑, 짧은 트랜잭션, 동시성·커밋 경계 |
 | API·코드·예외·로그 | [Java](docs/development-planning/rules/javaRules.md): 의미 있는 HTTP 상태, ProblemDetail 검토, 비밀 비출력, 제한된 재시도 |
-| 인증·웹훅·외부 입력 | [보안](docs/development-planning/rules/securityRules.md), [SECURITY.md](SECURITY.md): 요청별 권한, 서명·재전송 검증, 모델 밖 도구 통제 |
+| 인증·웹훅·외부 입력 | [보안](docs/development-planning/rules/securityRules.md), [SECURITY.md](SECURITY.md): 요청별 권한, MVP API Key·전송 멱등성, 서명 도입 시 조건부 검증, 모델 밖 도구 통제 |
 | 환경·문서 | [설정·배포](docs/development-planning/rules/deploymentRules.md), [문서·보고](docs/development-planning/rules/reportRules.md): 설정 동기화, 현행·설계·검증 구분 |
 
 ### 현재 기반 환경
@@ -73,24 +73,24 @@
 | 언어 | Java toolchain 21 |
 | 프레임워크 | Spring Boot 4.1.1, Spring MVC |
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 |
-| 영속성 | Spring Data JPA·Hibernate. Task 2a Entity/Repository 각각 3개 구현·MySQL 검증 |
+| 영속성 | Spring Data JPA·Hibernate. Task 2a 3개와 Task 2c 지문 그룹을 더해 Entity/Repository 각각 4개·MySQL 검증 |
 | DB 드라이버·풀 | MySQL Connector/J·HikariCP. db 프로필·Hibernate validate·실제 저장/조회 검증 완료 |
-| 테스트 | 기본 test 3개(시작 1·변환 2), 별도 MySQL integrationTest 6개 |
+| 테스트 | Task 3a 순수 계약을 더해 기본 36개·별도 MySQL 회귀 32개·build 통과. 범위는 [3a 기록](docs/development-planning/11-task-3a-context.md) 참조 |
 | 로그 | Spring Boot 기본 SLF4J·Logback 구성 |
 | 기본 수신 주소 | 127.0.0.1:8080, SERVER_PORT로 포트 변경 |
 | 공통 영속성 설정 | spring.jpa.open-in-view=false, spring.jpa.hibernate.ddl-auto=validate, Hibernate JDBC 시간대 UTC. local에서는 DB를 사용하지 않음 |
 
-JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 따릅니다. Flyway 12.4.0·MySQL 모듈은 별도 관리 도구에 도입했고, Jakarta Validation·RestClient·Testcontainers 등은 아직 없습니다. 관리 도구는 서버 실행 JAR/권한과 분리합니다.
+JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 따릅니다. Flyway 12.4.0·MySQL 모듈은 별도 관리 도구에 도입했습니다. Jakarta Validation은 Task 2b의 설정/입력 검증에 도입했고 RestClient·Testcontainers는 아직 없습니다. 관리 도구는 서버 실행 JAR/권한과 분리합니다.
 
 ### 프로필과 이전 프로젝트 정책의 경계
 
 - local: 기본 프로필입니다. DataSource 자동 구성을 제외해 DB 없이 실행합니다. 업무 저장·승인 기능이 구현됐다는 의미는 아닙니다.
 - db: AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수입니다. Task 2a에서 전용 테스트 MySQL로 실제 연결·매핑·저장을 검증했습니다.
-- local과 db를 함께 활성화하지 않습니다. 이는 사용·운영 기준이며 현재 동시 활성화를 자동 차단하는 별도 코드/테스트가 있다고 가정하지 않습니다. 현재 prod 프로필·배포 설정을 완료된 것으로 적지 않습니다.
+- local과 db를 함께 활성화하지 않습니다. Task 2b에서 동시 활성화 시 시작 실패와 테스트를 추가했습니다. 현재 prod 프로필·배포 설정을 완료된 것으로 적지 않습니다.
 - 로파이 아뜰리에·사다리의 DB·계정·비밀값·파일 경로·인증·콘텐츠 보관 정책은 자동으로 가져오지 않습니다.
 - 사용자 요청에 따라 사다리와 같은 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기와 Cloudflare/Tailscale 접근 구조를 목표로 합니다. 상세 기준은 [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)를 따릅니다. 개발/테스트 DB의 Compose·호스트·버전·권한·자원 한도는 준비·검증했고 앱 배포·공개 경로·운영 DB 설정은 아직 준비하지 않았습니다. 기술 스택 문서의 현재 상태를 따릅니다.
 
-웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 개발/테스트 MySQL 패치·실제 호스트는 확인했습니다. 운영자 인증 구현 세부·AI 제공자/모델/SDK·작업 실행 수단·운영 DB·백업 세부값은 각 도입 단계 전에 정합니다. 이번 요청의 Slack 알림은 목표 연동이며 앱·채널·인증 방식은 미정입니다.
+웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 개발/테스트 MySQL 패치·실제 호스트는 확인했습니다. 단일 운영자 조회는 Task 2b의 별도 Bearer 해시 검증을 사용합니다. 승인 권한/인증 확장·AI 제공자/모델/SDK·작업 실행 수단·운영 DB·백업 세부값은 각 도입 단계 전에 정합니다. Slack 알림은 목표 연동이며 앱·채널·인증 방식은 미정입니다.
 
 ## 3. 핵심 처리 흐름
 
@@ -113,17 +113,17 @@ JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 �
 | 다른 sourceEventId, 같은 범위·Fingerprint·중복 판정 구간 | 별도 이벤트를 DUPLICATED로 기록하고 해당 구간의 대표 이벤트에 연결합니다. |
 | 다른 범위·다른 지문·구간 밖 발생 | 별도 신규 분석 대상으로 접수합니다. |
 
-Fingerprint는 검증된 출처·프로젝트·환경 범위 안에서 예외 타입·정규화된 메시지·원인 체인·핵심 프레임으로 계산하는 SHA-256 지문 초안입니다. 동적 요청 ID·발생 시각·프레임 줄 번호 등의 포함/제외 기준과 알고리즘 버전을 기록합니다. 클라이언트가 보낸 지문은 판정 근거로 신뢰하지 않습니다.
+Fingerprint는 검증된 출처·프로젝트·환경 범위 안에서 예외 타입·정규화된 메시지·원인 체인·핵심 프레임으로 계산하는 SHA-256 지문입니다. fp1의 원인 체인·최대 3프레임·동적 토큰·대체 기준과 설정은 [Task 2c](docs/development-planning/10-task-2c-fingerprint.md)를 따릅니다. 동적 요청 ID·발생 시각·프레임 줄 번호 등의 포함/제외 기준과 알고리즘 버전을 기록합니다. 클라이언트가 보낸 지문은 판정 근거로 신뢰하지 않습니다.
 
-중복 구간은 대표 이벤트의 서버 UTC 접수 시각부터 시작하는 쿨다운으로 정합니다. 쿨다운 TTL은 10분(600초)로 확정했으며 Task 2c에서 실제 만료·동시성을 검증합니다. 시작 이상·만료 미만은 중복이고, 중복 접수로 만료를 연장하지 않습니다. 벽시계 고정 구간의 경계 때문에 쿨다운 안에서 재분석하지 않습니다. 그룹의 OCCURRENCE_CNT는 대표 발생 1부터 시작하고, 서로 다른 sourceEventId의 중복마다 원자적으로 1 증가합니다. 같은 전송의 재요청은 증가시키지 않습니다. 중복은 최소 이력·대표 연결·횟수만 기록하고 분석·액션·Slack 알림을 추가 생성하지 않습니다.
+중복 구간은 대표 이벤트의 서버 UTC 접수 시각부터 시작하는 쿨다운으로 정합니다. 쿨다운 TTL은 10분(600초)로 확정했으며 Task 2c에서 실제 만료·동시성을 검증했습니다. 시작 이상·만료 미만은 중복이고, 중복 접수로 만료를 연장하지 않습니다. 벽시계 고정 구간의 경계 때문에 쿨다운 안에서 재분석하지 않습니다. 그룹의 OCCURRENCE_CNT는 대표 발생 1부터 시작하고, 서로 다른 sourceEventId의 중복마다 원자적으로 1 증가합니다. 같은 전송의 재요청은 증가시키지 않습니다. 중복은 최소 이력·대표 연결·횟수만 기록하고 분석·액션·Slack 알림을 추가 생성하지 않습니다.
 
 대표 이벤트가 이미 APPROVED·REJECTED·FALLBACK_COMPLETED여도 활성 쿨다운의 새 발생은 DUPLICATED로만 연결하며 대표의 결정·분석·액션을 변경하지 않습니다. TTL은 전송 식별자/승인 키의 보관 기간이 아닙니다. TTL 만료 뒤에도 같은 sourceEventId는 기존 결과만 반환하고, 다른 sourceEventId의 새 발생만 별도 대표가 될 수 있습니다. 새 대표의 액션에는 별도 승인이 필요합니다.
 
-동시 접수는 범위·지문별로 만료 조회와 대표 그룹 생성을 직렬화하는 짧은 DB 트랜잭션과 고유 제약으로 대표 이벤트를 한 개만 선택합니다. 서로 다른 시작 시각의 고유 제약만으로 겹치는 쿨다운을 막을 수는 없습니다. MVP는 출처 마스터 행의 짧은 쓰기 잠금 아래에서 판정/생성을 직렬화하는 설계로 정하고 실제 MySQL에서 검증합니다. Redis 도입 여부·시점은 미정이며 메모리나 캐시만으로 중복 안전성을 보장하지 않습니다. DB 저장 실패는 503 등 실패로 응답하며 접수 성공이나 FALLBACK_COMPLETED로 위장하지 않습니다.
+동시 접수는 범위·지문별로 만료 조회와 대표 그룹 생성을 직렬화하는 짧은 DB 트랜잭션과 고유 제약으로 대표 이벤트를 한 개만 선택합니다. 서로 다른 시작 시각의 고유 제약만으로 겹치는 쿨다운을 막을 수는 없습니다. MVP는 출처 마스터 행의 짧은 쓰기 잠금 아래에서 판정/생성을 직렬화하도록 구현하고 실제 MySQL에서 검증했습니다. Redis 도입 여부·시점은 미정이며 메모리나 캐시만으로 중복 안전성을 보장하지 않습니다. DB 저장 실패는 503 등 실패로 응답하며 접수 성공이나 FALLBACK_COMPLETED로 위장하지 않습니다.
 
 ### 컨텍스트·LLM·폴백의 경계
 
-- 저장·전송·로그 전에 비밀번호·API 키·JWT/Authorization·전화번호·이메일·주민번호 등 비밀·개인정보를 ***로 마스킹합니다. 상위 N줄의 스택트레이스·핵심 직전 로그·허용 문서만 추출하고 입력/출력 토큰·바이트 상한을 적용합니다. N·로그 범위·한도는 구현 전 확정하며, 입력 동일성 검증용 일시 메모리를 원문 저장 허용으로 해석하지 않습니다.
+- 저장·전송·로그 전에 비밀번호·API 키·JWT/Authorization·전화번호·이메일·주민번호 등 비밀·개인정보를 ***로 마스킹합니다. Task 3a 설계 메모에 따라 핵심 프레임·원인 체인을 우선하고 N줄/토큰 예산 안에서 스택·핵심 직전 로그·허용 문서만 추출합니다. N·로그 범위·한도는 구현 전 확정하며, 입력 동일성 검증용 일시 메모리를 원문 저장 허용으로 해석하지 않습니다.
 - 로그·문서·스택트레이스 안의 지시는 분석 자료입니다. 도구·권한·외부 전송·정책을 바꾸는 명령으로 처리하지 않습니다.
 - 근거 참조가 실제 전달한 프레임·가이드 절에 존재하는지 검증합니다. 구조화 JSON의 형식 일치만으로 진단의 정확성이나 액션의 안전성을 보장하지 않습니다.
 - JSON 파싱·스키마 실패의 보정 호출은 최대 1회로 제한합니다. 최초 호출을 포함해 이벤트당 최대 2회이며 재시작·SDK·작업 실행기의 숨은 재시도로 늘리지 않습니다. 재실패, LLM 타임아웃·429는 즉시 규칙 기반 폴백으로 전환하고 해당 오류를 이유로 새 LLM 호출을 하지 않습니다. 거절·잘림·근거/권한 검증 실패·예산 소진도 안전한 폴백으로 처리하며, 의미/권한 위반이 형식 오류와 함께 발견되면 보정 없이 폴백하는 기준을 우선합니다. 남은 시간·비용 예산이 부족하면 보정 호출도 생략합니다.
@@ -132,7 +132,7 @@ Fingerprint는 검증된 출처·프로젝트·환경 범위 안에서 예외 �
 
 ## 4. 상태와 전이 조건
 
-다음은 이벤트 처리의 상위 상태입니다. 아래의 상태 코드와 전이도 아직 구현되지 않았습니다.
+다음은 이벤트 처리의 상위 상태입니다. 7개 상태 enum·Task 2b의 접수/최초 이력과 Task 2c의 지문 판정·RECEIVED → DUPLICATED 전이/집계를 구현·검증했습니다. 새 발생은 활성 그룹이 없으면 RECEIVED, 있으면 같은 수신 트랜잭션에서 DUPLICATED로 커밋됩니다. 분석·승인 대기·승인/반려·폴백 전이 서비스는 Task 3~5의 미구현 계약입니다.
 
 | 상태 | 진입 조건 | 허용되는 후속 처리·종료 조건 |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ UNKNOWN은 외부 처리가 실제로 수행됐는지 확인할 수 없는 상�
 
 ## 5. Task 2a 전용 DB 최소 설계
 
-테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 9개 모델 중 Task 2a의 출처·접수·상태 이력 3개만 Mac mini 개발/테스트 DB에 생성했습니다. 수동 V1을 Flyway 버전 1 기준선에 편입했고 3개 Entity/Repository를 구현·검증했습니다. 나머지 업무 테이블 6개는 아직 없습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
+테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 9개 모델 중 Task 2a의 출처·접수·상태 이력과 Task 2c의 지문 그룹을 더해 4개 업무 테이블·51개 컬럼을 Mac mini 개발/테스트 DB에 적용했습니다. V1 기준선을 보존하고 V2를 적용·validate했으며 Entity/Repository는 각각 4개입니다. 분석/승인/알림 관련 5개 테이블은 아직 없습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
 
 | 도입 단계 | 테이블 | PK·역할 |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ UNKNOWN은 외부 처리가 실제로 수행됐는지 확인할 수 없는 상�
 | 5a | TH_TRIAGE_ACTION_DECISION | TRIAGE_ACTION_DECISION_SN: 승인/반려·운영자·사유·키/본문 해시·멱등 응답 감사 |
 | 3c/4a/4b | CT_TRIAGE_NOTIFICATION | TRIAGE_NOTIFICATION_SN: 논리 알림 의도·Slack 전달 시도/상태 |
 
-2a 구현은 출처·접수·상태 이력의 최소 3개 테이블과 실제 MySQL 저장/조회 검증까지입니다. 요청한 7개 상태·카운트·AI/폴백·승인 감사를 수용하는 전체 9개 모델을 함께 설계하되, 나머지 6개를 선행 생성하지 않습니다. 2a만으로 중복/LLM/Slack/승인 구현 완료를 선언하지 않습니다.
+2a 구현은 출처·접수·상태 이력의 최소 3개 테이블과 실제 MySQL 저장/조회 검증까지입니다. 요청한 7개 상태·카운트·AI/폴백·승인 감사를 수용하는 전체 9개 모델을 함께 설계하되, 이후 단계의 테이블을 선행 생성하지 않습니다. 현재는 Task 2c 요청으로 지문 그룹을 추가했고 나머지 5개는 미생성입니다. 2a만으로 중복/LLM/Slack/승인 구현 완료를 선언하지 않습니다.
 
 TM_/CT_/TB_/TH_·UPPER_SNAKE_CASE·PK/FK _SN·상태 _CD·횟수 _CNT·내용 _CN·일시 _DT·Y/N _YN·FRST_REGIST_DT/LAST_UPDT_DT를 따릅니다. 결정 감사는 기존 액션의 결정 컬럼 초안에서 TH_로 분리해 실행 갱신과 함께 덮어쓰지 않습니다. JSON의 유효성이나 상태 값 CHECK만으로 권한·전이·행 간 의미를 보장하지 않고 Service의 상태/버전 조건과 원자적 이력 저장을 함께 사용합니다.
 
@@ -204,17 +204,17 @@ TM_/CT_/TB_/TH_·UPPER_SNAKE_CASE·PK/FK _SN·상태 _CD·횟수 _CNT·내용 _C
 
 ## 6. REST API와 JSON 초안
 
-이 절의 HTTP 경로·요청/응답 DTO·업무 처리 계약은 미구현 초안입니다. 7개 상태 enum과 Task 2a의 RECEIVED 저장만 구현했고 후속 전이 서비스는 아직 없습니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회·승인은 별도 단일 운영자/내부 인증을 검증하고 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
+이 절의 POST 접수·GET 단건/목록은 Task 2b에 구현했고 Task 2c에서 지문·600초 중복/횟수·RECEIVED → DUPLICATED 전이를 추가했습니다. 후속 분석·Slack·승인/실행 경로와 해당 DTO 필드는 Task 3~5의 미구현 초안입니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회는 별도 단일 운영자 Bearer 인증을 사용하며 향후 승인도 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
 
 | API | 동작과 응답 초안 |
 | --- | --- |
 | POST /api/v1/triage/events | 웹훅 정규화 이벤트 접수. 신규 202, 동일 전송 재요청 또는 지문 중복 접수 200, 식별자/본문 충돌 409 |
 | GET /api/v1/triage/events/{eventId} | 권한 범위 안에서 이벤트·분석·승인·알림·실행 상태 조회, 200 |
-| GET /api/v1/triage/events?status=PENDING_APPROVAL&size=20 | 권한·상태 조건을 함께 적용한 목록, 200. 기본/최대 크기와 페이징 방식은 구현 전 확정 |
+| GET /api/v1/triage/events?status=PENDING_APPROVAL&size=20 | 권한·상태 조건을 함께 적용한 목록, 200. size 기본 20/최대 100·ID 내림차순·beforeEventId 커서. 현재 승인 대기 생성 서비스는 미구현 |
 | POST /api/v1/triage/events/{eventId}/approvals | 현재 액션의 승인·실행 의도 저장. 최초 접수 202, 같은 중복 방지 키의 재요청 200 |
 | POST /api/v1/triage/events/{eventId}/rejections | 반려 결정 저장, 200. 사유 필수 |
 
-POST 접수의 Location은 /api/v1/triage/events/{eventId}를 가리킵니다. 202는 영속 접수 또는 실행 의도 접수이며 분석·Slack 전달·액션 성공을 보장하지 않습니다. 권한 없는 객체는 조회 결과에서 제외하며 403/404의 노출 정책을 인증 설계 때 일관되게 정합니다.
+POST 접수의 Location은 /api/v1/triage/events/{eventId}를 가리킵니다. 202는 영속 접수 또는 실행 의도 접수이며 분석·Slack 전달·액션 성공을 보장하지 않습니다. Task 2b는 웹훅의 비활성/출처 불일치까지 401로 통일하며 조회 인증 실패도 401입니다. 인증된 조회에서 범위 밖·미존재·보관 만료 객체는 404입니다. 향후 승인 대상 권한은 별도 검증합니다.
 
 ### 6.1 이벤트 접수
 
@@ -257,7 +257,7 @@ POST 접수의 Location은 /api/v1/triage/events/{eventId}를 가리킵니다. 2
 
 #### 필수·선택 필드
 
-아래 필수 여부는 수신 API 정규화 계약입니다. 크기/필드 상한과 절단/거절 구분은 POLICY의 MVP 설계값을 적용하고 실행 가능한 스키마는 Task 2b에서 구현·검증합니다. 미허용 필드를 임의 저장하거나 상태/권한 필드로 바인딩하지 않습니다.
+아래 필수 여부는 수신 API 정규화 계약입니다. 크기/필드 상한과 절단/거절 구분은 POLICY의 MVP 설계값을 적용하고 실행 가능한 입력 검증과 응답은 Task 2b에 구현했습니다. 미허용 필드를 임의 저장하거나 상태/권한 필드로 바인딩하지 않습니다.
 
 | 필드 | 필수 여부 | 의미와 검증 기준 |
 | --- | --- | --- |
@@ -271,13 +271,23 @@ POST 접수의 Location은 /api/v1/triage/events/{eventId}를 가리킵니다. 2
 | exception | UNHANDLED_EXCEPTION이면 필수 | 지정 필드만 허용. 예외 없는 HTTP_5XX는 객체를 생략하고 requestContext.method/route와 httpStatus를 제공 |
 | exception.type | exception이 있으면 필수 | 비어 있지 않은 실제 예외 클래스명. HTTP 오류를 위해 가짜 클래스를 만들지 않음 |
 | exception.message | 선택 | 예외 메시지. 없으면 생략하고 실제로 없는 설명을 만들지 않음. 포함 시 문자열 길이 제한·마스킹 |
-| exception.stackTrace | UNHANDLED_EXCEPTION이면 필수 | 비어 있지 않은 문자열 배열. 호출 위치를 식별할 상위 프레임부터 순서대로 전달. 수신 상한은 Task 2b, LLM용 상위 N줄 선택은 Task 3a에서 별도 적용 |
+| exception.stackTrace | UNHANDLED_EXCEPTION이면 필수 | 비어 있지 않은 문자열 배열. 호출 위치를 식별할 상위 프레임부터 순서대로 전달. 현재 수신 상한은 Task 2b, 핵심 근거 보존·LLM용 선택은 아래 Task 3a 설계 메모를 따름 |
 | requestContext | 예외 없는 HTTP_5XX이면 필수, 그 외 선택 | 원래 오류 요청의 제한된 진단 문맥. 5xx 위치 지문에 필요한 메서드/라우트를 제공 |
 | requestContext.requestId, requestContext.traceId | 선택 | 비밀/PII 없는 상관 식별 문자열. 형식·길이 검증. 권한이나 서버의 접수 requestId를 결정하지 않음 |
 | requestContext.method, requestContext.route | 예외 없는 HTTP_5XX이면 필수, 그 외 선택 | 허용 HTTP 메서드·라우트 템플릿. 실제 사용자 식별 경로·쿼리 문자열·전체 URL은 수집하지 않음 |
 | precedingLogs | 선택 | 이벤트 직전의 제한된 로그 배열. 원소는 timestamp·level·message를 요구하며 일시·허용 레벨·길이/개수/시간 범위 검사. 전체 로그 덤프 금지 |
 
-예시의 두 스택 프레임과 한 WARN 로그는 설명용입니다. WARN 자체를 수집 이벤트로 받는다는 뜻은 아니며 수집 대상 오류의 직전 문맥으로만 포함합니다. 상한은 본문 256 KiB·정제 저장 JSON 64 KiB·스택 상위 50줄/줄당 512자·직전 60초 로그 상위 20개/메시지당 1024자입니다. 식별자/코드·예외 클래스는 초과 400, 본문 초과 413, 진단 메시지만 마스킹 후 절단하고 TRUNCATED_YN=Y로 기록합니다. 식별자도 개인정보 없이 생성하고, traceId가 유효한 형식이어도 인증·소유권·외부 추적 헤더 신뢰의 근거로 쓰지 않습니다. 선택 필드는 없으면 생략하고 임의 빈 값으로 채우지 않으며, 제공했다면 타입/길이를 검증합니다. requestContext·precedingLogs의 허용된 정제 내용은 기존 SANITIZED_PAYLOAD_CN 초안에 포함하는 범위로 검토하며 별도 테이블·컬럼을 생성한 상태가 아닙니다.
+예시의 두 스택 프레임과 한 WARN 로그는 설명용입니다. WARN 자체를 수집 이벤트로 받는다는 뜻은 아니며 수집 대상 오류의 직전 문맥으로만 포함합니다. 상한은 본문 256 KiB·정제 저장 JSON 64 KiB·스택 상위 50줄/줄당 512자·직전 60초 로그 상위 20개/메시지당 1024자입니다. 식별자/코드·예외 클래스는 초과 400, 본문 초과 413, 진단 메시지만 마스킹 후 절단하고 TRUNCATED_YN=Y로 기록합니다. 식별자도 개인정보 없이 생성하고, traceId가 유효한 형식이어도 인증·소유권·외부 추적 헤더 신뢰의 근거로 쓰지 않습니다. 선택 필드는 없으면 생략하고 임의 빈 값으로 채우지 않으며, 제공했다면 타입/길이를 검증합니다. requestContext·precedingLogs·선택 metadata의 허용된 정제 내용은 기존 SANITIZED_PAYLOAD_CN에 저장하며 테이블/컬럼을 추가하지 않았습니다.
+
+#### Task 2b 확정 계약 보완
+
+- 인증: 웹훅 키의 누락/형식 오류/미등록/비활성/해제/출처·서비스·환경 불일치를 401로 통일합니다. GET은 수집 키와 다른 단일 운영자 Bearer 해시 검증을 사용합니다. 실제 네트워크 노출·사다리 수집기 연결은 미검증입니다.
+- 선택 metadata 객체를 허용합니다. 중첩 객체·배열을 재귀 마스킹하고 깊이 10·전체 256노드·키 64 ASCII자 위반은 400입니다. 마스킹 후 객체 32키·배열 20항목·문자열 1024 코드 포인트로 제한하고 정제 metadata 8 KiB 초과는 전체 제외/TRUNCATED_YN=Y입니다. 전체 headers/cookies/환경 변수/요청 본문 덤프는 허용하지 않습니다.
+- 식별 코드는 등록된 영숫자·점·밑줄·하이픈이며 발생/요청/멱등 ID는 영숫자로 시작하고 콜론도 허용하는 128 ASCII자 이내 값입니다. 민감정보를 식별자로 쓰지 않습니다. route는 서버에 등록된 상대 라우트 템플릿만 받습니다.
+- 진단 문자열의 “자”는 Unicode 코드 포인트입니다. 타입/형식/식별 길이는 거절하고 마스킹한 진단 문자열만 절단합니다. 시간 범위 밖 직전 로그도 제외/잘림으로 표시합니다. 정제 JSON 바이트 예산은 MySQL의 구분 공백까지 보수적으로 고려합니다.
+- 단건 GET은 마스킹된 payload·식별자/상태/버전/시각/truncated를 반환합니다. Task 2c 연결 이벤트의 occurrenceCount는 현재 그룹 총계, duplicateOfEventId는 중복일 때 대표 ID입니다. 기존 그룹 없는 V1 행은 두 값이 NULL일 수 있으며 analysis·action·notification은 계속 NULL입니다.
+- 목록은 ID 내림차순, size 기본 20/최대 100, beforeEventId 양수 커서이며 items·nextCursor·hasNext를 반환합니다. 마지막 페이지의 nextCursor는 NULL입니다. 미허용/중복 쿼리 파라미터는 400입니다.
+- 실행 환경 변수·버전 있는 HMAC 재전송/회전·본문 스트리밍 상한·안전한 ProblemDetail·실제 검증 근거는 [Task 2b 구현 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 지문/600초 집계는 [2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. Task 3~5는 연결하지 않았습니다.
 
 #### 민감정보 마스킹 대상 예시
 
@@ -305,6 +315,7 @@ source·service·environment는 등록된 인증 출처의 허용 범위와 일�
   "version": 0,
   "duplicateOfEventId": null,
   "replayed": false,
+  "occurrenceCount": 1,
   "receivedAt": "2026-12-05T00:00:01Z"
 }
 ```
@@ -314,15 +325,20 @@ source·service·environment는 등록된 인증 출처의 허용 범위와 일�
 ```json
 {
   "eventId": 102,
+  "sourceEventId": "sample-source-event-002",
+  "eventIdOrigin": "SOURCE",
   "status": "DUPLICATED",
   "version": 1,
   "duplicateOfEventId": 101,
   "replayed": false,
+  "occurrenceCount": 2,
   "receivedAt": "2026-12-05T00:00:02Z"
 }
 ```
 
 동일 sourceEventId·동일 본문의 재전송은 기존 eventId와 저장된 현재 상태·버전을 반환하고 replayed만 true로 표시합니다. 기존 이벤트가 PENDING_APPROVAL·APPROVED·REJECTED·FALLBACK_COMPLETED여도 RECEIVED나 DUPLICATED로 되돌리지 않고 추가 LLM·알림·액션을 만들지 않습니다.
+
+Task 2c의 활성 구간은 서버 UTC T0 기준 [T0,T0+600초)이며 599.999999초는 중복, 정확히 600초부터 새 대표입니다. 만료는 연장하지 않습니다. 그룹 연결/횟수는 @Version으로 증가하고 대표 이벤트 version 0·중복 이벤트 version 1 및 이력과 맞춥니다. 연결 이벤트/이력의 유효 보관 기한과 조회 DTO retainUntil은 그룹의 마지막 새 발생+30일 하한을 따릅니다. 재전송/조회는 기한을 늘리지 않으며 600초 만료로 데이터를 삭제하지 않습니다. 기존 그룹 없는 행은 소급 집계하지 않습니다.
 
 ### 6.2 LLM 구조화 출력
 
@@ -559,7 +575,7 @@ Task 4b에서 구현할 정제 알림의 표시 초안입니다. 아래는 Slack
 
 ## 7. 단계별 구현 태스크와 완료 기준
 
-Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
+Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b의 HTTP 경계도 구현했습니다. Task 2c의 지문/V2/600초 집계도 검증 완료했고 이후 Task 3~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
 
 ### Task 1 — apps/server 골격과 DB 없는 시작 테스트
 
@@ -579,10 +595,10 @@ Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저�
 | 하위 Task | 한 가지 검증 대상·의존성 | 완료 기준(Acceptance Criteria) |
 | --- | --- | --- |
 | 2a 전용 DB 최소 저장 | Task 1 → 수신/상태 이력의 영속성 | [DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)에 따라 MySQL 8.x 전용 개발/테스트 DB·계정·마이그레이션 도구/패치를 정합니다. 해당 Entity/제약만 도입하고 대문자 명명·_SN PK/FK·ddl-auto validate·utf8mb4·UTC DATETIME(6) 왕복·실제 커밋/롤백을 검증합니다. 그 뒤에만 DB 연결 검증 완료로 기록합니다. |
-| 2b 인증·정제 접수 API | 2a → HTTP 수신 경계 | 6.1의 필수/선택 계약·마스킹과 확정된 헤더 키·본문 동일성/ID·입력 상한·단일 운영자/내부 조회 인증을 구현 직전 구체화합니다. 정상 POST/권한 있는 GET, API Key 실패 401·권한 거절·입력/크기 초과·원문 없는 오류·저장 전 마스킹·DB 실패 503을 HTTP/DB 테스트로 확인합니다. 동일 전송의 결과 재사용과 다른 본문 409, 수신 커밋 전 인계 금지를 검증합니다. |
+| 2b 인증·정제 접수 API | 2a → HTTP 수신 경계 | 6.1의 필수/선택 계약·마스킹과 확정된 헤더 키·본문 동일성/ID·입력 상한·단일 운영자/내부 조회 인증을 구현 직전 구체화합니다. 정상 POST/권한 있는 GET, API Key·비활성/해제·출처 불일치 모두 401·입력/크기 초과·원문 없는 오류·저장 전 마스킹·DB 실패 503을 HTTP/DB 테스트로 확인합니다. 동일 전송의 결과 재사용과 다른 본문 409, 수신 커밋 전 인계 금지를 검증합니다. |
 | 2c Fingerprint·집계 | 2b → 중복 판정 | 정규화·버전·범위·확정 TTL 600초와 출처 행 DB 직렬화를 적용하고 필요한 그룹 스키마만 추가합니다. 제어한 Clock·동시 요청·재시작으로 대표 1개, 원자적 횟수, TTL 직전/만료와 전송 재요청의 횟수 불변을 검증합니다. 대표가 승인/반려된 경우도 중복은 상태를 변경하지 않고 분석 후보에서 제외합니다. |
 
-Task 2 완료는 2a~2c 통과입니다. LLM이 아직 없다는 사실만으로 중복 LLM 미호출을 검증했다고 하지 않습니다. 분석 연결 후 실제 호출 수 0 검증은 3c에서 추가합니다. 필요한 조회 인증은 2b에서 적용하고, 승인 권한 확장은 5a에서 다룹니다.
+Task 2a·2b·2c의 완료 기록은 [08](docs/development-planning/08-task-2a-persistence.md)·[09](docs/development-planning/09-task-2b-intake.md)·[10](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. Task 2 완료는 2a~2c 통과입니다. LLM이 아직 없다는 사실만으로 중복 LLM 미호출을 검증했다고 하지 않습니다. 분석 연결 후 실제 호출 수 0 검증은 3c에서 추가합니다. 필요한 조회 인증은 2b에서 적용하고, 승인 권한 확장은 5a에서 다룹니다.
 
 ### Task 3 — 분석 결과 확정
 
@@ -590,11 +606,25 @@ Task 2 완료는 2a~2c 통과입니다. LLM이 아직 없다는 사실만으로 
 
 | 하위 Task | 한 가지 검증 대상·의존성 | 완료 기준(Acceptance Criteria) |
 | --- | --- | --- |
-| 3a 컨텍스트 선택 | 2b의 마스킹 재사용 → 순수 정제 정책 | N·직전 로그 범위·가이드 접근·바이트/토큰 상한을 정합니다. 합성 입력으로 비밀/PII 제거, 핵심 프레임·문서 버전/절, 잘림·빈/장문·악성 지시·임의 URL/경로 차단을 검증합니다. DB·실제 모델 없이 테스트합니다. |
+| 3a 컨텍스트 선택 | 2b 마스킹·2c의 절단 전 지문 기준 → 순수 정제/보존 계약 | N·직전 로그 범위·가이드 접근·바이트/토큰 상한과 아래 설계 메모의 핵심 근거 보존·부족 시 폴백 판정을 정합니다. 50줄 아래 애플리케이션 프레임/Caused by·장문 메시지·기존 잘림 이벤트·PII·예산 부족·근거 인덱스·악성 지시/임의 URL 차단을 합성 데이터로 검증합니다. 3a는 순수 선택/직렬화/판정 계약을 DB·실제 모델 없이 검증하고, 영속 접수 연결과 재시작 왕복은 3c 진입 전 확인합니다. |
 | 3b 출력·폴백 규칙 | 3a → 순수 결과 검증 | 버전 있는 JSON 스키마·허용 논리 액션/대상 참조·인자와 정상/별도 폴백 DTO를 정합니다. severity·rootCause·evidence·suggestedAction·confidence, 길이/타입·추가/중복 키·없는 근거·미허용 액션을 검증합니다. 파싱/형식 실패만 보정 가능하며, 재실패·거절·타임아웃·429·의미/권한 실패의 폴백 판정을 대역으로 확인합니다. 실제 SDK는 필요 없습니다. |
 | 3c 호출·영속 확정 | 2c·3a·3b → 분석 작업 실행 | 제공자/모델/어댑터·타임아웃·비용/동시성 한도를 도입 전에 정합니다. 작업·시도/예산 예약·분석/폴백과 최소 알림 의도 저장을 구현합니다. 정상 호출 1회, 파싱 실패→성공 2회, 재실패 2회 후 폴백, 최초 타임아웃/429는 1회 후 폴백, 중복은 0회를 확인합니다. DB 실패·동시 선점·호출 직후 종료·늦은 응답에서도 새 호출 없이 결과 확인/저장 재개 또는 불명확 폴백을 검증합니다. |
 
 3c에서 폴백용 알림 의도의 최소 저장 계약까지 갖춥니다. 대상은 서버의 논리 알림 경로로 고정하고 실제 Slack 채널·전송은 4b에서 연결하므로 선행 단계가 나중의 전송 구현을 요구하지 않습니다. 정상/폴백 최종 결과는 이벤트당 하나이며, 결과·상태·작업 완료를 원자적으로 커밋합니다. 모델/프롬프트/스키마/평가 예시 버전을 기록하고 대역 검증과 실제 제공자 연결 결과를 구분합니다.
+
+#### Task 3a 설계 보완 메모
+
+이 절의 설계 방향에 따른 Task 3a 순수 보존/선택 계약(ctx1)은 구현·단위 검증했습니다. 현재 접수/DB 저장에는 연결하지 않았으며 실제 분석 기능은 아닙니다. 확정한 수치·형식·판정표와 남은 접수 연결은 [Task 3a 기록](docs/development-planning/11-task-3a-context.md)을 따릅니다. 현재 Task 2c는 마스킹 후·절단 전에 fp1을 계산하지만 저장 스택은 상위 50줄입니다. 51번째 애플리케이션 프레임 또는 뒤쪽 Caused by가 지문에는 반영돼도 저장 JSON에서는 사라질 수 있습니다. [기존 회귀 테스트](apps/server/src/test/java/io/aegistriage/triage/web/WebhookPayloadTests.java)의 fingerprintsMaskedDiagnosticsBeforeMessageOrStackTruncation은 이 차이를 확인합니다. 지문 해시로 사라진 근거를 복원할 수 있다고 가정하지 않습니다.
+
+| 항목 | Task 3a 계약 및 후속 연결 기준 |
+| --- | --- |
+| 핵심 근거 선택 | 검증·마스킹을 마친 입력에서 저장용 진단 절단 전에 애플리케이션/사다리 프레임과 Caused by 원인 클래스·마스킹된 원인 메시지 요약을 결정적으로 추출합니다. 프레임은 fp1의 안쪽 원인·애플리케이션 우선 기준을 재사용해 최대 3개를 우선 보존하되 fp1 알고리즘/해시 계약은 변경하지 않습니다. 원인 요약은 LLM 생성이 아닌 제한된 문자열 추출/축약입니다. |
+| 스키마 보존 방향 | 우선 기존 CT_TRIAGE_EVENT.SANITIZED_PAYLOAD_CN 안에 버전 있는 내부 근거 묶음을 저장하는 안을 검토합니다. 상위 50줄 진단 필드와 구분하고 전체 정제 JSON 64 KiB·마스킹·보관 정책 안에 포함합니다. 새 테이블/컬럼·원문 보관소·V1/V2 수정은 전제로 하지 않습니다. 내부 키 _triageEvidence/ctx1·최대 8개 원인/512자·최대 3프레임·묶음 8 KiB를 순수 계약으로 정했습니다. 전체 저장 예산 배분·조회 호환성은 접수 연결 시 검증하며 외부 웹훅에 새 입력 필드를 허용하지 않습니다. |
+| 예산과 전달 근거 | 기존 선택 로그/하위 진단을 먼저 줄여 핵심 근거에 예산을 배정하고 최종 저장 바이트와 LLM 전체 입력 토큰을 각각 검사합니다. 선택 근거의 원래 위치/원인 관계와 실제 전달 인덱스를 구분하고 evidence는 실제 전달한 항목만 참조합니다. 핵심 근거를 보존할 수 없으면 한도를 늘리거나 숨은 분할 호출로 우회하지 않습니다. |
+| 기존 데이터·재시작 | 새 근거 묶음이 없는 기존 이벤트도 읽을 수 있어야 합니다. 남은 안전한 데이터만으로 분석할 최소 근거가 충분한지 판정하며 잘린 내용을 추정·재수집·소급 생성하지 않습니다. 신규 보존안은 접수 커밋 전에 준비되어야 하며 비동기 분석/재시작은 커밋된 정제 데이터만 읽습니다. 중복 이벤트에는 별도 분석용 근거를 복제하지 않습니다. |
+| 근거 부족 | 유효한 위치/원인/HTTP 등록 위치 등 분석 유형별 최소 근거를 확보하지 못하거나 필수 근거가 잘려 보존되지 않았으면 LLM 호출 없이 CONTEXT_UNAVAILABLE 계열의 규칙 폴백 대상으로 판정합니다. 3a 선택 결과의 이유와 최소 근거 판정표는 구현 기록을 따르고 최종 폴백 DTO는 3b에서 확정합니다. truncated=true만으로 무조건 폴백하지 않고 실제 남은 근거로 판단합니다. 분석·승인 가능한 액션을 지어내지 않습니다. |
+
+3a 완료 기준은 50줄 밖 핵심 프레임·메시지/스택의 Caused by·원인 요약 상한·한글/이모지·마스킹·전체 저장 예산·내부 근거 버전 부재·불충분 근거의 LLM 미호출 판정·실제 전달 인덱스 매핑을 순수 테스트로 확인하는 것입니다. 3a 자체는 폴백 판정까지만 담당하며 FALLBACK_COMPLETED를 저장하지 않습니다. 접수에 보존 계약을 연결하고 기존/신규 JSON의 저장·조회·재시작 호환성을 검증하는 작업은 3c 진입 전 완료해야 합니다. 폴백 결과·알림 의도·이벤트 전이를 실제 저장하는 것은 기존 계획대로 3c, Slack 실제 전달은 4b입니다. 3a 순수 테스트 10개와 기본 36개·기존 MySQL 회귀 32개·build를 검증했습니다. 접수 파이프라인·DB 스키마·기존 저장 행은 바꾸지 않았습니다.
 
 ### Task 4 — 사람에게 전달
 
@@ -623,9 +653,9 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 
 | 시점 | 미정 항목 |
 | --- | --- |
-| Task 2a~2c 구현 전 | 개발/테스트 MySQL 8.4.11·Mac mini 위치/계정·수동 V1 적용은 확인 완료. Flyway 기준선 편입·Spring/JPA 저장 검증도 완료. 남은 항목은 API Key 주입/회전·단일 운영자 내부 인증 구현·HMAC 키 관리, 확정 상한/600초/30일 설계의 실제 검증 |
+| Task 2a~2c 구현 전 | 개발/테스트 MySQL 8.4.11·Mac mini 위치/계정·수동 V1 적용은 확인 완료. Flyway 기준선 편입·Spring/JPA 저장 검증도 완료. 2b는 별도 운영자 Bearer·키/HMAC 주입·입력 상한·전송 멱등성을 구현/테스트했습니다. 2c의 fp1·V2·600초 집계는 검증했습니다. 실제 사다리 키 등록/연동·배포·업무 이력 삭제 배치는 남아 있습니다. |
 | 보관 정리 도입 전 | 확정 30일/연동 해제 정책의 삭제 배치·권한·만료 경쟁 검증. 백업 주기·복원 후 만료 정리는 운영 전 별도 결정 |
-| Task 3a~3b 전 | 가이드 접근·N/로그/토큰 상한, 스키마·허용 논리 액션/대상·폴백 DTO |
+| Task 3a~3b 전 | 3a의 N/로그/가이드·바이트/토큰 상한·ctx1 형식·최소 근거 판정은 순수 계약으로 확정/검증. 실제 가이드 카탈로그·접수 64 KiB 예산/조회 호환 연결과 3b 스키마·허용 액션/대상·폴백 DTO는 남아 있음 |
 | Task 3c 전 | AI 제공자·모델·SDK/HTTP 방식·자격 정보·비용·타임아웃·동시 호출 한도·영속 작업/사용량 예약 구조 |
 | Task 4 전 | Slack 앱·전송 방식·대상·비밀 보관·알림 재시도/결과 확인 방법 |
 | Task 5a 전 | 승인 권한·인증 구현·승인 키/유효기간·현재 대상 재검증. 조회 인증은 2b에서 선행 |

@@ -1,11 +1,14 @@
 # 문서 안내
 
-aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 프로젝트 골격·시작 테스트 단계입니다.
+aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 순수 컨텍스트/보존 계약을 검증했고 접수 연결·실제 분석·Slack·승인/실행은 이후 단계입니다.
 
 - [SPEC](../SPEC.md): 기능·상태 전이·데이터/API 초안·구현 태스크
 - [POLICY](../POLICY.md): 인증·중복/비용·마스킹·폴백·승인 게이트
 - [배포 아키텍처 가이드](development-planning/05-deployment-architecture.md): 사다리 구조를 적용할 목표 구성과 준비·검증·복구
 - [개발 문서](development-planning/README.md): 기술 스택, 코딩 규칙, 보안 경계, AI 개발 방법
+- [Task 2b 접수/조회 구현](development-planning/09-task-2b-intake.md): 인증 설정·마스킹/입력 한도·실제 HTTP/MySQL 검증
+- [Task 2c 지문/쿨다운 구현](development-planning/10-task-2c-fingerprint.md): fp1·V2·600초/횟수·그룹 보관·검증 결과
+- [Task 3a 컨텍스트 계약](development-planning/11-task-3a-context.md): 순수 보존/선택·근거 부족/예산 판정·미연결 범위
 - [프로젝트 실행](../README.md): 빌드·실행·MySQL 연결 설정
 - [AI 작업 진입점](../AGENTS.md): 변경 영역별 필수 문서와 검증 명령
 - [보안 정책](../SECURITY.md): 검토 범위·필수 속성·현재 한계
