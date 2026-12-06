@@ -1,0 +1,125 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build and MySQL tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4.11@sha256:85b9bf2e29cf836ecb8c2a15a935d4ba0c606631dff1dd79531a11983c638f2a
+        env:
+          # 일회용 CI 컨테이너 전용 합성 값. 운영 비밀 사용 금지.
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+          TZ: UTC
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      AEGIS_TEST_DB_USERNAME: aegis_test
+      AEGIS_TEST_DB_PASSWORD: ci-only-runtime-password
+      AEGIS_TEST_MIGRATION_USERNAME: aegis_ci_migration
+      AEGIS_TEST_MIGRATION_PASSWORD: ci-only-migration-password
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Record verification revision
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p build/verification
+          {
+            printf 'event=%s\nexpected_sha=%s\n' "$GITHUB_EVENT_NAME" "$GITHUB_SHA"
+            printf 'checked_out_sha=%s\n' "$(git rev-parse HEAD)"
+            printf 'pr_head_sha=%s\npr_base_sha=%s\n' "$PR_HEAD_SHA" "$PR_BASE_SHA"
+            printf 'run=%s/%s/actions/runs/%s\nattempt=%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          } | tee build/verification/revision.txt
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle and validate Wrapper
+        uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Run default tests and build
+        run: |
+          trap 'result=$?; printf "exit_code=%s\n" "$result" | tee -a build/verification/build.log' EXIT
+          printf '%s\n' 'bash ./gradlew --no-daemon --console=plain :apps:server:test build' | tee build/verification/build.log
+          bash ./gradlew --no-daemon --console=plain :apps:server:test build 2>&1 | tee -a build/verification/build.log
+
+      - name: Create isolated CI databases and accounts
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        run: |
+          docker exec -i --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root < .github/mysql/init.sql
+          printf 'AEGIS_TEST_DB_URL=jdbc:mysql://127.0.0.1:%s/aegis_triage_test_0000000001?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED\n' "$MYSQL_PORT" >> "$GITHUB_ENV"
+          printf 'AEGIS_TEST_UPGRADE_DB_URL=jdbc:mysql://127.0.0.1:%s/aegis_triage_test_0000000002?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED\n' "$MYSQL_PORT" >> "$GITHUB_ENV"
+
+      - name: Migrate and validate the primary test database
+        env:
+          AEGIS_MIGRATION_DB_URL: ${{ env.AEGIS_TEST_DB_URL }}
+          AEGIS_MIGRATION_DB_USERNAME: ${{ env.AEGIS_TEST_MIGRATION_USERNAME }}
+          AEGIS_MIGRATION_DB_PASSWORD: ${{ env.AEGIS_TEST_MIGRATION_PASSWORD }}
+        run: |
+          trap 'result=$?; printf "exit_code=%s\n" "$result" | tee -a build/verification/migration.log' EXIT
+          printf '%s\n' 'bash ./gradlew --no-daemon --console=plain :apps:server:dbMigrate :apps:server:dbValidate' | tee build/verification/migration.log
+          bash ./gradlew --no-daemon --console=plain :apps:server:dbMigrate :apps:server:dbValidate 2>&1 | tee -a build/verification/migration.log
+
+      - name: Grant restricted runtime privileges
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          MYSQL_ROOT_PASSWORD: ci-only-root-password
+        run: docker exec -i --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root < .github/mysql/runtime-grants.sql
+
+      - name: Run actual MySQL integration tests
+        run: |
+          trap 'result=$?; printf "exit_code=%s\n" "$result" | tee -a build/verification/integration.log' EXIT
+          printf '%s\n' 'bash ./gradlew --no-daemon --console=plain :apps:server:integrationTest' | tee build/verification/integration.log
+          bash ./gradlew --no-daemon --console=plain :apps:server:integrationTest 2>&1 | tee -a build/verification/integration.log
+
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verification-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build/verification/
+            apps/server/build/test-results/test/*.xml
+            apps/server/build/test-results/integrationTest/*.xml
+            apps/server/build/reports/tests/test/
+            apps/server/build/reports/tests/integrationTest/

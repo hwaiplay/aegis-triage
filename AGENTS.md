@@ -2,7 +2,7 @@
 
 ## 현재 범위와 구조
 
-- 백엔드 트리아지 에이전트 서버입니다. Task 2a의 출처·이벤트·상태 이력 Entity/Repository와 MySQL 연결·저장/조회·롤백·UTC·권한을 검증했습니다. 기본 DB 없는 테스트와 별도 integrationTest를 구분합니다. Task 2b의 인증·정제 접수/조회와 Task 2c의 fp1·V2·600초 중복 집계를 구현·검증했습니다. Task 3a는 순수 컨텍스트/근거 보존 계약과 테스트를 추가했으며 현재 접수에는 연결하지 않았습니다. 실제 검증 범위는 각 구현 기록을 따릅니다.
+- 백엔드 트리아지 에이전트 서버입니다. Task 2a의 출처·이벤트·상태 이력 Entity/Repository와 MySQL 연결·저장/조회·롤백·UTC·권한을 검증했습니다. 기본 DB 없는 테스트와 별도 integrationTest를 구분합니다. Task 2b의 인증·정제 접수/조회와 Task 2c의 fp1·V2·600초 중복 집계를 구현·검증했습니다. Task 3a의 핵심 근거 보존을 접수/저장에 연결하고 조회 비노출·기존 API 호환·MySQL/재시작을 검증했습니다. 컨텍스트 선택은 순수 계약이며 실제 분석 작업/모델에는 연결하지 않았습니다. 실제 검증 범위는 각 구현 기록을 따릅니다.
 - Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.8.1, Spring MVC, Spring Data JPA, MySQL Connector/J를 사용합니다. 실제 버전과 상태는 [기술 스택](docs/development-planning/01-tech-stack.md)을 확인합니다.
 - 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. 기능이 생기면 기능별 패키지로 나누고 필요 전 공통 모듈·추상화 계층·빈 패키지를 만들지 않습니다.
 - 기본 local 프로필은 DB 없이 실행합니다. db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD와 Task 2b 운영자/HMAC 설정을 필수로 받습니다. local과 db를 함께 활성화하지 않습니다.
@@ -14,6 +14,8 @@
 
 모든 작업은 [공통 규칙](docs/development-planning/rules/coreRules.md)과 [AI 개발 지침](docs/development-planning/04-ai-development.md)을 읽고, 아래에서 실제 변경 영역의 규칙만 추가로 읽습니다. 세부 기준과 이관 범위는 [코딩 규칙 안내](docs/development-planning/02-coding-rules.md)에 있습니다.
 
+기능·인증·영속성·빌드/CI 등 동작에 영향을 주는 작업은 AI 개발 지침의 진행·기획·구현·독립 검증 역할을 분리합니다. 서브에이전트를 사용할 수 있으면 기획·구현·검증을 별도 스레드에 위임하고 진행 담당이 순서와 결과를 관리합니다. 파일 수정은 구현 담당만 수행하고 검증 담당은 수정 없이 검사·실행·판정합니다. 단순 문서·오타 변경은 역할 수를 줄일 수 있으나 자기 검토를 독립 검증으로 보고하지 않습니다.
+
 | 변경 영역 | 적용 문서 |
 | --- | --- |
 | 환경·프로필·빌드 기반·현재 구현 상태 | [기술 스택](docs/development-planning/01-tech-stack.md): 환경·프로필·빌드 기반과 설치·연결·테스트의 현재 상태를 확인·변경할 때 읽습니다. |
@@ -21,12 +23,13 @@
 | 인증·중복·마스킹·스키마 검증/폴백·승인 게이트 | [POLICY.md](POLICY.md): 웹훅 인증의 401 차단, 지문(Fingerprint) 중복 억제·쿨다운, 컨텍스트 제한·민감정보 마스킹, JSON 스키마 검증·재시도·폴백, Slack 실패 격리, Human-in-the-loop 승인 게이트를 적용·구현·검토하거나 테스트를 작성할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
 | Java·서버 테스트·API | [Java](docs/development-planning/rules/javaRules.md). 웹훅 인증·입력 제한·마스킹·전송 멱등성·접수/조회 구현·테스트·실행 설정은 [Task 2b 구현](docs/development-planning/09-task-2b-intake.md)을 함께 읽습니다. |
 | 지문 정규화·쿨다운·집계·V2 | [Task 2c 구현](docs/development-planning/10-task-2c-fingerprint.md): fp1·절단 전 계산·600초 경계·출처 잠금·횟수/버전·그룹 보관·V2 적용 및 테스트 시 읽습니다. Java·JPA·SQL·DB 명명·보안 규칙도 함께 적용합니다. |
-| 분석 컨텍스트·핵심 근거·가이드·토큰 예산 | [Task 3a 구현](docs/development-planning/11-task-3a-context.md): ctx1 순수 보존/선택·기존 잘림 데이터·등록 가이드·토큰 계산 실패·접수 연결의 남은 경계를 확인·구현·검토할 때 읽습니다. Java·보안·SPEC/POLICY도 함께 적용합니다. |
+| 분석 컨텍스트·핵심 근거·가이드·토큰 예산 | [Task 3a 구현](docs/development-planning/11-task-3a-context.md): ctx1 접수/저장·조회 비노출·용량 부족 표시·기존 데이터 호환·순수 가이드/토큰 선택과 실제 모델 미연결 경계를 확인·구현·검토할 때 읽습니다. Java·보안·SPEC/POLICY도 함께 적용합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 인증·권한·API·DB·파일·외부 연동·에이전트 도구·배포 | 해당 규칙 + [보안](docs/development-planning/rules/securityRules.md), 검토 경계는 [SECURITY.md](SECURITY.md) |
 | YAML·환경 변수·배포 | [설정·배포](docs/development-planning/rules/deploymentRules.md) + [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md): 사다리와 같은 Mac mini·Docker·CI/CD·공개/비공개 접근 구조를 설계·구현·검토할 때 읽습니다. 목표 구성과 현재 미구현 상태를 구분합니다. |
 | PowerShell·셸·Gradle | [스크립트](docs/development-planning/rules/scriptRules.md) |
+| AI 역할 분리·독립 검증·CI·실행 증거 | [AI 개발 지침](docs/development-planning/04-ai-development.md)의 인계·승인 기준과 [검증 실행 가이드](docs/development-planning/12-ai-verification.md)의 CI·증거 양식을 읽습니다. CI 작성과 GitHub 실제 실행·병합 차단 설정은 구분합니다. |
 | 기획·설계·README·완료 보고 | [문서·보고](docs/development-planning/rules/reportRules.md) |
 
 ## 실행과 완료 기준
@@ -36,6 +39,7 @@
 - 순수 문서 변경은 링크·내용·UTF-8·공백을 확인합니다. 실행한 검사와 미실행 검사를 구분해서 보고합니다.
 - 기존 사용자 변경을 보존하고 요청과 관련된 파일만 수정합니다. 실제 실행 방법·설정·구조가 바뀌면 README와 관련 문서도 함께 고칩니다.
 - 비밀값은 환경 변수 또는 Git에서 제외한 비밀 설정으로 관리합니다. 도구 출력이나 문서에 비밀을 복사하지 않습니다.
+- 승인에는 검증 대상 SHA(미커밋이면 변경 파일의 해시 포함), 실제 명령·종료 코드·로그/보고서와 미실행 범위가 필요합니다. 기본 build는 integrationTest를 포함하지 않습니다. 필수 검사를 실행하지 못하면 검증 대기로 남기고 전체 APPROVE를 내리지 않습니다. 검증 후 변경하면 관련 검사를 다시 수행합니다.
 
 ## Code Review Rules
 

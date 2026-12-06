@@ -11,9 +11,10 @@
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 | 적용 |
 | ORM | Spring Data JPA·Hibernate | 출처·이벤트·상태 이력·지문 그룹 Entity/Repository 각각 4개, 실제 MySQL 매핑/저장 검증 완료 |
 | DB 연결 | MySQL Connector/J·HikariCP | Mac mini MySQL 8.4.11의 전용 개발/테스트 DB, db 프로필 연결·Hibernate validate·JPA 저장/조회·롤백·UTC 검증 완료 |
-| 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | 기본 36개, 별도 MySQL 회귀 32개·build 통과. 범위는 [3a 기록](11-task-3a-context.md) |
+| 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | 기본 39개, 별도 MySQL 통합 36개·build 통과. 범위는 [3a 기록](11-task-3a-context.md) |
 | 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1 보존·V2 신규/승격·개발/테스트 적용/validate 완료. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
+| 검증 CI | GitHub Actions·일회용 MySQL 서비스 | verify.yml 작성. 기본 test/build·별도 integrationTest·로그/보고서 보존 구성, GitHub 실행·필수 검사 설정은 미확인/미적용. [검증 가이드](12-ai-verification.md) |
 
 JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성 관리에 따릅니다. 버전 업그레이드는 공식 호환성·변경 기록·보안 공지를 확인하고 빌드·테스트하는 별도 변경으로 진행합니다.
 
@@ -27,12 +28,12 @@ JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성
 
 ## 기능 도입 시 적용할 기준
 
-Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합 테스트를 실행했습니다. 명령·설정·범위는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. Jakarta Bean Validation은 Task 2b의 입력·@ConfigurationProperties 검증에 도입했습니다. Jackson 3은 MVC 스타터의 기존 의존성을 사용합니다. Task 3a는 기존 Jackson/마스킹/fp1 판독을 재사용한 순수 컨텍스트/보존 계약이며 Spring 빈/접수/DB/모델에 연결하지 않았습니다. 새 의존성은 추가하지 않았고 Spring RestClient·Testcontainers도 아직 없습니다.
+Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합 테스트를 실행했습니다. 명령·설정·범위는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. Jakarta Bean Validation은 Task 2b의 입력·@ConfigurationProperties 검증에 도입했습니다. Jackson 3은 MVC 스타터의 기존 의존성을 사용합니다. Task 3a는 기존 Jackson/마스킹/fp1 판독을 재사용하며 핵심 근거 보존을 기존 접수/DB 저장에 연결했습니다. 내부 필드는 조회에서 숨기고 실제 MySQL/재시작·기존 API 호환을 검증했습니다. 컨텍스트 선택은 순수 계약이며 분석 작업/모델에는 연결하지 않았습니다. 새 의존성은 추가하지 않았고 Spring RestClient·Testcontainers도 아직 없습니다.
 
 사다리 운영만 수집, 출처별 헤더 Webhook API Key·단일 운영자/내부 접근, MySQL 8.x·개발/테스트 DB 분리, 600초 중복 억제·정제 업무 이력 30일 기준은 문서 정책으로 확정했습니다. 구체적인 기산점/입력 상한과 [DB 최소 설계](06-task-2a-database-design.md)는 SPEC/POLICY를 따르며 인증·입력 제한·마스킹·접수/조회·같은 전송 ID 멱등성은 Task 2b에 구현했고 지문 fp1/600초/집계는 Task 2c에서 구현·검증했습니다. 삭제 배치는 미구현입니다. 개발/테스트 DB 호스트는 Mac mini, MySQL은 8.4.11 고정 다이제스트로 확인했습니다. 수동 V1을 신규 적용 스키마와 대조해 Flyway 버전 1 기준선에 편입했습니다. [DB 운영 기록](07-mac-mini-database.md)을 따릅니다. 단일 운영자 조회는 별도 Bearer 해시 검증을 사용하며 상세 실행 설정은 [Task 2b](09-task-2b-intake.md)를 따릅니다. 지문 설정·V2·테스트 실행은 [Task 2c](10-task-2c-fingerprint.md)를 따릅니다. 실제 수집 키 등록/사다리 연동·AI 제공자/모델/SDK·작업 실행 방식·운영 배포·백업 세부는 각 단계 도입 전에 정합니다. 로파이의 OAuth·유튜브·미디어·Mac mini 정책을 이 프로젝트에 자동 적용하지 않습니다.
 
 ## 목표 배포 구조
 
-사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 전용 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. Dockerfile·앱 Compose·워크플로·운영 프로필·공개 수신 경로는 아직 없습니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
+사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 전용 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml은 작성했으며 실제 GitHub 실행은 아직 확인하지 않았습니다. Dockerfile·앱 Compose·배포 워크플로·운영 프로필·공개 수신 경로는 아직 없습니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
 
 실행 명령과 환경 변수 사용법은 [프로젝트 README](../../README.md)를 따릅니다.

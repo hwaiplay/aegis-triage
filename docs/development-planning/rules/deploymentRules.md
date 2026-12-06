@@ -1,6 +1,6 @@
 # 설정·배포 규칙
 
-환경설정·실행 관리·운영 스크립트에 적용합니다. 목표 구조는 [배포 아키텍처 가이드](../05-deployment-architecture.md)의 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기입니다. 전용 개발/테스트 DB만 Mac mini의 MySQL 8.4.11에 구성·SQL 검증했고 실제 범위는 [DB 운영 기록](../07-mac-mini-database.md)을 따릅니다. 앱·CI/CD·운영 인증·운영 DB/설정은 확정·구현·검증해야 합니다.
+환경설정·실행 관리·운영 스크립트에 적용합니다. 목표 구조는 [배포 아키텍처 가이드](../05-deployment-architecture.md)의 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기입니다. 전용 개발/테스트 DB만 Mac mini의 MySQL 8.4.11에 구성·SQL 검증했고 실제 범위는 [DB 운영 기록](../07-mac-mini-database.md)을 따릅니다. 검증 전용 CI는 [검증 가이드](../12-ai-verification.md) 기준으로 작성했으며 GitHub 실행은 미확인입니다. 앱 배포·이미지 게시/CD·운영 인증·운영 DB/설정은 확정·구현·검증해야 합니다.
 
 ## 설정과 환경 분리
 
