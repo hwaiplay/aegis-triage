@@ -1,6 +1,6 @@
 # Mac mini 전용 DB 운영과 검증
 
-확인일: 2026년 12월 6일. 사용자 요청으로 Task 2a의 물리 DB만 생성했습니다. Java Entity·Repository·업무 API는 추가하지 않았습니다.
+확인일: 2026년 12월 6일. 물리 DB 생성에 이어 Task 2a의 Entity/Repository·Spring/JPA 저장 검증과 Flyway 기준선 편입을 완료했습니다. 구현·명령·검증 결과는 [Task 2a 저장 구현](08-task-2a-persistence.md)을 따릅니다. 업무 API는 아직 없습니다.
 
 ## 생성한 자원
 
@@ -24,7 +24,7 @@
 
 ## 적용한 테이블과 변경 파일
 
-[적용 SQL](../../apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql)을 양쪽 빈 DB에 같은 내용으로 수동 적용했습니다. Flyway 의존성·자동 실행·flyway_schema_history는 아직 없습니다. ddl-auto=validate는 그대로이며 JPA가 이 테이블을 생성한 것이 아닙니다.
+[적용 SQL](../../apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql)을 양쪽 빈 DB에 같은 내용으로 수동 적용했습니다. 이후 실제 구조를 신규 V1과 대조해 Flyway 12.4.0 버전 1 기준선으로 편입했습니다. 별도 관리 도구만 Flyway를 실행하며 서버 자동 실행은 없습니다. ddl-auto=validate는 그대로이며 JPA가 이 테이블을 생성한 것이 아닙니다.
 
 | 테이블 | 컬럼 수 | 용도 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@
 | CT_TRIAGE_EVENT | 17 | 마스킹 완료 이벤트·상태·보관 하한 |
 | TH_TRIAGE_EVENT_STATE | 10 | 버전별 상태 전이 감사 |
 
-DB당 39개 컬럼, PK 3개·업무 유일 제약 5개·FK 2개·CHECK 12개·일반 조회 인덱스 2개를 확인했습니다. PK/유일 인덱스를 포함한 인덱스는 DB당 10개입니다. MySQL은 DDL의 PK_<테이블> 선언을 메타데이터에서 PRIMARY로 표시합니다. 명명 규칙을 우회하려고 중복 유일키를 추가하지 않습니다.
+업무 테이블 3개는 DB당 39개 컬럼, PK 3개·업무 유일 제약 5개·FK 2개·CHECK 12개·일반 조회 인덱스 2개를 확인했습니다. PK/유일 인덱스를 포함한 인덱스는 DB당 10개입니다. MySQL은 DDL의 PK_<테이블> 선언을 메타데이터에서 PRIMARY로 표시합니다. 명명 규칙을 우회하려고 중복 유일키를 추가하지 않습니다.
 
 TRIAGE_FINGERPRINT_SN과 TRIAGE_ACTION_DECISION_SN은 후속 연결용 NULL 컬럼만 존재합니다. 대상 테이블/FK는 Task 2c/5a에서 추가합니다. 나머지 6개 테이블을 먼저 생성하지 않았습니다. 추가 CHECK인 KEY_VERSION·ORIGIN·ACTOR는 이미 설계한 허용값을 강제합니다.
 
@@ -40,7 +40,7 @@ TRIAGE_FINGERPRINT_SN과 TRIAGE_ACTION_DECISION_SN은 후속 연결용 NULL 컬�
 
 이 V1은 적용된 파일이므로 수정·재실행하지 않습니다. 변경은 V2 이후 파일로 추가합니다. MySQL DDL은 전체 자동 롤백되지 않으므로 실패하면 대상 DB의 실제 테이블·컬럼·제약과 파일 해시를 먼저 대조하고 후속 복구 변경을 준비합니다. 기존 테이블을 DROP하거나 데이터/볼륨을 지워 초기화하지 않습니다.
 
-Flyway 도입 시 새 격리 DB에서 V1부터 적용을 검증합니다. 이미 수동 적용한 DB는 실제 V1 정합성을 검토한 뒤 버전 1 기준선 편입 절차를 별도 수행하고, baseline-on-migrate로 임의의 비어 있지 않은 DB를 자동 승인하지 않습니다.
+새 격리 DB에서 V1 신규 적용·실제 스키마 대조를 수행한 뒤 기존 개발/테스트 DB를 버전 1 기준선에 편입했습니다. 공식 flyway_schema_history 테이블 1개·10개 컬럼이 각 DB에 추가됐으며 업무 테이블은 여전히 3개입니다. [편입 절차](08-task-2a-persistence.md#flyway-명령과-기존-v1-편입)를 따르고 baseline-on-migrate로 임의의 비어 있지 않은 DB를 자동 승인하지 않습니다.
 
 ## 비밀과 권한
 
@@ -90,4 +90,4 @@ docker exec aegis-triage-mysql mysql --defaults-extra-file=/run/secrets/mysql-ro
 
 시트는 실제 INFORMATION_SCHEMA 결과를 기반으로 작성했고 Google Sheets 변환 뒤 39개 컬럼을 원본과 대조했습니다. 시트는 생성 시점 스냅샷이며 스키마를 변경하면 SQL 변경 이력과 함께 갱신합니다. 비밀번호나 실제 이벤트 본문을 시트에 추가하지 않습니다.
 
-Entity/Repository·Hibernate validate·Java/JDBC 시간 왕복·Spring db 프로필 연결·업무 트랜잭션/동시성·30일 정리·백업/복원은 아직 검증하지 않았습니다. DB CHECK는 한 이력 행의 허용 전이만 검사하며, 이벤트 현재 상태와 이력을 원자적으로 갱신하는 서비스 로직을 대신하지 않습니다. 따라서 Task 2a 전체 완료나 운영 배포 완료로 표시하지 않습니다.
+추가 작업에서 Entity/Repository·Hibernate validate·Spring db 프로필 연결·JPA 실제 커밋/롤백·JSON/UTC 마이크로초 왕복·버전 충돌·이력 권한 검증을 완료했습니다. 기본 테스트 3개·MySQL 통합 테스트 6개와 build가 통과했고 합성 행/임시 DB를 정리했습니다. Task 2a는 완료이며 상세 결과는 [저장 구현 기록](08-task-2a-persistence.md)을 따릅니다. 인증/마스킹·수신/중복/승인 업무 트랜잭션과 동시성·30일 정리·백업/복원·운영 배포는 아직입니다. DB CHECK는 한 이력 행의 허용 전이만 검사하며 후속 상태 전이 서비스의 구현/검증을 대신하지 않습니다.

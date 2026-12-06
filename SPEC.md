@@ -1,7 +1,7 @@
 # aegis-triage SPEC
 
 작성일: 2026년 12월 5일
-문서 상태: 요구사항과 구현 계획. Task 2a의 물리 DB 생성/SQL 검증 결과는 별도 운영 기록을 따르며 애플리케이션 기능·API·JPA 연동 완료를 뜻하지 않습니다.
+문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. 웹훅·분석·승인 API 완료를 뜻하지 않습니다.
 
 ## 1. 목적과 현재 범위
 
@@ -16,12 +16,12 @@
 | 구분 | 현재 상태 또는 범위 |
 | --- | --- |
 | Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
-| Task 2: 일부 준비 | 2a의 전용 DB·3개 테이블 생성/SQL 검증 완료, JPA 저장은 미구현 → 2b 인증·정제 접수 → 2c 중복 판정 |
+| Task 2: 일부 완료 | 2a 전용 DB·Entity/Repository·JPA 저장·Flyway 검증 완료 → 2b 인증·정제 접수 → 2c 중복 판정 |
 | Task 3: 이후 구현 | 분석 결과 확정: 3a 컨텍스트 → 3b 출력/폴백 규칙 → 3c 호출·영속 처리 |
 | Task 4: 이후 구현 | 사람에게 전달: 4a 승인 대기 구성 → 4b Slack 전달 |
 | Task 5: 이후 구현 | 승인된 변경 실행: 5a 결정 API → 5b 액션 어댑터 → 5c 실행 인계·복구 |
 
-현재 Entity·Repository는 없습니다. Mac mini의 전용 개발/테스트 DB와 3개 테이블을 생성하고 SQL 클라이언트로 검증했지만 Spring db 프로필·JPA 연결/매핑은 미검증입니다. 업무 API, LLM, Slack, 승인, 후속 액션은 아직 없습니다. 이 SPEC 작성으로 어느 Task의 기능도 추가 완료된 것으로 간주하지 않습니다.
+현재 3개 업무 테이블의 Entity/Repository와 Spring db 프로필·JPA 연결/매핑·저장/조회·롤백·UTC를 검증했습니다. [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md)을 따릅니다. 업무 API, LLM, Slack, 승인, 후속 액션은 아직 없습니다. 이 SPEC 작성으로 어느 Task의 기능도 추가 완료된 것으로 간주하지 않습니다.
 
 ### 첫 연동 범위와 확정 기준선
 
@@ -73,24 +73,24 @@
 | 언어 | Java toolchain 21 |
 | 프레임워크 | Spring Boot 4.1.1, Spring MVC |
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 |
-| 영속성 | Spring Data JPA·Hibernate 의존성 포함. Entity·Repository 없음 |
-| DB 드라이버·풀 | MySQL Connector/J·HikariCP. 전용 MySQL의 SQL 검증 완료, Spring/JPA 연결 미검증 |
-| 테스트 | JUnit Jupiter·Spring Boot MVC 테스트 스타터. DB 없는 시작 테스트 1개 |
+| 영속성 | Spring Data JPA·Hibernate. Task 2a Entity/Repository 각각 3개 구현·MySQL 검증 |
+| DB 드라이버·풀 | MySQL Connector/J·HikariCP. db 프로필·Hibernate validate·실제 저장/조회 검증 완료 |
+| 테스트 | 기본 test 3개(시작 1·변환 2), 별도 MySQL integrationTest 6개 |
 | 로그 | Spring Boot 기본 SLF4J·Logback 구성 |
 | 기본 수신 주소 | 127.0.0.1:8080, SERVER_PORT로 포트 변경 |
 | 공통 영속성 설정 | spring.jpa.open-in-view=false, spring.jpa.hibernate.ddl-auto=validate, Hibernate JDBC 시간대 UTC. local에서는 DB를 사용하지 않음 |
 
-JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 따릅니다. 이 문서에서 버전을 올리거나 Jakarta Validation, RestClient, Flyway, Testcontainers 등이 이미 설치됐다고 가정하지 않습니다.
+JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 따릅니다. Flyway 12.4.0·MySQL 모듈은 별도 관리 도구에 도입했고, Jakarta Validation·RestClient·Testcontainers 등은 아직 없습니다. 관리 도구는 서버 실행 JAR/권한과 분리합니다.
 
 ### 프로필과 이전 프로젝트 정책의 경계
 
 - local: 기본 프로필입니다. DataSource 자동 구성을 제외해 DB 없이 실행합니다. 업무 저장·승인 기능이 구현됐다는 의미는 아닙니다.
-- db: AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수입니다. 전용 MySQL을 준비하고 실제 연결·매핑을 검증해야 합니다.
+- db: AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수입니다. Task 2a에서 전용 테스트 MySQL로 실제 연결·매핑·저장을 검증했습니다.
 - local과 db를 함께 활성화하지 않습니다. 이는 사용·운영 기준이며 현재 동시 활성화를 자동 차단하는 별도 코드/테스트가 있다고 가정하지 않습니다. 현재 prod 프로필·배포 설정을 완료된 것으로 적지 않습니다.
 - 로파이 아뜰리에·사다리의 DB·계정·비밀값·파일 경로·인증·콘텐츠 보관 정책은 자동으로 가져오지 않습니다.
-- 사용자 요청에 따라 사다리와 같은 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기와 Cloudflare/Tailscale 접근 구조를 목표로 합니다. 상세 기준은 [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)를 따릅니다. 실제 배포 파일·호스트 설정·운영 DB 버전·자격 정보·자원 한도는 아직 준비·검증되지 않았으며 기술 스택 문서의 현재 상태를 앞당기지 않습니다.
+- 사용자 요청에 따라 사다리와 같은 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기와 Cloudflare/Tailscale 접근 구조를 목표로 합니다. 상세 기준은 [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)를 따릅니다. 개발/테스트 DB의 Compose·호스트·버전·권한·자원 한도는 준비·검증했고 앱 배포·공개 경로·운영 DB 설정은 아직 준비하지 않았습니다. 기술 스택 문서의 현재 상태를 따릅니다.
 
-웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 운영자 인증 구현 세부·AI 제공자/모델/SDK·작업 실행 수단·MySQL 패치/실제 호스트·백업 세부값은 각 도입 단계 전에 정합니다. 이번 요청의 Slack 알림은 목표 연동이며 앱·채널·인증 방식은 미정입니다.
+웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 개발/테스트 MySQL 패치·실제 호스트는 확인했습니다. 운영자 인증 구현 세부·AI 제공자/모델/SDK·작업 실행 수단·운영 DB·백업 세부값은 각 도입 단계 전에 정합니다. 이번 요청의 Slack 알림은 목표 연동이며 앱·채널·인증 방식은 미정입니다.
 
 ## 3. 핵심 처리 흐름
 
@@ -182,7 +182,7 @@ UNKNOWN은 외부 처리가 실제로 수행됐는지 확인할 수 없는 상�
 
 ## 5. Task 2a 전용 DB 최소 설계
 
-테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 9개 모델 중 Task 2a의 출처·접수·상태 이력 3개만 Mac mini 개발/테스트 DB에 생성했습니다. V1 SQL은 수동 적용했고 Flyway·Entity·Repository는 아직 없습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
+테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 9개 모델 중 Task 2a의 출처·접수·상태 이력 3개만 Mac mini 개발/테스트 DB에 생성했습니다. 수동 V1을 Flyway 버전 1 기준선에 편입했고 3개 Entity/Repository를 구현·검증했습니다. 나머지 업무 테이블 6개는 아직 없습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
 
 | 도입 단계 | 테이블 | PK·역할 |
 | --- | --- | --- |
@@ -204,7 +204,7 @@ TM_/CT_/TB_/TH_·UPPER_SNAKE_CASE·PK/FK _SN·상태 _CD·횟수 _CNT·내용 _C
 
 ## 6. REST API와 JSON 초안
 
-모든 경로·DTO·상태 코드는 미구현 초안입니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회·승인은 별도 단일 운영자/내부 인증을 검증하고 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
+이 절의 HTTP 경로·요청/응답 DTO·업무 처리 계약은 미구현 초안입니다. 7개 상태 enum과 Task 2a의 RECEIVED 저장만 구현했고 후속 전이 서비스는 아직 없습니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회·승인은 별도 단일 운영자/내부 인증을 검증하고 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
 
 | API | 동작과 응답 초안 |
 | --- | --- |
@@ -559,7 +559,7 @@ Task 4b에서 구현할 정제 알림의 표시 초안입니다. 아래는 Slack
 
 ## 7. 단계별 구현 태스크와 완료 기준
 
-Task 1은 애플리케이션 기준선입니다. Task 2a는 물리 DB 생성/SQL 검증까지만 완료했고 JPA 저장·Task 2b~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
+Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b~5는 미구현이며 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
 
 ### Task 1 — apps/server 골격과 DB 없는 시작 테스트
 
@@ -569,8 +569,8 @@ Task 1은 애플리케이션 기준선입니다. Task 2a는 물리 DB 생성/SQL
 
 - apps/server·io.aegistriage·Java 21·Spring Boot 4.1.1·Gradle Wrapper 9.8.1이 실제 설정과 일치합니다.
 - 기본 local의 DataSource 제외·127.0.0.1:8080, 별도 db의 AEGIS_DB_* 필수값과 프로필 동시 활성화 금지 기준을 확인합니다. OSIV=false·ddl-auto=validate·JDBC UTC는 설정 기준이며 실제 DB 매핑 검증 완료를 뜻하지 않습니다.
-- 기존 contextLoadsWithoutDatabase 테스트 1개가 DB·외부 서비스 없이 시작을 검증하는 자산입니다. 검증 작업 시 루트에서 .\gradlew.bat :apps:server:test를 사용하고 새 업무 테스트를 요구하지 않습니다. 이번 문서 검토에서는 이를 재실행하지 않았습니다.
-- 골격·시작 테스트와 Entity·Repository 없음의 범위를 유지합니다. 별도 완료한 물리 DB SQL 검증과 아직 미검증인 Spring/JPA 연결을 구분합니다. 이후 단계 완료를 Task 1에 포함하지 않습니다.
+- 기존 contextLoadsWithoutDatabase 테스트 1개가 DB·외부 서비스 없이 시작을 검증하는 자산입니다. 검증 작업 시 루트에서 .\gradlew.bat :apps:server:test를 사용하고 새 업무 테스트를 요구하지 않습니다. Task 2a 구현 뒤에도 이 테스트를 재실행해 통과했습니다.
+- Task 1 자체의 골격·DB 없는 시작 테스트 범위를 유지하고, 별도 완료한 Task 2a의 Entity/Repository·MySQL 검증을 Task 1의 성과로 소급하지 않습니다. 이후 단계 완료를 Task 1에 포함하지 않습니다.
 
 ### Task 2 — 접수 정합성
 
@@ -623,7 +623,7 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 
 | 시점 | 미정 항목 |
 | --- | --- |
-| Task 2a~2c 구현 전 | 개발/테스트 MySQL 8.4.11·Mac mini 위치/계정·수동 V1 적용은 확인 완료. Flyway 도입/기준선 편입·Spring/JPA 매핑 검증, API Key 주입/회전·단일 운영자 내부 인증 구현·HMAC 키 관리, 확정 상한/600초/30일 설계의 실제 검증 |
+| Task 2a~2c 구현 전 | 개발/테스트 MySQL 8.4.11·Mac mini 위치/계정·수동 V1 적용은 확인 완료. Flyway 기준선 편입·Spring/JPA 저장 검증도 완료. 남은 항목은 API Key 주입/회전·단일 운영자 내부 인증 구현·HMAC 키 관리, 확정 상한/600초/30일 설계의 실제 검증 |
 | 보관 정리 도입 전 | 확정 30일/연동 해제 정책의 삭제 배치·권한·만료 경쟁 검증. 백업 주기·복원 후 만료 정리는 운영 전 별도 결정 |
 | Task 3a~3b 전 | 가이드 접근·N/로그/토큰 상한, 스키마·허용 논리 액션/대상·폴백 DTO |
 | Task 3c 전 | AI 제공자·모델·SDK/HTTP 방식·자격 정보·비용·타임아웃·동시 호출 한도·영속 작업/사용량 예약 구조 |

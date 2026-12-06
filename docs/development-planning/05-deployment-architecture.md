@@ -9,7 +9,7 @@
 
 동일한 구조를 쓴다는 것은 사다리의 컨테이너·DB·사용자·키·볼륨·포트·배포 디렉터리를 그대로 쓰는 의미가 아닙니다. 같은 물리 호스트를 배정하더라도 aegis-triage 전용 자원과 권한으로 분리합니다. 개발/테스트 DB의 Mac mini 배정·13306 loopback 포트·MySQL 8.4.11 다이제스트와 제한은 확인했습니다. 공개 도메인·앱 포트·운영 MySQL/자원·인증 구현은 이후 확정·검증합니다.
 
-기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. 현재 앱은 apps/server의 골격·local/db 프로필·DB 없는 시작 테스트 1개입니다. 전용 DB 컨테이너·개발/테스트 테이블·SQL 검증은 완료했고 Entity·Repository·Spring/JPA 연결·업무 API·앱 Docker·CI/CD·운영 배포는 미구현/미검증입니다.
+기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. 현재 앱은 apps/server의 골격·local/db 프로필·DB 없는 시작 테스트 1개입니다. 전용 DB 컨테이너·개발/테스트 테이블·SQL 검증은 완료했고 Task 2a Entity/Repository·Spring/JPA 연결·저장은 검증했습니다. 업무 API·앱 Docker·CI/CD·운영 배포는 미구현/미검증입니다.
 
 ## 사다리에서 확인한 기준
 
@@ -57,7 +57,7 @@ flowchart LR
 | Mac mini | 앱·전용 DB·배포 실행기를 한 호스트에서 운영 | DB 부분 배정·가용 자원 확인, 앱/실행기는 미배정 |
 | Docker Desktop·Compose | 앱과 인프라 수명주기 분리 | 실제 Compose v5.5.1로 전용 DB만 구성. 앱은 미구성 |
 | 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | 골격만 있음 |
-| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·3개 테이블·권한/SQL 검증 완료, JPA 연결 미검증 |
+| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·업무 테이블 3개·Flyway 관리 테이블 1개·권한/JPA 저장 검증 완료 |
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
 | Tailscale Serve | Tailnet 안의 운영 접근 | 전용 경로·권한·포트 미구성 |

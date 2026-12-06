@@ -1,6 +1,6 @@
 # aegis-triage
 
-백엔드 트리아지 에이전트 서버입니다. 서버 골격과 Mac mini의 전용 개발/테스트 DB를 준비했습니다. 업무 기능과 JPA 매핑은 아직 없습니다.
+백엔드 트리아지 에이전트 서버입니다. 서버 골격·전용 개발/테스트 DB와 Task 2a의 JPA 저장 기반을 구현·검증했습니다. 웹훅·AI·Slack·승인 API는 아직 없습니다.
 
 로컬 `lofi-atelier`의 서버 설정을 기준으로 Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.8.1, Spring MVC, Spring Data JPA, MySQL Connector/J를 사용합니다. JPA와 MySQL 드라이버 버전은 Spring Boot의 의존성 관리에 따릅니다.
 
@@ -10,9 +10,12 @@ aegis-triage/
 │  ├─ build.gradle
 │  └─ src/
 │     ├─ main/java/io/aegistriage/AegisTriageApplication.java
+│     ├─ main/java/io/aegistriage/triage/
 │     ├─ main/resources/application*.yml
 │     ├─ main/resources/db/migration/V1__create_triage_intake_tables.sql
-│     └─ test/java/io/aegistriage/AegisTriageApplicationTests.java
+│     ├─ test/java/io/aegistriage/
+│     ├─ integrationTest/java/io/aegistriage/triage/
+│     └─ database/java/io/aegistriage/database/
 ├─ compose.infra.yml
 ├─ gradle/wrapper/
 ├─ gradlew
@@ -41,9 +44,9 @@ Mac mini의 전용 MySQL 8.4.11에 개발 DB `aegis_triage_dev`와 테스트 DB 
 
 - [DB 테이블 명세 Google 스프레드시트](https://docs.google.com/spreadsheets/d/1Er3NLF9nEoH5pnN64bS_woVgkbQTWoC7F4RCZgc3LGg/edit): 실제 테이블·39개 컬럼·키/제약·검증 결과
 - [Mac mini DB 접근·운영·검증 기록](docs/development-planning/07-mac-mini-database.md): SSH 터널, 비밀 파일 위치, 권한·변경 이력과 미검증 범위
-- [적용 SQL](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql): 양쪽 DB에 수동 적용한 V1. Flyway는 아직 미설치
+- [적용 SQL](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql): 양쪽 DB에 수동 적용 후 Flyway 버전 1 기준선으로 편입한 V1
 
-`AEGIS_DB_URL`, `AEGIS_DB_USERNAME`, `AEGIS_DB_PASSWORD` 환경 변수를 전용 실행 계정으로 주입한 뒤 아래 명령을 사용할 수 있습니다. Spring db 프로필의 실제 연결·JPA 매핑 검증은 아직 수행하지 않았습니다.
+`AEGIS_DB_URL`, `AEGIS_DB_USERNAME`, `AEGIS_DB_PASSWORD` 환경 변수를 전용 실행 계정으로 주입한 뒤 아래 명령을 사용할 수 있습니다. Spring db 프로필의 실제 MySQL 연결·JPA 매핑·저장/조회·롤백·UTC 왕복 검증을 완료했습니다.
 
 ```powershell
 .\gradlew.bat :apps:server:bootRun --args="--spring.profiles.active=db"
@@ -51,7 +54,13 @@ Mac mini의 전용 MySQL 8.4.11에 개발 DB `aegis_triage_dev`와 테스트 DB 
 
 `AEGIS_DB_URL`은 전용 DB를 가리키는 JDBC URL입니다. 원격 DB는 해당 환경에 맞게 TLS와 인증서 검증을 구성합니다. 연결 정보에 기본 비밀번호는 없으며 JPA는 `ddl-auto: validate`로 스키마 변경을 수행하지 않습니다. `local`과 `db` 프로필을 함께 활성화하지 않습니다.
 
-SQL 클라이언트로 생성·저장/조회·제약·UTC·권한을 검증했고 합성 검증 데이터는 정리했습니다. Entity·Repository·업무 API·AI·인증·웹 화면·애플리케이션 배포는 아직 구현하지 않았습니다. 기본 local의 DB 없는 시작 테스트 1개는 그대로입니다.
+Entity·Repository 3개씩과 별도 MySQL 통합 테스트 6개를 구현했습니다. 기본 test는 DB 없는 시작 테스트 1개와 Y/N 변환 테스트 2개이며 build에서 실행합니다. 실제 MySQL 테스트는 아래 명령으로 따로 실행하고 필수 테스트 환경 변수가 없으면 실패합니다.
+
+```powershell
+.\gradlew.bat :apps:server:integrationTest
+```
+
+Flyway 12.4.0은 서버 실행과 분리된 관리 도구입니다. 명시적 dbMigrate·dbValidate·dbBaseline 명령, 실행/테스트 설정과 기존 V1 편입 절차는 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)을 따릅니다. 업무 테이블 3개 외에 공식 flyway_schema_history 관리 테이블 1개가 각 DB에 있습니다. 수집 인증·마스킹·중복·업무 API·AI·Slack·승인·앱 배포는 아직 없습니다.
 
 ## 개발 규칙과 AI 작업
 

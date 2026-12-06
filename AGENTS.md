@@ -2,7 +2,7 @@
 
 ## 현재 범위와 구조
 
-- 백엔드 트리아지 에이전트 서버입니다. 애플리케이션 구현은 프로젝트 골격·실행 프로필·시작 테스트입니다. Mac mini 전용 개발/테스트 DB에 Task 2a 테이블 3개를 수동 생성·SQL 검증했으며 JPA 매핑/연결은 미검증입니다.
+- 백엔드 트리아지 에이전트 서버입니다. Task 2a의 출처·이벤트·상태 이력 Entity/Repository와 MySQL 연결·저장/조회·롤백·UTC·권한을 검증했습니다. 기본 DB 없는 테스트와 별도 integrationTest를 구분하고 웹훅 API는 아직 없습니다.
 - Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.8.1, Spring MVC, Spring Data JPA, MySQL Connector/J를 사용합니다. 실제 버전과 상태는 [기술 스택](docs/development-planning/01-tech-stack.md)을 확인합니다.
 - 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. 기능이 생기면 기능별 패키지로 나누고 필요 전 공통 모듈·추상화 계층·빈 패키지를 만들지 않습니다.
 - 기본 local 프로필은 DB 없이 실행합니다. db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받습니다. local과 db를 함께 활성화하지 않습니다.
@@ -20,7 +20,7 @@
 | 기능·상태·API·데이터 모델·태스크 | [SPEC.md](SPEC.md): 기능 명세, 7개 상태(RECEIVED ~ FALLBACK_COMPLETED)의 전이, API 계약, 데이터 모델/테이블 초안, Task 1 ~ Task 5 분할·완료 기준을 확인·설계·구현·검토할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
 | 인증·중복·마스킹·스키마 검증/폴백·승인 게이트 | [POLICY.md](POLICY.md): 웹훅 인증의 401 차단, 지문(Fingerprint) 중복 억제·쿨다운, 컨텍스트 제한·민감정보 마스킹, JSON 스키마 검증·재시도·폴백, Slack 실패 격리, Human-in-the-loop 승인 게이트를 적용·구현·검토하거나 테스트를 작성할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
 | Java·서버 테스트·API | [Java](docs/development-planning/rules/javaRules.md) |
-| Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md) |
+| Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 인증·권한·API·DB·파일·외부 연동·에이전트 도구·배포 | 해당 규칙 + [보안](docs/development-planning/rules/securityRules.md), 검토 경계는 [SECURITY.md](SECURITY.md) |
 | YAML·환경 변수·배포 | [설정·배포](docs/development-planning/rules/deploymentRules.md) + [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md): 사다리와 같은 Mac mini·Docker·CI/CD·공개/비공개 접근 구조를 설계·구현·검토할 때 읽습니다. 목표 구성과 현재 미구현 상태를 구분합니다. |

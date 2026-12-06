@@ -1,6 +1,6 @@
 # JPA 사용 규칙
 
-Spring Data JPA·Hibernate의 Entity·Repository·JPQL·영속성 테스트에 적용합니다. 로파이 아뜰리에의 공통 ORM 기준을 이 서버에 맞게 이관했습니다. [Java 규칙](javaRules.md), [SQL 규칙](sqlRules.md), [DB 명명 규칙](databaseNamingRules.md)을 함께 따릅니다. 현재는 규칙만 정하며 Entity·설정·의존성을 추가하지 않습니다.
+Spring Data JPA·Hibernate의 Entity·Repository·JPQL·영속성 테스트에 적용합니다. 로파이 아뜰리에의 공통 ORM 기준을 이 서버에 맞게 이관했습니다. [Java 규칙](javaRules.md), [SQL 규칙](sqlRules.md), [DB 명명 규칙](databaseNamingRules.md)을 함께 따릅니다. 현재 구현·검증 범위는 [기술 스택](../01-tech-stack.md)과 [Task 2a 저장 구현](../08-task-2a-persistence.md)을 따르며 규칙만으로 후속 기능을 선행 구현하지 않습니다.
 
 ## Entity와 DTO
 

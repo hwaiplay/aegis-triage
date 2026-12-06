@@ -17,11 +17,30 @@ repositories {
   mavenCentral()
 }
 
+sourceSets {
+  database {
+    resources.srcDir 'src/main/resources'
+  }
+  integrationTest {
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.main.output
+  }
+}
+
+configurations {
+  integrationTestImplementation.extendsFrom testImplementation
+  integrationTestRuntimeOnly.extendsFrom testRuntimeOnly, runtimeOnly
+}
+
 dependencies {
   implementation 'org.springframework.boot:spring-boot-starter-webmvc'
   implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 
   runtimeOnly 'com.mysql:mysql-connector-j'
+
+  databaseImplementation 'org.flywaydb:flyway-core'
+  databaseRuntimeOnly 'org.flywaydb:flyway-mysql'
+  databaseRuntimeOnly 'com.mysql:mysql-connector-j'
 
   testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -29,4 +48,32 @@ dependencies {
 
 tasks.named('test') {
   useJUnitPlatform()
+}
+
+tasks.register('integrationTest', Test) {
+  description = 'Runs persistence tests against the explicitly configured isolated MySQL test database.'
+  group = 'verification'
+  testClassesDirs = sourceSets.integrationTest.output.classesDirs
+  classpath = sourceSets.integrationTest.runtimeClasspath
+  useJUnitPlatform()
+  systemProperty 'user.timezone', 'Asia/Seoul'
+  outputs.upToDateWhen { false }
+  doFirst {
+    ['AEGIS_TEST_DB_URL', 'AEGIS_TEST_DB_USERNAME', 'AEGIS_TEST_DB_PASSWORD',
+     'AEGIS_TEST_MIGRATION_USERNAME', 'AEGIS_TEST_MIGRATION_PASSWORD'].each { key ->
+      if (!System.getenv(key)) {
+        throw new GradleException("Missing required integration-test setting: " + key)
+      }
+    }
+  }
+}
+
+['Migrate', 'Validate', 'Baseline'].each { operation ->
+  tasks.register('db' + operation, JavaExec) {
+    description = 'Runs explicit Flyway ' + operation.toLowerCase() + ' with a separate migration account.'
+    group = 'database'
+    classpath = sourceSets.database.runtimeClasspath
+    mainClass = 'io.aegistriage.database.DatabaseMigration'
+    args operation.toLowerCase()
+  }
 }

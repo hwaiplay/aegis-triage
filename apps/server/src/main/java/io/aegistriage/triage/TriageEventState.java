@@ -1,0 +1,115 @@
+package io.aegistriage.triage;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+@Immutable
+@Table(name = "TH_TRIAGE_EVENT_STATE")
+public class TriageEventState {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "TRIAGE_EVENT_STATE_SN")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(
+            name = "TRIAGE_EVENT_SN",
+            nullable = false,
+            updatable = false,
+            foreignKey = @ForeignKey(name = "FK_TH_TRIAGE_EVENT_STATE_CT_TRIAGE_EVENT"))
+    private TriageEvent event;
+
+    @Column(name = "EVENT_VERSION_CNT", nullable = false, updatable = false)
+    private long eventVersion;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "PREVIOUS_STATUS_CD", nullable = true, length = 32, updatable = false)
+    private TriageStatus previousStatus;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "STATUS_CD", nullable = false, length = 32, updatable = false)
+    private TriageStatus status;
+
+    @Column(name = "REASON_CD", nullable = false, length = 64, updatable = false)
+    private String reasonCode;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "ACTOR_TYPE_CD", nullable = false, length = 16, updatable = false)
+    private ActorType actorType;
+
+    @Column(name = "ACTOR_ID", nullable = false, length = 64, updatable = false)
+    private String actorId;
+
+    @Column(name = "TRIAGE_ACTION_DECISION_SN", updatable = false)
+    private Long actionDecisionId;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "FRST_REGIST_DT", nullable = false, columnDefinition = "DATETIME(6)", updatable = false)
+    private Instant createdAt;
+
+    protected TriageEventState() {
+    }
+
+    public static TriageEventState received(TriageEvent event) {
+
+        if (event.getStatus() != TriageStatus.RECEIVED || event.getVersion() != 0) {
+            throw new IllegalArgumentException("최초 접수 이벤트만 초기 이력을 만들 수 있습니다.");
+        }
+        TriageEventState state = new TriageEventState();
+        state.event = Objects.requireNonNull(event);
+        state.eventVersion = 0;
+        state.status = TriageStatus.RECEIVED;
+        state.reasonCode = "EVENT_RECEIVED";
+        state.actorType = ActorType.SYSTEM;
+        state.actorId = "triage-server";
+        state.createdAt = event.getReceivedAt().truncatedTo(ChronoUnit.MICROS);
+        return state;
+    }
+
+    public Long getId() {
+
+        return id;
+    }
+
+    public long getEventVersion() {
+
+        return eventVersion;
+    }
+
+    public TriageStatus getPreviousStatus() {
+
+        return previousStatus;
+    }
+
+    public TriageStatus getStatus() {
+
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+
+        return createdAt;
+    }
+
+}

@@ -7,7 +7,7 @@
 
 이지스 트리아지는 오류 이벤트를 정제·분석하고 사람의 승인을 거친 후속 액션만 실행하는 백엔드 서버를 목표로 합니다. 이 문서는 그 과정의 인증 경계, 중복 과금 방지, 민감정보 보호, 장애 처리와 승인 기준을 정합니다.
 
-현재 구현은 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개입니다. Entity·Repository는 없습니다. Mac mini 전용 개발/테스트 DB와 3개 테이블의 수동 생성·SQL 검증은 완료했고 Spring/JPA 연결은 미검증입니다. [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다. 웹훅·업무 API·인증·마스킹·중복 판정·LLM·Slack·승인·후속 액션은 아직 구현하지 않았습니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능 도입 시 지켜야 할 기준입니다.
+현재 구현은 프로젝트 골격·실행 프로필·Task 2a의 저장 기반입니다. 기본 테스트는 DB 없는 시작 1개와 변환 2개, 별도 MySQL 통합 테스트는 6개입니다. Task 2a Entity/Repository 3개씩과 Mac mini MySQL의 db 프로필 연결·매핑·저장/조회·롤백·UTC·권한을 검증했고 수동 V1은 Flyway에 편입했습니다. 실행·검증은 [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md), 물리 자원은 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다. 웹훅·업무 API·인증·마스킹·중복 판정·LLM·Slack·승인·후속 액션은 아직 구현하지 않았습니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능 도입 시 지켜야 할 기준입니다.
 
 - 현재 환경: Java 21, Spring Boot 4.1.1·Spring MVC, Gradle Wrapper 9.8.1, 서버 apps/server, 기본 패키지 io.aegistriage.
 - 기본 local은 DB 없이 127.0.0.1:8080에서 실행합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수이며 local과 함께 활성화하지 않습니다. 동시 활성화 금지는 사용·운영 기준이며 별도 자동 차단 코드/테스트가 구현됐다는 뜻이 아닙니다. DB 없는 실행을 업무 인증·필수 저장의 우회 수단으로 쓰지 않습니다.
@@ -209,7 +209,7 @@ RECEIVED에서 폴백 요약·분류된 원인과 영속 알림 의도를 같은
 
 이벤트 상위 상태는 SPEC과 같은 RECEIVED·DUPLICATED·ANALYZED·PENDING_APPROVAL·APPROVED·REJECTED·FALLBACK_COMPLETED만 사용합니다. 인증 실패는 이벤트 상태를 만들지 않습니다. 정상 경로는 RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED 또는 REJECTED, 중복은 RECEIVED → DUPLICATED, 분석 폴백은 RECEIVED → FALLBACK_COMPLETED입니다. Slack·외부 실행의 실패를 별도의 상위 상태로 추가하지 않습니다. 각 상태의 진입·후속 처리·종료 조건은 [SPEC 상태 표](SPEC.md#4-상태와-전이-조건)를 따르며, 표 밖의 전이와 종료 상태의 되돌리기는 금지합니다. DB 장애 시에는 마지막 상태와 기존 작업을 보존하고 제한된 저장 재개 또는 운영자 확인을 수행합니다.
 
-업무/승인/중복/사용량 기록은 필수 데이터이며 선택적 진단 로그와 구분합니다. [DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)의 출처·사건·지문 그룹·분석/작업·액션·결정 감사·알림 전체 최소 모델은 9개 테이블입니다. 그중 Task 2a의 출처·사건·상태 이력 3개를 Mac mini 개발/테스트 DB에 수동 생성·SQL 검증했고 나머지 6개는 아직 미생성입니다. JPA 저장·업무 통제 구현은 별도로 검증합니다. UPPER_SNAKE_CASE·용도별 접두사·PK/FK _SN·상태 _CD·횟수 _CNT·일시 _DT·UTC DATETIME(6)·명시적 JPA 매핑 규칙을 유지합니다. 쿨다운 만료와 기록 보관/삭제 주기는 다르며 TTL 만료를 근거로 승인·집계·복구 이력을 삭제하지 않습니다. 보관 기준은 위의 업무 30일·600초 키 유효기간·연동 해제 시 기존 감사 보존을 따르며 실제 정리 배치/백업 세부는 도입 전에 정합니다.
+업무/승인/중복/사용량 기록은 필수 데이터이며 선택적 진단 로그와 구분합니다. [DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)의 출처·사건·지문 그룹·분석/작업·액션·결정 감사·알림 전체 최소 모델은 9개 테이블입니다. 그중 Task 2a의 출처·사건·상태 이력 3개를 Mac mini 개발/테스트 DB에 수동 생성·SQL 검증했고 나머지 6개는 아직 미생성입니다. JPA 저장 기반은 Task 2a에서 검증했고 인증·마스킹·중복·승인 등 업무 통제는 후속 단계에서 검증합니다. UPPER_SNAKE_CASE·용도별 접두사·PK/FK _SN·상태 _CD·횟수 _CNT·일시 _DT·UTC DATETIME(6)·명시적 JPA 매핑 규칙을 유지합니다. 쿨다운 만료와 기록 보관/삭제 주기는 다르며 TTL 만료를 근거로 승인·집계·복구 이력을 삭제하지 않습니다. 보관 기준은 위의 업무 30일·600초 키 유효기간·연동 해제 시 기존 감사 보존을 따르며 실제 정리 배치/백업 세부는 도입 전에 정합니다.
 
 오류는 HTTP 의미와 일치시키고 ProblemDetail 기반 계약을 구현 시 검증합니다. 인증 실패 401, 권한 거절 403, 충돌 409, 크기 초과 413, 요청량 초과 429, 영속 접수 불가 503을 구분합니다. LLM 제공자 429와 접수 API의 요청량 제한을 같은 처리로 혼동하지 않습니다. 로그는 원문 대신 requestId·eventId·단계·분류된 오류 코드·소요 시간·호출 횟수 등 최소 정보만 남기고 SLF4J 자리표시자를 사용합니다. 정상 전이는 INFO, 확인/재시도 필요 WARN, 서버 장애 ERROR, 반복 무작업 조회 DEBUG를 사용하며 같은 예외를 계층마다 반복 출력하지 않습니다. 예상 업무 거절과 서버 장애를 구분하고 catch (Exception)으로 정상 성공이나 분석 폴백으로 일괄 변환하지 않습니다.
 
