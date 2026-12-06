@@ -54,6 +54,7 @@ final class WebhookPayload {
     private final Validator validator;
     private final TriageInputLimits limits;
     private final FingerprintV1 fingerprints;
+    private final TriageEvidence evidence;
 
     WebhookPayload(TriageApiSettings settings, TriageInputLimits limits, Validator validator,
             FingerprintV1 fingerprints) {
@@ -62,6 +63,7 @@ final class WebhookPayload {
         this.validator = validator;
         this.limits = limits;
         this.fingerprints = fingerprints;
+        this.evidence = new TriageEvidence(fingerprints);
     }
 
     Prepared parse(byte[] bytes, String idempotencyKey, TriageAccessFilter.Credentials credentials) {
@@ -162,7 +164,18 @@ final class WebhookPayload {
         if (minimal.has("exception")) {
             ((ObjectNode) minimal.get("exception")).remove(List.of("message", "stackTrace"));
         }
-        boolean[] truncated = {false};
+        ObjectNode preserved;
+        try {
+            preserved = evidence.preserve(safe, credentials.rawKey);
+        } catch (IllegalArgumentException exception) {
+            preserved = evidence.unavailable();
+        }
+        if (!evidence.valid(preserved)) {
+            preserved = evidence.unavailable();
+        }
+        safe.set(TriageEvidence.FIELD, preserved);
+        boolean[] truncated = {preserved.path("truncated").asBoolean(false)
+                || preserved.path("unavailable").asBoolean(false)};
         trimDiagnostics(safe, occurredAt, truncated);
         String stored = fitStorage(safe, truncated);
         return new Prepared(source, service, environment, normalizedId, origin, eventType, httpStatus,
@@ -172,7 +185,11 @@ final class WebhookPayload {
 
     JsonNode safeStored(String json) {
 
-        return masker.maskTree(mapper.readTree(json), "");
+        JsonNode safe = masker.maskTree(mapper.readTree(json), "");
+        if (safe.isObject()) {
+            ((ObjectNode) safe).remove(TriageEvidence.FIELD);
+        }
+        return safe;
     }
 
     private ObjectNode read(byte[] bytes) {
@@ -414,12 +431,24 @@ final class WebhookPayload {
             ArrayNode stack = exception == null ? null : (ArrayNode) exception.get("stackTrace");
             if (logs != null && !logs.isEmpty()) {
                 logs.remove(logs.size() - 1);
+            } else if (safe.has("metadata")) {
+                safe.remove("metadata");
             } else if (stack != null && stack.size() > 1) {
                 stack.remove(stack.size() - 1);
             } else if (exception != null && exception.has("message")
                     && !exception.get("message").stringValue().isEmpty()) {
                 String message = exception.get("message").stringValue();
                 exception.put("message", limit(message, message.codePointCount(0, message.length()) / 2));
+            } else if (!safe.get(TriageEvidence.FIELD).path("unavailable").asBoolean(false)) {
+                safe.set(TriageEvidence.FIELD, evidence.unavailable());
+            } else if (exception != null && exception.has("stackTrace")) {
+                exception.remove("stackTrace");
+            } else if (safe.has("precedingLogs")) {
+                safe.remove("precedingLogs");
+            } else if (exception != null && exception.has("message")) {
+                exception.remove("message");
+            } else if (safe.has("requestContext")) {
+                safe.remove("requestContext");
             } else {
                 throw new ApiFailure(ApiFailure.Reason.INVALID);
             }

@@ -195,7 +195,7 @@ class WebhookPayloadTests {
 
 
     @Test
-    void fingerprintsMaskedDiagnosticsBeforeMessageOrStackTruncation() {
+    void fingerprintsAndPreservesMaskedDiagnosticsBeforeMessageOrStackTruncation() {
 
         ObjectNode first = input();
         ((ObjectNode) first.get("exception")).put("message", "x".repeat(5000) + "first");
@@ -213,8 +213,71 @@ class WebhookPayloadTests {
         second = first.deepCopy();
         ((ArrayNode) second.at("/exception/stackTrace")).set(50,
                 mapper.getNodeFactory().stringNode("at org.our.sadari.Other.run(Other.java:2)"));
-        assertThat(parse(first).sanitizedJson()).isEqualTo(parse(second).sanitizedJson());
+        assertThat(parser.safeStored(parse(first).sanitizedJson()))
+                .isEqualTo(parser.safeStored(parse(second).sanitizedJson()));
         assertThat(parse(first).fingerprint()).isNotEqualTo(parse(second).fingerprint());
+        assertThat(mapper.readTree(parse(first).sanitizedJson()).at("/_triageEvidence/frames/0/method").stringValue())
+                .isEqualTo("org.our.sadari.One.run");
+        assertThat(mapper.readTree(parse(second).sanitizedJson()).at("/_triageEvidence/frames/0/method").stringValue())
+                .isEqualTo("org.our.sadari.Other.run");
+    }
+
+    @Test
+    void internalEvidenceNeverChangesThePublicPayloadOrDuplicatePayloadAndCannotBeSubmitted() {
+
+        ObjectNode input = input();
+        var prepared = parse(input);
+        assertThat(prepared.digests().get("json1_k1"))
+                .isEqualTo("75cb54f15479ef24752c5b7c1338adbb81bb2a0df54e0b76efc9a45b0b248d83");
+        ObjectNode legacy = input.deepCopy();
+        legacy.remove("sourceEventId");
+        assertThat(parser.safeStored(prepared.sanitizedJson())).isEqualTo(legacy);
+        assertThat(mapper.readTree(prepared.duplicateJson()).has(TriageEvidence.FIELD)).isFalse();
+        input.set(TriageEvidence.FIELD, mapper.createObjectNode().put("version", "ctx1"));
+        invalid(mapper.writeValueAsBytes(input));
+        assertThat(parser.safeStored("{\"message\":\"legacy data\"}").get("message").stringValue())
+                .isEqualTo("legacy data");
+    }
+
+    @Test
+    void marksUnusableCauseChainsWithoutRejectingOtherwiseValidEvents() {
+
+        ObjectNode input = input();
+        ((ObjectNode) input.get("exception")).put("message",
+                "Caused by: java.lang.RuntimeException: dependency unavailable\n".repeat(9));
+        var prepared = parse(input);
+        assertThat(prepared.truncated()).isTrue();
+        assertThat(mapper.readTree(prepared.sanitizedJson()).at("/_triageEvidence/unavailable").booleanValue())
+                .isTrue();
+        assertThat(mapper.readTree(prepared.sanitizedJson()).at("/_triageEvidence/reasonCode").stringValue())
+                .isEqualTo("CONTEXT_UNAVAILABLE");
+        assertThat(parser.safeStored(prepared.sanitizedJson()).has(TriageEvidence.FIELD)).isFalse();
+    }
+
+    @Test
+    void keepsCoreEvidenceAheadOfOptionalMetadataAndMarksInsufficientStorageExplicitly() {
+
+        ObjectNode input = input();
+        ((ObjectNode) input.get("exception")).put("message", "한😀".repeat(400));
+        input.set("metadata", mapper.createObjectNode().put("optional", "x".repeat(1000)));
+        TriageInputLimits defaults = new TriageInputLimits();
+        TriageInputLimits small = new TriageInputLimits(defaults.bodySize(),
+                org.springframework.util.unit.DataSize.ofBytes(1500), defaults.messageLength(), defaults.stackFrames(),
+                defaults.frameLength(), defaults.logCount(), defaults.logLength(), defaults.logWindow(),
+                defaults.maxEventAge(), defaults.futureTolerance());
+        WebhookPayload smallParser = new WebhookPayload(new TriageApiSettings("b".repeat(64), "k1",
+                Map.of("k1", "c".repeat(64)), Set.of()), small, VALIDATOR, FINGERPRINTS);
+        var prepared = smallParser.parse(mapper.writeValueAsBytes(input), null, credentials);
+        var stored = mapper.readTree(prepared.sanitizedJson());
+        assertThat(prepared.truncated()).isTrue();
+        assertThat(stored.has("metadata")).isFalse();
+        assertThat(stored.at("/_triageEvidence/unavailable").booleanValue()).isTrue();
+        assertThat(TriageEvidence.storageBytes(stored)).isLessThanOrEqualTo(1500);
+        assertThat(stored.get("source").stringValue()).isEqualTo("SADARI_TEST");
+        assertThat(new TriageAnalysisContext(new TriageEvidence(FINGERPRINTS), Map.of(), Set.of(),
+                new TriageAnalysisContext.Limits()).select(prepared.sanitizedJson(), true,
+                    java.util.List.of(), json -> 1, 0).fallbackReason())
+                .isEqualTo(TriageAnalysisContext.Reason.CONTEXT_UNAVAILABLE);
     }
 
     private void parseWithStatus(int status) {

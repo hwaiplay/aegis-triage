@@ -11,7 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-// 접수 연결 전 순수 보존 계약. fp1 해시와 원인/프레임 판독 기준 공유.
+// 접수 절단 전 핵심 근거 보존. fp1 해시와 원인/프레임 판독 기준 공유.
 final class TriageEvidence {
 
     static final String FIELD = "_triageEvidence";
@@ -48,7 +48,7 @@ final class TriageEvidence {
         List<Cause> causes = new ArrayList<>();
         causes.add(new Cause(type, ""));
         if (!parse(string(exception, "message"), "message", 0, causes, result)) {
-            return result.put("unavailable", true);
+            return unavailable();
         }
         JsonNode stack = exception.get("stackTrace");
         if (stack != null) {
@@ -63,7 +63,7 @@ final class TriageEvidence {
                 }
                 depth = parseLines(line.stringValue(), "stackTrace", index, depth, causes, result);
                 if (depth < 0) {
-                    return result.put("unavailable", true);
+                    return unavailable();
                 }
             }
         }
@@ -91,9 +91,15 @@ final class TriageEvidence {
         }
         // MySQL JSON 표시의 구분 공백도 포함한 보수적 예산.
         if (storageBytes(result) > MAX_BYTES) {
-            return mapper.createObjectNode().put("version", VERSION).put("unavailable", true);
+            return unavailable();
         }
         return result;
+    }
+
+    ObjectNode unavailable() {
+
+        return mapper.createObjectNode().put("version", VERSION).put("unavailable", true)
+                .put("reasonCode", "CONTEXT_UNAVAILABLE");
     }
 
     boolean applicationFrame(JsonNode frame) {

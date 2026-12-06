@@ -675,11 +675,13 @@ class TriageIntakeIntegrationTests {
         var credentials = new TriageAccessFilter.Credentials(sourceId, TriageApiSettings.sha256(key),
                 key, sourceCode, "sadari-api", "prod");
         var prepared = payloads.parse(mapper.writeValueAsBytes(input), null, credentials);
+        ObjectNode legacyPayload = (ObjectNode) mapper.readTree(prepared.sanitizedJson());
+        legacyPayload.remove(TriageEvidence.FIELD);
         long legacyId = transactions.execute(status -> {
             var event = io.aegistriage.triage.TriageEvent.receive(sources.findById(sourceId).orElseThrow(),
                     prepared.sourceEventId(), prepared.origin(), prepared.eventType(), prepared.httpStatus(),
                     prepared.digests().get(prepared.hashVersion()), prepared.hashVersion(), prepared.occurredAt(),
-                    prepared.sanitizedJson(), false, Instant.now());
+                    mapper.writeValueAsString(legacyPayload), false, Instant.now());
             events.save(event);
             states.save(TriageEventState.received(event));
             return event.getId();
@@ -693,6 +695,116 @@ class TriageIntakeIntegrationTests {
         assertThat(fresh.statusCode()).isEqualTo(202);
         assertThat(ownedGroups()).isEqualTo(1);
         assertThat(json(get(ROOT, OPERATOR)).get("items")).hasSize(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", String.class, legacyId))
+                .doesNotContain(TriageEvidence.FIELD);
+    }
+
+    @Test
+    void persistsMaskedDeepEvidenceButHidesItFromQueriesAndNeverCopiesItToDuplicates() throws Exception {
+
+        ObjectNode input = body();
+        var stack = ((ObjectNode) input.get("exception")).putArray("stackTrace");
+        for (int index = 0; index < 50; index++) {
+            stack.add("at org.springframework.Framework.run(Framework.java:" + index + ")");
+        }
+        stack.add("Caused by: java.sql.SQLException: password=private-password");
+        stack.add("at org.our.sadari.Database.connect(Database.java:123) " + key);
+        var accepted = post(input, key, false);
+        assertThat(accepted.statusCode()).isEqualTo(202);
+        long representative = json(accepted).get("eventId").longValue();
+        String stored = jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?",
+                String.class, representative);
+        assertSafe(stored);
+        JsonNode payload = mapper.readTree(stored);
+        assertThat(payload.at("/exception/stackTrace").size()).isEqualTo(50);
+        assertThat(payload.at("/_triageEvidence/frames/0/sourceIndex").intValue()).isEqualTo(51);
+        assertThat(payload.at("/_triageEvidence/frames/0/method").stringValue())
+                .isEqualTo("org.our.sadari.Database.connect");
+        assertThat(payload.at("/_triageEvidence/causes/1/type").stringValue()).isEqualTo("java.sql.SQLException");
+        var evidence = new TriageEvidence(FINGERPRINTS);
+        var selector = new TriageAnalysisContext(evidence, java.util.Map.of(), java.util.Set.of(),
+                new TriageAnalysisContext.Limits());
+        assertThat(selector.select(stored, true, java.util.List.of(), json -> 100, 100).ready()).isTrue();
+        assertThat(get(ROOT + "/" + representative, OPERATOR).body()).doesNotContain(TriageEvidence.FIELD);
+        assertThat(get(ROOT, OPERATOR).body()).doesNotContain(TriageEvidence.FIELD);
+        assertThat(post(input, key, false).statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?",
+                String.class, representative)).isEqualTo(stored);
+        var duplicate = post(input.deepCopy().put("sourceEventId", "deep-duplicate"), key, false);
+        assertThat(duplicate.statusCode()).isEqualTo(200);
+        assertThat(json(duplicate).get("status").stringValue()).isEqualTo("DUPLICATED");
+        assertThat(json(duplicate).get("version").longValue()).isEqualTo(1);
+        assertThat(json(duplicate).get("occurrenceCount").longValue()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?",
+                String.class, json(duplicate).get("eventId").longValue())).doesNotContain(TriageEvidence.FIELD);
+    }
+
+    @Test
+    void keepsReceivedStateAndAnUnavailableMarkerWhenTheCauseChainCannotBePreserved() throws Exception {
+
+        ObjectNode input = body();
+        ((ObjectNode) input.get("exception")).put("message",
+                "Caused by: java.lang.RuntimeException: dependency unavailable\n".repeat(9));
+        var accepted = post(input, key, false);
+        assertThat(accepted.statusCode()).isEqualTo(202);
+        long id = json(accepted).get("eventId").longValue();
+        var view = json(get(ROOT + "/" + id, OPERATOR));
+        assertThat(view.get("status").stringValue()).isEqualTo("RECEIVED");
+        assertThat(view.get("version").longValue()).isZero();
+        assertThat(view.get("analysis").isNull()).isTrue();
+        assertThat(view.get("truncated").booleanValue()).isTrue();
+        String stored = jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", String.class, id);
+        assertThat(mapper.readTree(stored).at("/_triageEvidence/reasonCode").stringValue())
+                .isEqualTo("CONTEXT_UNAVAILABLE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN = ?",
+                Integer.class, id)).isEqualTo(1);
+        assertThat(view.get("payload").has(TriageEvidence.FIELD)).isFalse();
+    }
+
+    @Test
+    void rejectsClientSuppliedInternalEvidenceWithoutAnyWrite() throws Exception {
+
+        ObjectNode input = body();
+        input.set(TriageEvidence.FIELD, mapper.createObjectNode().put("version", "ctx1"));
+        List<Long> before = counts();
+        assertThat(post(input, key, false).statusCode()).isEqualTo(400);
+        assertThat(counts()).isEqualTo(before);
+    }
+
+    @Test
+    void storesUnicodeDiagnosticsAndEvidenceTogetherInsideThe64KiBMySqlBoundary() throws Exception {
+
+        ObjectNode input = body();
+        ObjectNode exception = (ObjectNode) input.get("exception");
+        exception.put("message", "한😀".repeat(600));
+        var stack = exception.putArray("stackTrace");
+        for (int index = 0; index < 55; index++) {
+            stack.add("at org.springframework.Framework.run(Framework.java:" + index + ") " + "한😀".repeat(200));
+        }
+        stack.add("at org.our.sadari.UnicodeService.load(UnicodeService.java:999)");
+        var preceding = input.putArray("precedingLogs");
+        for (int index = 0; index < 20; index++) {
+            preceding.add(mapper.createObjectNode().put("timestamp", input.get("occurredAt").stringValue())
+                    .put("level", "ERROR").put("message", "나😀".repeat(400)));
+        }
+        assertThat(mapper.writeValueAsBytes(input).length).isLessThanOrEqualTo(262144);
+        var accepted = post(input, key, false);
+        assertThat(accepted.statusCode()).isEqualTo(202);
+        long id = json(accepted).get("eventId").longValue();
+        String stored = jdbc.queryForObject(
+                "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?", String.class, id);
+        assertThat(stored.getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(65536);
+        assertThat(stored).doesNotContain("\ufffd");
+        JsonNode safe = mapper.readTree(stored);
+        assertThat(new TriageEvidence(FINGERPRINTS).valid(safe.get(TriageEvidence.FIELD))).isTrue();
+        assertThat(safe.at("/_triageEvidence/frames/0/sourceIndex").intValue()).isEqualTo(55);
+        assertThat(json(get(ROOT + "/" + id, OPERATOR)).get("truncated").booleanValue()).isTrue();
+        assertThat(get(ROOT + "/" + id, OPERATOR).body()).doesNotContain(TriageEvidence.FIELD);
     }
 
     @Test

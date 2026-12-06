@@ -52,12 +52,24 @@ class TriageRestartIntegrationTests {
                 {"type":"java.lang.IllegalStateException","message":"restart synthetic failure",
                  "stackTrace":["at org.our.sadari.RestartService.run(RestartService.java:42)"]}
                 """));
+        var stack = ((ObjectNode) body.get("exception")).putArray("stackTrace");
+        for (int index = 0; index < 50; index++) {
+            stack.add("at org.springframework.Framework.run(Framework.java:" + index + ")");
+        }
+        stack.add("Caused by: java.sql.SQLException: dependency unavailable");
+        stack.add("at org.our.sadari.RestartService.run(RestartService.java:42)");
         long representative;
+        String preservedBeforeRestart;
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             try (ConfigurableApplicationContext server = start(url)) {
                 HttpResponse<String> response = send(client, server, mapper.writeValueAsString(body), key);
                 assertThat(response.statusCode()).isEqualTo(202);
                 representative = mapper.readTree(response.body()).get("eventId").longValue();
+                preservedBeforeRestart = cleanup.queryForObject(
+                        "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?",
+                        String.class, representative);
+                assertThat(mapper.readTree(preservedBeforeRestart).at("/_triageEvidence/frames/0/sourceIndex")
+                        .intValue()).isEqualTo(51);
             }
             try (ConfigurableApplicationContext server = start(url)) {
                 HttpResponse<String> replay = send(client, server, mapper.writeValueAsString(body), key);
@@ -70,6 +82,21 @@ class TriageRestartIntegrationTests {
                 assertThat(receipt.get("status").stringValue()).isEqualTo("DUPLICATED");
                 assertThat(receipt.get("duplicateOfEventId").longValue()).isEqualTo(representative);
                 assertThat(receipt.get("occurrenceCount").longValue()).isEqualTo(2);
+                String restored = cleanup.queryForObject(
+                        "SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN = ?",
+                        String.class, representative);
+                assertThat(restored).isEqualTo(preservedBeforeRestart);
+                var selector = new TriageAnalysisContext(new TriageEvidence(server.getBean(FingerprintV1.class)),
+                        Map.of(), java.util.Set.of(), new TriageAnalysisContext.Limits());
+                assertThat(selector.select(restored, true, java.util.List.of(), json -> 100, 100).ready()).isTrue();
+                int port = server.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+                HttpRequest lookup = HttpRequest.newBuilder(URI.create(
+                        "http://127.0.0.1:" + port + "/api/v1/triage/events/" + representative))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("Authorization", "Bearer synthetic_restart_operator_token").GET().build();
+                var detail = client.send(lookup, HttpResponse.BodyHandlers.ofString());
+                assertThat(detail.statusCode()).isEqualTo(200);
+                assertThat(detail.body()).doesNotContain(TriageEvidence.FIELD);
             }
             assertThat(cleanup.queryForObject("""
                     SELECT COUNT(*) FROM TB_TRIAGE_FINGERPRINT WHERE TRIAGE_SOURCE_SN = ?
