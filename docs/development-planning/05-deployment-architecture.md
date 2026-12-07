@@ -1,15 +1,15 @@
 # 사다리 구조를 기준으로 한 배포 가이드
 
 기준일: 2026년 12월 5일
-상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 6일 기준 Task 2a~2c의 저장·접수/조회·지문/600초 집계를 구현·검증했고 Mac mini 개발/테스트 DB에 V2를 적용했습니다. 검증 전용 CI의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. 앱 배포·이미지 게시/CD·공개 경로는 미구성이며 실제 DB 결과는 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
+상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 7일 Java 21 실행 이미지·앱 Compose·prod/TLS·내부 health의 [배포 준비](19-app-deployment.md)를 추가했습니다. 실제 앱 상시 배포·이미지 게시/CD·공개 경로는 미구성입니다. 영구 개발/테스트 DB의 V2 적용은 [DB 운영 기록](07-mac-mini-database.md), 검증 CI 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다.
 
 ## 목적과 적용 범위
 
 사다리와 같은 Mac mini 단일 호스트에서 Docker Compose로 애플리케이션과 인프라를 운영하고, GitHub Actions·GHCR·Mac mini 자체 실행기로 배포하는 구조를 채택합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale을 사용하는 경로로 설계합니다.
 
-동일한 구조를 쓴다는 것은 사다리의 컨테이너·DB·사용자·키·볼륨·포트·배포 디렉터리를 그대로 쓰는 의미가 아닙니다. 같은 물리 호스트를 배정하더라도 aegis-triage 전용 자원과 권한으로 분리합니다. 개발/테스트 DB의 Mac mini 배정·13306 loopback 포트·MySQL 8.4.11 다이제스트와 제한은 확인했습니다. 공개 도메인·앱 포트·운영 MySQL/자원·운영 비밀 전달/회전·네트워크 접근은 이후 확정·검증합니다. 웹훅 API Key와 단일 운영자 조회 인증 구현은 Task 2b에서 완료했고 승인 권한 확장은 Task 5a 범위입니다.
+동일한 구조를 쓴다는 것은 사다리의 컨테이너·DB·사용자·키·볼륨·포트·배포 디렉터리를 그대로 쓰는 의미가 아닙니다. 같은 물리 호스트를 배정하더라도 aegis-triage 전용 자원과 권한으로 분리합니다. 개발/테스트 DB의 Mac mini 배정·13306 loopback 포트·MySQL 8.4.11 다이제스트와 제한은 확인했습니다. 앱 Compose는 loopback 18080으로 준비했고, 공개 도메인·운영 MySQL/TLS/백업·비밀 전달/회전·네트워크 접근은 실제 적용 전에 검증합니다. 웹훅 API Key와 조회 인증은 Task 2b, 사람의 결정 권한은 Task 5a에서 구현했습니다.
 
-기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. apps/server는 local/db 분리·Task 2a 영속성·Task 2b 인증/마스킹/접수·조회·전송 멱등성·Task 2c fp1/V2/600초 중복 집계를 완료했고 이후 Task 3a 근거 보존을 추가했습니다. Task 2c 당시 기본 테스트 26개·실제 MySQL 통합 테스트 32개·build 결과는 [Task 2c 기록](10-task-2c-fingerprint.md), 현재 범위는 기술 스택과 [Task 3c 기록](14-task-3c-analysis.md)을 따릅니다. Task 3c는 OpenAI 호출·비용/시도 예약·결과 확정을 연결하며 기본 비활성입니다. 고정 승인 대기 인계는 기본 비활성인 [Task 4a](15-task-4a-approval.md)를 따릅니다. Slack Incoming Webhook 전달의 V5·기본 비활성·격리/실연결 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다. 사람의 결정은 [Task 5a](17-task-5a-decisions.md)를 따릅니다. 실제 외부 실행, 사다리 수집기 연동·앱 Docker·이미지 게시/CD·운영 배포는 미구현/미검증입니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
+기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. apps/server는 local/db 분리·Task 2a 영속성·Task 2b 인증/마스킹/접수·조회·전송 멱등성·Task 2c fp1/V2/600초 중복 집계를 완료했고 이후 Task 3a 근거 보존을 추가했습니다. Task 2c 당시 기본 테스트 26개·실제 MySQL 통합 테스트 32개·build 결과는 [Task 2c 기록](10-task-2c-fingerprint.md), 현재 범위는 기술 스택과 [Task 3c 기록](14-task-3c-analysis.md)을 따릅니다. Task 3c는 OpenAI 호출·비용/시도 예약·결과 확정을 연결하며 기본 비활성입니다. 고정 승인 대기 인계는 기본 비활성인 [Task 4a](15-task-4a-approval.md)를 따릅니다. Slack Incoming Webhook 전달의 V5·기본 비활성·격리/실연결 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다. 사람의 결정은 [Task 5a](17-task-5a-decisions.md)를 따릅니다. 사다리 송신 코드와 앱 Docker/prod 준비는 [수집기](18-sadari-collector.md)·[배포 준비](19-app-deployment.md)를 따릅니다. 실제 외부 실행·사다리 운영 연동·이미지 게시/CD·운영 배포는 미구현/미검증입니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
 
 ## 사다리에서 확인한 기준
 
@@ -55,8 +55,8 @@ flowchart LR
 | 구성 | 목표와 책임 | 현재 상태 |
 | --- | --- | --- |
 | Mac mini | 앱·전용 DB·배포 실행기를 한 호스트에서 운영 | DB 부분 배정·가용 자원 확인, 앱/실행기는 미배정 |
-| Docker Desktop·Compose | 앱과 인프라 수명주기 분리 | 실제 Compose v5.5.1로 전용 DB만 구성. 앱은 미구성 |
-| 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | Task 2a~2c 접수/조회·지문/집계까지 구현·검증, 앱 배포는 미구성 |
+| Docker Desktop·Compose | 앱과 인프라 수명주기 분리 | 실제 Compose v5.5.1로 전용 개발/테스트 DB 구성. 앱 Compose 준비와 실행 검증 범위는 [19 기록](19-app-deployment.md) |
+| 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | Task 5a까지의 구현/검증은 각 기록 기준. Java 21 이미지·prod/TLS·내부 health 준비, 운영 앱 상시 배포는 미구성 |
 | MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·업무 테이블 4개/51개 컬럼·별도 Flyway 관리 테이블 1개·V2/권한/JPA 검증 완료 |
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
@@ -90,9 +90,9 @@ Redis를 도입하더라도 전용 인증·볼륨·네트워크 범위를 설계
 
 ### 현재 프로필과 컨테이너의 차이
 
-현재 기본 local은 DB 없이 127.0.0.1:8080에서 실행하고, db는 AEGIS_DB_* 연결값과 Task 2b의 운영자 토큰 해시/본문 HMAC 설정을 요구합니다. 두 프로필은 함께 활성화하지 않습니다. 필수 인증 설정은 [Task 2b](09-task-2b-intake.md#인증과-필수-설정)를 따릅니다. 운영 prod 프로필은 아직 없습니다.
+현재 기본 local은 DB 없이 127.0.0.1:8080에서 실행하고, db는 AEGIS_DB_* 연결값과 Task 2b의 운영자 토큰 해시/본문 HMAC 설정을 요구합니다. 두 프로필은 함께 활성화하지 않습니다. 필수 인증 설정은 [Task 2b](09-task-2b-intake.md#인증과-필수-설정)를 따릅니다. 배포 준비의 prod 그룹은 db를 포함하며 local 혼합을 거부하고 DB TLS 신뢰 설정을 추가로 요구합니다. 상세 계약은 [19 기록](19-app-deployment.md)을 따릅니다.
 
-컨테이너에서 호스트 포트 매핑을 받으려면 컨테이너 내부의 앱은 0.0.0.0:8080에서 수신해야 합니다. 현재 server.address=127.0.0.1을 그대로 이미지에 넣으면 포트 게시만으로 연결되지 않습니다. 컨테이너 전용 설정 또는 Spring의 SERVER_ADDRESS 환경 덮어쓰기로 적용·검증하고, 호스트에 게시하는 주소는 계속 127.0.0.1로 제한합니다. 이번 작업에서는 YAML을 바꾸지 않습니다.
+prod의 컨테이너 내부 앱은 0.0.0.0:8080에서 수신하고 호스트 게시 주소는 127.0.0.1:18080으로 제한합니다. 관리 health는 컨테이너 loopback 8081만 사용합니다. 기본 local/db 주소는 유지합니다. 준비용 Compose에서는 AI·승인 대기·Slack·결정 기능을 false로 고정하며 실제 활성화와 공개 경로는 별도입니다.
 
 최초 격리된 시작 확인에는 local을 사용할 수 있지만, 실제 웹훅·분석·승인 운영에는 영속 DB가 필수입니다. 운영 프로필을 추가할 때 현재 db 연결 계약을 명시적으로 포함하거나 계승하고 DataSource 제외가 섞이지 않게 합니다. 인증·마스킹·DB·예산·승인 게이트를 구현하기 전 실제 이벤트를 받는 공개 경로를 열지 않습니다.
 
@@ -102,8 +102,8 @@ Redis를 도입하더라도 전용 인증·볼륨·네트워크 범위를 설계
 | --- | --- | --- |
 | 기존 필수 DB 설정 | AEGIS_DB_URL, AEGIS_DB_USERNAME, AEGIS_DB_PASSWORD | db 프로필의 실제 키 유지. 전용 호스트 비밀 파일에서 주입, 값 출력 금지 |
 | 기존 Spring 포트 설정 | SERVER_PORT | 컨테이너 8080과 포트 매핑을 맞춤 |
-| 컨테이너 설정 계약 | SERVER_ADDRESS, SPRING_PROFILES_ACTIVE | 실제 컨테이너 설정/검증 단계에서 적용. 현재 배포 파일 없음 |
-| 배포 설정 예시 | APP_IMAGE, APP_PORT, DEPLOY_ROOT, INFRA_NETWORK | 앞으로 만들 배포 파일용 이름. 아직 앱의 사용자 정의 설정으로 구현되지 않음 |
+| 컨테이너 설정 계약 | SPRING_PROFILES_ACTIVE=prod | Compose에서 prod→db 그룹 적용, local 혼합 금지, 내부 업무/관리 주소 분리 |
+| 현재 배포 파일 설정 | AEGIS_APP_IMAGE, secrets/app-prod.env, secrets/mysql-truststore.p12 | [19 기록](19-app-deployment.md)의 정확한 파일/이미지/포트 계약 사용. 기존 APP_IMAGE 등의 목표 예시를 실제 키로 혼용하지 않음 |
 | 배포 비밀 | GHCR 읽기 인증, Tunnel 자격 증명 | 최소 권한, 제한 파일 또는 GitHub Environment Secret. 평문 저장소/이미지/아티팩트 금지 |
 | 현재 수신/조회 인증 | 출처별 Webhook API Key·운영자 Bearer 해시·본문 HMAC 키/버전 | Task 2b의 인증/필수 설정 유지. 수집 키는 출처에 해시로 등록하며 본문 HMAC은 전송 동일성 검사용. 실제 운영 키 등록/전달/회전은 미검증 |
 | 기능 도입 시 비밀 | LLM·Slack·승인 권한 확장용 자격 증명 | 해당 Task에서 실제 인증/제공자·설정 계약 확정. 미구현 기능의 비밀을 이미 설치한 것으로 가정하지 않음 |
@@ -145,12 +145,12 @@ PR·외부 포크의 코드는 운영 자체 실행기에서 실행하지 않습
 
 ## 이후 생성할 파일과 구현 순서
 
-다음은 구현 순서별 산출물입니다. compose.infra.yml의 DB 부분은 존재·적용했고 검증 verify.yml은 main push 최초 실행을 확인했습니다. 그 외 배포 파일은 예정이며 실제 파일을 작성할 때 경로·설정·명령을 동기화합니다.
+다음은 구현 순서별 산출물입니다. compose.infra.yml의 개발/테스트 DB는 적용했고 verify.yml은 main push 최초 실행을 확인했습니다. Dockerfile·.dockerignore·compose.app.yml·prod/health 준비와 실제 검증 범위는 [19 기록](19-app-deployment.md)을 따릅니다. 이미지 게시/CD·운영 적용 파일은 이후 단계입니다.
 
-| 예정 파일 | 역할 |
+| 산출물 | 역할/상태 |
 | --- | --- |
-| 루트 Dockerfile·.dockerignore | Java 21 실행 JAR 이미지와 비밀/로컬 산출물 제외 |
-| 루트 compose.app.yml | 앱 교체, loopback 포트 게시, 전용 네트워크 연결, 환경/로그/자원 제한 |
+| 루트 Dockerfile·.dockerignore | 작성: 검증된 Java 21 실행 JAR 하나와 health 스크립트만 허용 |
+| 루트 compose.app.yml | 작성: loopback 18080, 전용 네트워크, 환경/로그/자원 제한, 준비 기능 off. 운영 적용 별도 |
 | 루트 compose.infra.yml | 전용 MySQL·영속 볼륨·상태 확인을 작성·적용. Redis는 미도입 |
 | .github/workflows/verify.yml·.github/mysql/ | 검증 전용 CI와 일회용 DB 초기화·권한 파일. main push 최초 성공은 위 실행 기록 기준 |
 | .github/workflows/ci-cd.yml | 검증·게시·전용 자체 실행기 배포 |
@@ -174,8 +174,8 @@ PR·외부 포크의 코드는 운영 자체 실행기에서 실행하지 않습
 ### 사전 조건과 성공 판정
 
 - 실제 이미지·설정·프로필·전용 네트워크·볼륨·DB 권한·비밀 파일·빈 디스크를 확인합니다. 미확정 필수값이 있으면 배포를 중단합니다.
-- 현재 /는 404이고 Actuator 의존성·readiness API는 없습니다. 사다리처럼 /의 200/401을 기동 성공으로 판단하거나 /actuator/health가 존재한다고 가정하지 않습니다.
-- 헬스 계약은 이후 구현합니다. 프로세스 생존과 업무 준비 상태를 나누고, readiness에는 DB·마이그레이션·필수 설정을 반영합니다. LLM/Slack의 일시 장애는 폴백·알림 격리로 다루며 재시작 폭주를 유도하지 않습니다.
+- 현재 /는 404입니다. prod에서만 컨테이너 내부 loopback 8081의 상태 전용 Actuator health를 허용하며 업무 포트에는 노출하지 않습니다. 기본 local/db의 health 경로가 있다고 가정하지 않습니다.
+- readiness는 DB·readinessState, liveness는 livenessState로 분리하고 JPA 스키마 validate·필수 설정 검증을 시작 조건으로 유지합니다. [health 스크립트](../../deploy/healthcheck.sh)는 실제 업무 포트의 무인증 API 401도 검사합니다. LLM/Slack은 health에서 호출하지 않고 그 일시 장애로 재시작 폭주를 유도하지 않습니다.
 - 성공은 지정한 시간 안의 readiness 성공·기대한 이미지 다이제스트/설정 확인·전용 DB 검증·다른 서비스 무영향으로 판단합니다. 상세 헬스/관리 경로는 외부에 공개하지 않습니다.
 - 가상 이벤트·격리 대상과 대역으로 401 차단, 중복의 추가 LLM 호출 0, 폴백, Slack 실패 격리, 승인 전 외부 쓰기 0을 확인합니다. 실제 Slack/외부 이슈 검증은 허용된 전용 대상으로 수행합니다.
 
@@ -190,4 +190,4 @@ PR·외부 포크의 코드는 운영 자체 실행기에서 실행하지 않습
 
 백업에는 필요한 DB·설정/비밀 복구 수단·사용 중인 영속 파일을 포함하고 접근 권한·암호화·호스트 밖 보관·격리 복원을 검증합니다. 주기·보관 기간·RPO/RTO는 아직 미정입니다. TTL 만료로 업무 이력을 삭제하지 않습니다. 원문 로그·PII를 백업이나 Docker 로그에 새로 보관하지 않습니다.
 
-이 가이드의 앱/공개 경로/이미지 게시/CD는 아직 운영 결과가 아닙니다. 검증 CI의 main push 최초 성공과 앱 운영 배포는 별개입니다. DB의 실제 결과는 [운영 기록](07-mac-mini-database.md)을 따릅니다. 이후 앱 배포 파일이 생기면 실제 실행 위치·도구 버전·명령·헬스 경로·제한 시간·복구 결과를 이 가이드와 연결해 기록합니다.
+이 가이드의 공개 경로/이미지 게시/CD는 아직 운영 결과가 아닙니다. 검증 CI 성공·앱 배포 파일 준비·운영 배포는 별개입니다. 영구 DB의 실제 결과는 [운영 기록](07-mac-mini-database.md), 새 앱 파일·실행 위치·헬스·제한·검증 범위는 [앱 배포 준비](19-app-deployment.md)를 따릅니다.

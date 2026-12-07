@@ -1,0 +1,50 @@
+server:
+  address: 0.0.0.0
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 32
+      min-spare: 2
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    hikari:
+      data-source-properties:
+        sslMode: VERIFY_IDENTITY
+        trustCertificateKeyStoreUrl: file:/run/secrets/mysql-truststore.p12
+        trustCertificateKeyStoreType: PKCS12
+        trustCertificateKeyStorePassword: ${AEGIS_DB_TRUSTSTORE_PASSWORD}
+        fallbackToSystemTrustStore: false
+        connectTimeout: 2000
+        socketTimeout: 3000
+
+management:
+  server:
+    address: 127.0.0.1
+    port: 8081
+  endpoints:
+    web:
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+
+# DB 장애의 원문 예외와 JDBC 설정이 health 진단 로그에 노출되는 것을 방지
+logging:
+  level:
+    org.springframework.boot.jdbc.health: "OFF"

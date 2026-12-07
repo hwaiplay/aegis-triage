@@ -21,6 +21,12 @@ class TriageApiConfiguration {
         if (Arrays.asList(environment.getActiveProfiles()).contains("local")) {
             throw new IllegalStateException("local and db profiles must not be combined");
         }
+        if (environment.matchesProfiles("prod")) {
+            String truststorePassword = environment.getProperty("AEGIS_DB_TRUSTSTORE_PASSWORD");
+            if (truststorePassword == null || truststorePassword.isBlank()) {
+                throw new IllegalStateException("Missing production database truststore configuration");
+            }
+        }
         return Clock.systemUTC();
     }
 }

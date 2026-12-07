@@ -14,6 +14,8 @@
 
 사다리의 익명 HTTP 장애 송신 코드는 기본 비활성으로 준비했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 운영 출처/키 등록·실제 수집 활성화와 연동은 미검증이며 독립 검증 판정도 별도로 기록합니다.
 
+Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health도 [배포 준비 가이드](docs/development-planning/19-app-deployment.md)에 추가했습니다. 준비용 구성은 후속 워커를 모두 끄며, 운영 DB 생성·상시 배포·사다리 수집 활성화는 별도 단계입니다.
+
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
 ## 프로젝트가 해결하는 문제
@@ -353,7 +355,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 5a가 `PENDING_APPROVAL → APPROVED / REJECTED`와 결정 감사를 원자 저장합니다. 실제 후속 실행은 아직 구현하지 않았습니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
 
-현재 개발/테스트 DB는 Mac mini의 전용 MySQL에 구성했습니다. 앱은 개발 환경에서 실행·검증하며 운영 수신 경로는 없습니다. 목표 배포는 전용 Docker Compose, GitHub Actions·GHCR, Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 운영 접근용 Tailscale입니다. 컨테이너·계정·볼륨·포트는 다른 프로젝트와 분리하며 실제 앱 배포·공개 경로·백업/복원은 별도로 검증합니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
+현재 개발/테스트 DB는 Mac mini의 전용 MySQL에 구성했습니다. 운영 수신 경로는 없습니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health와 운영 DB/TLS 준비 절차는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 기존 `local`·`db` 실행은 유지하며 운영 기능 플래그는 준비용 Compose에서 모두 끕니다. 실제 운영 DB/앱 배포·공개 경로·백업/복원·GHCR/CD는 별도로 검증합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 컨테이너·계정·볼륨·포트는 다른 프로젝트와 분리합니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
 
 ## AI 개발 방법
 
@@ -461,6 +463,7 @@ flowchart LR
 | [SPEC](SPEC.md) / [POLICY](POLICY.md) | 기능·상태·API·단계별 완료 기준 / 인증·비용·마스킹·폴백·승인 정책 |
 | [AGENTS](AGENTS.md) / [코딩 규칙](docs/development-planning/02-coding-rules.md) | 변경 영역별 필수 문서와 개발·검증 기준 |
 | [기술 스택](docs/development-planning/01-tech-stack.md) | 실제 버전·프로필·구현 상태 |
+| [앱 배포 준비](docs/development-planning/19-app-deployment.md) | Java 21 이미지·prod/TLS·전용 Compose·health·운영 DB 준비/시작/복구와 검증 범위 |
 | [Task 2a](docs/development-planning/08-task-2a-persistence.md) / [2b](docs/development-planning/09-task-2b-intake.md) / [2c](docs/development-planning/10-task-2c-fingerprint.md) / [3a](docs/development-planning/11-task-3a-context.md) / [3b](docs/development-planning/13-task-3b-output.md) | 저장·입력·중복·분석 근거·출력/폴백의 설계와 검증 기록 |
 | [보안 정책](SECURITY.md) | 검토 범위·필수 보안 속성·운영 전 확인 |
 | [전체 문서 안내](docs/README.md) | 기획·개발·운영 문서 진입점 |

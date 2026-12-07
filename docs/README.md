@@ -5,6 +5,7 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [SPEC](../SPEC.md): 기능·상태 전이·데이터/API 초안·구현 태스크
 - [POLICY](../POLICY.md): 인증·중복/비용·마스킹·폴백·승인 게이트
 - [배포 아키텍처 가이드](development-planning/05-deployment-architecture.md): 사다리 구조를 적용할 목표 구성과 준비·검증·복구
+- [앱 배포 준비](development-planning/19-app-deployment.md): Java 21 이미지·prod/DB TLS·loopback Compose·내부 health·운영 스키마 준비와 미적용 범위
 - [개발 문서](development-planning/README.md): 기술 스택, 코딩 규칙, 보안 경계, AI 개발 방법
 - [Task 2b 접수/조회 구현](development-planning/09-task-2b-intake.md): 인증 설정·마스킹/입력 한도·실제 HTTP/MySQL 검증
 - [Task 2c 지문/쿨다운 구현](development-planning/10-task-2c-fingerprint.md): fp1·V2·600초/횟수·그룹 보관·검증 결과

@@ -20,5 +20,6 @@
 | [16 Task 4b Slack 전달](16-task-4b-slack.md) | Incoming Webhook·고정 본문·V5·발송 허가/간격·429/UNKNOWN 복구·안전 조회·검증 기록 |
 | [17 Task 5a 승인·반려 결정](17-task-5a-decisions.md) | 별도 역할/출처 범위·엄격 입력·원본문 HMAC·V6 감사·원자 결정/WAITING과 실제 검증 |
 | [18 사다리 익명 HTTP 장애 수집기](18-sadari-collector.md) | 기본 비활성 송신 코드·정보 제한·실패 격리·실제 수신 파서 계약과 운영 미적용 범위 |
+| [19 Mac mini 앱 배포 준비](19-app-deployment.md) | Java 21 실행 이미지·prod/TLS·전용 앱 Compose·내부 health·운영 DB/시작/복구와 실제 검증 범위 |
 
 세부 규칙은 [rules](02-coding-rules.md#영역별-규칙)에 있습니다. 제품 요구사항이 확정되면 별도 문서로 연결하며 이 문서가 제품 동작을 임의로 정하지 않습니다.

@@ -19,6 +19,7 @@
 | 사람의 결정 | 기본 off 별도 역할/출처 범위·V6 감사 | 승인/반려·멱등 결정·WAITING 저장. 외부 실행기는 없음. [5a 기록](17-task-5a-decisions.md) |
 | 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1~V5 보존·V6 결정 감사 추가. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
+| 앱 배포 준비 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | 준비용 후속 기능 off, 내부 상태만 health. 실제 검증과 운영 미적용 범위는 [배포 준비](19-app-deployment.md) |
 | 검증 CI | GitHub Actions·일회용 MySQL 서비스 | main push 최초 실행에서 기본 test/build·별도 integrationTest·로그/보고서 보관 확인. 대상 SHA와 범위는 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록). 필수 검사·PR 승인 설정은 미적용 |
 
 JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성 관리에 따릅니다. 버전 업그레이드는 공식 호환성·변경 기록·보안 공지를 확인하고 빌드·테스트하는 별도 변경으로 진행합니다.
@@ -28,6 +29,7 @@ JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성
 - 서버: apps/server, 기본 패키지: io.aegistriage. 기능별로 필요한 코드만 추가합니다.
 - 기본 local 프로필: DataSource 자동 구성을 제외해 DB 없이 실행합니다.
 - db 프로필: AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD와 Task 2b 운영자/HMAC 설정이 필수입니다. local과 함께 활성화하면 시작을 거부합니다.
+- 배포용 prod 그룹: db를 포함하며 local과 혼합할 수 없습니다. 컨테이너 내부 업무 수신은 0.0.0.0:8080, 관리 health는 127.0.0.1:8081로 분리합니다. DB는 VERIFY_IDENTITY·전용 PKCS12·AEGIS_DB_TRUSTSTORE_PASSWORD를 요구합니다. 실행/권한/검증 범위는 [앱 배포 준비](19-app-deployment.md)를 따릅니다.
 - 공통 설정: 기본 127.0.0.1:8080, SERVER_PORT로 포트 변경, OSIV 비활성, ddl-auto validate, Hibernate JDBC 시간대 UTC.
 - JPA 물리 명명 전략은 제품 Entity 도입 시 [DB 명명](rules/databaseNamingRules.md) 기준과 일치하도록 구성·검증합니다. V1/V2의 대문자 업무 테이블 4개와 V3 추가 5개·V4 액션 1개·V5 gate·V6 결정 감사 각 1개에 명시적 JPA 매핑을 사용하며 PhysicalNamingStrategyStandardImpl을 유지합니다. 실제 적용 환경과 검증은 각 Task 기록을 따릅니다.
 
@@ -39,6 +41,6 @@ Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합
 
 ## 목표 배포 구조
 
-사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 전용 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. Dockerfile·앱 Compose·배포 워크플로·운영 프로필·공개 수신 경로는 아직 없습니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
+사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 전용 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. Java 21 JAR 전용 Dockerfile·앱 Compose·prod 프로필과 내부 health는 [배포 준비](19-app-deployment.md)에 추가했습니다. 운영 DB 생성·앱 상시 배포·배포 워크플로·GHCR 게시·공개 수신 경로는 아직입니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
 
 실행 명령과 환경 변수 사용법은 [프로젝트 README](../../README.md)를 따릅니다.

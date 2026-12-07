@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!apps/
+!apps/server/
+!apps/server/build/
+!apps/server/build/libs/
+!apps/server/build/libs/server-0.0.1-SNAPSHOT.jar
+!deploy/
+!deploy/healthcheck.sh

@@ -22,5 +22,6 @@ class AegisTriageApplicationTests {
         assertThat(context.getBeansOfType(TriageSourceRepository.class)).isEmpty();
         assertThat(context.containsBean("triageEventController")).isFalse();
         assertThat(context.containsBean("triageAccessFilter")).isFalse();
+        assertThat(context.containsBean("healthEndpoint")).isFalse();
     }
 }

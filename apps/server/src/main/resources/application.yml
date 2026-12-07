@@ -7,6 +7,8 @@ spring:
     name: aegis-triage
   profiles:
     default: local
+    group:
+      prod: db
   jpa:
     open-in-view: false
     hibernate:
@@ -15,6 +17,14 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+
+management:
+  endpoints:
+    access:
+      default: none
+    jmx:
+      exposure:
+        exclude: "*"
 
 aegis:
   decision:

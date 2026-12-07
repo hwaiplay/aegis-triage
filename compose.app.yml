@@ -1,0 +1,55 @@
+name: aegis-triage-app
+
+services:
+  app:
+    image: ${AEGIS_APP_IMAGE:?Set a verified image tag or digest}
+    env_file:
+      - path: ./secrets/app-prod.env
+        format: raw
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      AEGIS_AI_ENABLED: "false"
+      AEGIS_APPROVAL_ENABLED: "false"
+      AEGIS_NOTIFICATION_ENABLED: "false"
+      AEGIS_DECISION_ENABLED: "false"
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks:
+      - infra
+    secrets:
+      - source: mysql-truststore
+        target: mysql-truststore.p12
+    user: "10001:10001"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 640m
+    cpus: 1.0
+    pids_limit: 128
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "/app/healthcheck.sh"]
+      interval: 30s
+      timeout: 8s
+      start_period: 60s
+      retries: 3
+
+networks:
+  infra:
+    external: true
+    name: aegis-triage-infra
+
+secrets:
+  mysql-truststore:
+    file: ./secrets/mysql-truststore.p12
