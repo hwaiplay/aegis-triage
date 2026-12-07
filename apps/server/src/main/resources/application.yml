@@ -17,6 +17,13 @@ spring:
           time_zone: UTC
 
 aegis:
+  notification:
+    enabled: ${AEGIS_NOTIFICATION_ENABLED:false}
+    webhook-url: ${AEGIS_SLACK_WEBHOOK_URL:}
+    connect-timeout: ${AEGIS_NOTIFICATION_CONNECT_TIMEOUT:3s}
+    request-timeout: ${AEGIS_NOTIFICATION_REQUEST_TIMEOUT:10s}
+    claim-lease: ${AEGIS_NOTIFICATION_CLAIM_LEASE:30s}
+    poll-delay: ${AEGIS_NOTIFICATION_POLL_DELAY:1s}
   approval:
     enabled: ${AEGIS_APPROVAL_ENABLED:false}
     poll-delay: ${AEGIS_APPROVAL_POLL_DELAY:5s}

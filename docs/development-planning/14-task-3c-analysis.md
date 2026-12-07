@@ -5,7 +5,7 @@ Task 3a의 정제 컨텍스트와 Task 3b의 검증·폴백 판정을 실제 분
 이 문서는 구현 인계와 검증 기록입니다. 실행 결과는 마지막 절에 기록하며, 설계값만으로 제공자 실연결이나 MySQL 검증 완료를 주장하지 않습니다.
 
 이 문서의 action/notification NULL·9개 테이블 설명은 Task 3c 당시 범위입니다. 이후 고정 액션·승인 대기와
-알림 의도 조회를 추가한 현재 V4/GET 계약은 [Task 4a](15-task-4a-approval.md)를 우선합니다.
+알림 의도 조회를 추가한 V4 계약은 [Task 4a](15-task-4a-approval.md), 현재 V5 발송 상태/조회는 [Task 4b](16-task-4b-slack.md)를 우선합니다.
 
 ## 제공자와 비용 기준
 

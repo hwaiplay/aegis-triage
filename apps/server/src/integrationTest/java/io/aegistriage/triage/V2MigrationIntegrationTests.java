@@ -149,7 +149,7 @@ class V2MigrationIntegrationTests {
         Map<String, Object> previousAnalysis = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS");
         Map<String, Object> previousNotification = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
         Flyway v4 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("4").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(v4.migrate().migrationsExecuted).isEqualTo(1);
         v4.validate();
         assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS")).isEqualTo(previousAnalysis);
@@ -162,6 +162,31 @@ class V2MigrationIntegrationTests {
                   AND TABLE_NAME <> 'flyway_schema_history'
                 """, Long.class)).isEqualTo(10);
         assertThat(v4.migrate().migrationsExecuted).isZero();
+        Flyway v5 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v5.migrate().migrationsExecuted).isEqualTo(1);
+        v5.validate();
+        Map<String, Object> upgraded = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
+        previousNotification.forEach((column, value) -> assertThat(upgraded.get(column)).isEqualTo(value));
+        assertThat(upgraded.get("ATTEMPT_CNT")).isEqualTo(0);
+        assertThat(upgraded.get("VERSION_CNT")).isEqualTo(0L);
+        for (String column : new String[] {"EXECUTION_ID", "CLAIM_EXPIRES_DT", "NEXT_ATTEMPT_DT", "SEND_STARTED_DT",
+                "SENT_DT", "ERROR_CD"}) {
+            assertThat(upgraded.get(column)).isNull();
+        }
+        assertThat(upgraded.get("LAST_UPDT_DT")).isEqualTo(previousNotification.get("FRST_REGIST_DT"));
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS")).isEqualTo(previousAnalysis);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_NOTIFICATION_GATE", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT TRIAGE_NOTIFICATION_SN FROM TB_TRIAGE_NOTIFICATION_GATE", Long.class))
+                .isNull();
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2", "3", "4", "5");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME <> 'flyway_schema_history'
+                """, Long.class)).isEqualTo(11);
+        assertThat(v5.migrate().migrationsExecuted).isZero();
+
     }
 
     private static String required(String name) {

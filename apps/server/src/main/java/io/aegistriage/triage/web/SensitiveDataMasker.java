@@ -31,6 +31,8 @@ final class SensitiveDataMasker {
     private static final Pattern PROVIDER_KEY = Pattern.compile(
             "\\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{12,}"
                     + "|github_pat_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[A-Z0-9]{16})\\b");
+    private static final Pattern SLACK_WEBHOOK = Pattern.compile(
+            "(?i)https://hooks\\.slack\\.com/services/[^\\s\"'<>]+");
     private static final Pattern EMAIL = Pattern.compile(
             "(?<![\\w.+-])[A-Za-z0-9.!#$%&'*+/=?^_\\x60{|}~-]{1,64}@[A-Za-z0-9.-]+\\.[A-Za-z]{2,63}");
     private static final Pattern PHONE = Pattern.compile(
@@ -116,6 +118,7 @@ final class SensitiveDataMasker {
         result = USER_INFO.matcher(result).replaceAll("$1***@");
         result = JWT.matcher(result).replaceAll("***");
         result = PROVIDER_KEY.matcher(result).replaceAll("***");
+        result = SLACK_WEBHOOK.matcher(result).replaceAll("***");
         result = EMAIL.matcher(result).replaceAll("***");
         result = PHONE.matcher(result).replaceAll("***");
         result = INTERNATIONAL_PHONE.matcher(result).replaceAll("***");

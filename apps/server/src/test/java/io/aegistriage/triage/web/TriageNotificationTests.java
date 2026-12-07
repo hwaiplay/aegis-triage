@@ -1,0 +1,201 @@
+package io.aegistriage.triage.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import io.aegistriage.triage.TriageNotificationPersistence;
+import io.aegistriage.triage.TriageNotificationPersistence.Claim;
+import io.aegistriage.triage.TriageNotificationPersistence.Message;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.dao.DataAccessResourceFailureException;
+import tools.jackson.databind.json.JsonMapper;
+
+class TriageNotificationTests {
+
+    private static final Instant NOW = Instant.parse("2037-01-01T00:00:00Z");
+    private static final String WEBHOOK = "https://hooks.slack.com/services/TTEST/BTEST/synthetic_secret";
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final TriageAiSettings ai = new Binder(new MapConfigurationPropertySource(
+            Map.of("aegis.ai.enabled", "false", "aegis.ai.targets", "sample-tracker")))
+            .bind("aegis.ai", Bindable.of(TriageAiSettings.class)).get();
+    private final TriageNotificationSettings settings = new TriageNotificationSettings(true, WEBHOOK,
+            Duration.ofSeconds(3), Duration.ofSeconds(10), Duration.ofSeconds(30), Duration.ofSeconds(1));
+    private final FingerprintV1 fingerprints = new FingerprintV1(new TriageFingerprintSettings(
+            List.of("org.our.sadari"), Duration.ofSeconds(600)));
+    private final TriageApprovalSnapshot snapshots = new TriageApprovalSnapshot(fingerprints);
+    private final TriageNotificationRenderer renderer = new TriageNotificationRenderer(snapshots, ai, settings);
+
+    @Test
+    void normalMessageIncludesOnlyBoundedSafeSummaryAndIdentifiersInPlainText() {
+
+        Claim claim = claim(false, "요약 <@U123> @channel https://untrusted.example/path user@example.com "
+                + WEBHOOK, "가설 " + "한😀".repeat(800));
+        String payload = renderer.render(claim);
+        assertThat(payload.getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(16384);
+        assertThat(payload).doesNotContain(WEBHOOK, "user@example.com", "<@", "@channel", "https://",
+                "stackFrameIndexes", "description", "password=");
+        var parsed = json.readTree(payload);
+        var block = parsed.path("blocks").get(0).path("text");
+        assertThat(block.path("type").stringValue()).isEqualTo("plain_text");
+        assertThat(block.path("text").stringValue()).contains("HIGH", "0.75", "원인 추정", "발생 횟수: 총 7",
+                "고정 액션: 300 / 버전 0", "GET /api/v1/triage/events/1");
+        assertThat(block.path("text").stringValue().codePointCount(0,
+                block.path("text").stringValue().length())).isLessThanOrEqualTo(3000);
+        assertThat(StandardCharsets.UTF_8.newEncoder().canEncode(block.path("text").stringValue())).isTrue();
+        assertThat(parsed.path("unfurl_links").booleanValue()).isFalse();
+    }
+
+    @Test
+    void fallbackHasNoInventedSeverityConfidenceOrApprovalActionAndMasksAnyWebhookBeforeStorage() {
+
+        String payload = renderer.render(claim(true, "ignored", "ignored"));
+        assertThat(payload).contains("수동 점검", "TIMEOUT", "승인 대상 액션: 없음")
+                .doesNotContain("HIGH", "confidence", "0.75", "고정 액션:", "CREATE_ISSUE");
+        String diagnostic = "endpoint " + WEBHOOK + " and HTTPS://hooks.slack.com/services/TOTHER/BOTHER/other_secret";
+        assertThat(new SensitiveDataMasker().mask(diagnostic, ""))
+                .isEqualTo("endpoint *** and ***");
+    }
+
+    @Test
+    void tamperedStoredActionCannotBecomeAnAlertAndRemovedTargetIsOnlyABlockedProposal() {
+
+        Claim valid = claim(false, "정상", "가설");
+        Message original = valid.message();
+        var changed = new Message(original.kind(), original.service(), original.environment(), original.eventStatus(),
+                original.eventVersion(), original.occurredAt(), original.occurrenceCount(), original.analysisId(),
+                original.analysisVersion(), original.resultJson(), null, original.contextJson(), original.configJson(),
+                original.actionId(), original.actionVersion(), original.actionJson(), "a".repeat(64));
+        assertThatThrownBy(() -> renderer.render(new Claim(1, 1, "execution", 0, NOW.plusSeconds(30), 0, changed)))
+                .isInstanceOf(TriageNotificationRenderer.InvalidMessage.class);
+        TriageAiSettings empty = new Binder(new MapConfigurationPropertySource(Map.of("aegis.ai.enabled", "false")))
+                .bind("aegis.ai", Bindable.of(TriageAiSettings.class)).get();
+        assertThat(new TriageNotificationRenderer(snapshots, empty, settings).render(valid))
+                .contains("TARGET_NOT_ALLOWED");
+    }
+
+    @Test
+    void storageRetryReusesTheSameSuccessfulHttpOutcomeAndNeverResends() {
+
+        var store = mock(TriageNotificationPersistence.class);
+        var slack = mock(SlackIncomingWebhook.class);
+        Claim claim = claim(false, "정상", "가설");
+        when(store.candidates(0)).thenReturn(List.of(1L));
+        when(store.claim(1, settings.claimLease())).thenReturn(claim);
+        when(store.freeze(any(), any())).thenReturn(claim);
+        when(store.authorize(claim)).thenReturn(claim);
+        when(slack.send(any(), any())).thenReturn(new SlackIncomingWebhook.Delivery(
+                SlackIncomingWebhook.Kind.SENT, "DELIVERED", null));
+        when(store.finish(any(), any())).thenThrow(new DataAccessResourceFailureException("synthetic"))
+                .thenReturn(true);
+        assertThat(new TriageNotificationWorker(store, renderer, slack, settings,
+                Clock.fixed(NOW, ZoneOffset.UTC)).runBatch()).isEqualTo(1);
+        verify(slack, times(1)).send(any(), any());
+        verify(store, times(2)).finish(any(), any());
+    }
+
+    @Test
+    void failedPreSendAuthorizationAndUnclaimableCandidatesDoNotSend() {
+
+        var store = mock(TriageNotificationPersistence.class);
+        var slack = mock(SlackIncomingWebhook.class);
+        when(store.candidates(0)).thenReturn(List.of(1L, 2L));
+        when(store.claim(1, settings.claimLease())).thenReturn(claim(false, "정상", "가설"));
+        assertThat(new TriageNotificationWorker(store, renderer, slack, settings,
+                Clock.fixed(NOW, ZoneOffset.UTC)).runBatch()).isZero();
+        verify(slack, times(0)).send(any(), any());
+    }
+
+    @Test
+    void authorizationDelayNeverRenewsTheFixedIoDeadlineOrSendsARealPost() throws Exception {
+
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        var posts = new java.util.concurrent.atomic.AtomicInteger();
+        server.createContext("/", exchange -> {
+            posts.incrementAndGet();
+            exchange.sendResponseHeaders(200, 2);
+            exchange.getResponseBody().write("ok".getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
+        server.start();
+        var time = new java.util.concurrent.atomic.AtomicReference<>(NOW);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> time.get());
+        var store = mock(TriageNotificationPersistence.class);
+        Claim claim = claim(true, "ignored", "ignored");
+        when(store.candidates(0)).thenReturn(List.of(1L));
+        when(store.claim(1, settings.claimLease())).thenReturn(claim);
+        when(store.freeze(any(), any())).thenReturn(claim);
+        when(store.authorize(claim)).thenAnswer(invocation -> {
+            time.set(NOW.plusSeconds(11));
+            return claim;
+        });
+        try (var slack = new SlackIncomingWebhook(settings, clock,
+                java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"))) {
+            assertThat(new TriageNotificationWorker(store, renderer, slack, settings, clock).runBatch()).isEqualTo(1);
+            assertThat(posts.get()).isZero();
+            var outcome = org.mockito.ArgumentCaptor.forClass(TriageNotificationPersistence.Outcome.class);
+            verify(store).finish(any(), outcome.capture());
+            assertThat(outcome.getValue().kind()).isEqualTo(TriageNotificationPersistence.Result.UNKNOWN);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void frozenPayloadIsReusedOnlyWithItsOriginalHashAndSafeContent() {
+
+        Claim claim = claim(false, "정상", "가설");
+        String payload = renderer.render(claim);
+        Claim fixed = new Claim(1, 1, "execution", 1, NOW.plusSeconds(30), 1, claim.message(),
+                payload, TriageNotificationPersistence.hash(payload));
+        assertThat(renderer.render(fixed)).isEqualTo(payload);
+        assertThatThrownBy(() -> renderer.render(new Claim(1, 1, "execution", 1,
+                NOW.plusSeconds(30), 1, claim.message(), payload, "a".repeat(64))))
+                .isInstanceOf(TriageNotificationRenderer.InvalidMessage.class);
+        String unsafe = payload.replace("정상", "user@example.com");
+        assertThatThrownBy(() -> renderer.render(new Claim(1, 1, "execution", 1,
+                NOW.plusSeconds(30), 1, claim.message(), unsafe, TriageNotificationPersistence.hash(unsafe))))
+                .isInstanceOf(TriageNotificationRenderer.InvalidMessage.class);
+    }
+
+    private Claim claim(boolean fallback, String summary, String cause) {
+
+        String input = """
+                {"eventType":"UNHANDLED_EXCEPTION","exception":{"type":"java.lang.RuntimeException",
+                "message":"connection failed","stackTrace":["at org.our.sadari.Data.run(Data.java:12)"]}}
+                """;
+        var context = new TriageAnalysisContext(new TriageEvidence(fingerprints), Map.of(), Set.of(),
+                new TriageAnalysisContext.Limits()).select(input, false, List.of(), text -> 100, 0);
+        var result = json.createObjectNode().put("schemaVersion", "1").put("summary", summary)
+                .put("severity", "HIGH").put("rootCause", cause).put("confidence", 0.75);
+        result.putArray("evidence").addObject().putArray("stackFrameIndexes").add(0);
+        result.putObject("suggestedAction").put("type", "CREATE_ISSUE").put("targetRef", "sample-tracker")
+                .putObject("parameters").put("title", "장애 검토").put("description", "수동 확인");
+        // 이미 마스킹된 저장 결과가 실제 분석 계약임을 유지.
+        String safe = json.writeValueAsString(new SensitiveDataMasker().maskTree(result, ""));
+        String config = "{\"targets\":[\"sample-tracker\"]}";
+        String fixed = snapshots.prepare(new io.aegistriage.triage.TriageApprovalPersistence.Candidate(
+                1, 100, 1, safe, context.contextJson(), config), "").snapshotJson();
+        return new Claim(1, 1, "execution", 0, NOW.plusSeconds(30), 0,
+                new Message(fallback ? "FALLBACK" : "APPROVAL_REQUEST", "sadari-api", "prod", "PENDING_APPROVAL",
+                    2, NOW, 7, 100, 1, safe, "TIMEOUT", context.contextJson(), config,
+                    fallback ? null : 300L, fallback ? null : 0L, fallback ? null : fixed,
+                    fallback ? null : TriageApiSettings.sha256(fixed)));
+    }
+}

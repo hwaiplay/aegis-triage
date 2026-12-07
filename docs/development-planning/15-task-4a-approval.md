@@ -1,5 +1,7 @@
 # Task 4a 승인 대기 구성
 
+이 문서의 10개/128컬럼·PENDING 의도·102/62 검증은 Task 4a 당시 기록입니다. 현재 V5 Slack 발송 상태·기본 비활성·11개/148컬럼과 실제 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다.
+
 Task 3c가 저장한 정상 `ANALYZED` 분석을 고정 제안과 `PENDING_APPROVAL`로 인계합니다.
 사람의 승인 결정이나 외부 쓰기 허가는 발급하지 않습니다. LLM 호출·Slack 전송·승인/반려 API·외부 실행·배포는 없습니다.
 기능/상태 기준은 [SPEC](../../SPEC.md), 마스킹·승인 게이트는 [POLICY](../../POLICY.md)를 따릅니다.

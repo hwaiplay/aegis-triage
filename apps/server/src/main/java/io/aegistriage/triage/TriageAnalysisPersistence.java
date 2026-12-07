@@ -336,6 +336,7 @@ public class TriageAnalysisPersistence {
                 notification.status = "PENDING";
                 notification.retainUntil = retain;
                 notification.createdAt = now;
+                notification.updatedAt = now;
                 entityManager.persist(notification);
             }
             entityManager.flush();

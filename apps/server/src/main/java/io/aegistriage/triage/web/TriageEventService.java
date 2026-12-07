@@ -207,7 +207,9 @@ class TriageEventService {
                         payloads.safeStored(analysis.resultJson()), analysis.reason(),
                         payloads.safeStored(analysis.provenanceJson())), actionView(event, group, action),
                 notification == null ? null : new NotificationView(notification.id(), notification.kind(),
-                        notification.status(), notification.target(), notification.retainUntil()));
+                        notification.status(), notification.target(), notification.retainUntil(),
+                        notification.attemptCount(), notification.errorCode(), notification.sentAt(),
+                        notification.nextAttemptAt(), notification.version()));
     }
 
     private ActionView actionView(TriageEvent event, TriageFingerprint group, StoredAction action) {
@@ -248,7 +250,8 @@ class TriageEventService {
             JsonNode proposal, String actionHash, String executionStatus, String blockReason, Instant retainUntil) {
     }
 
-    record NotificationView(long notificationId, String kind, String status, String targetRef, Instant retainUntil) {
+    record NotificationView(long notificationId, String kind, String status, String targetRef, Instant retainUntil,
+            int attemptCount, String errorCode, Instant sentAt, Instant nextAttemptAt, long version) {
     }
 
     record EventPage(List<EventView> items, Long nextCursor, boolean hasNext) {

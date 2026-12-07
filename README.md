@@ -10,7 +10,7 @@
 
 운영 오류는 한 번의 장애에서도 여러 요청에 걸쳐 반복됩니다. Aegis Triage는 전송 재시도와 실제 재발생을 구분하고, 민감정보를 제거한 이벤트를 사건 단위로 묶습니다. 이후 이 자료를 바탕으로 원인 후보와 대응 방안을 제안하고, 사람이 승인한 변경만 실행하는 것이 목표입니다.
 
-첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. 실제 사다리 수집기 연결, Slack 전송, 사람의 승인/실행과 운영 배포는 후속 범위입니다.
+첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 실제 사다리 수집기 연결, 사람의 승인/실행과 운영 배포는 후속 범위입니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
@@ -145,7 +145,7 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 ## 데이터 모델
 
-V4까지의 스키마는 **업무/제어 테이블 10개·128개 컬럼**과 별도 Flyway 관리 테이블입니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, V3/V4의 격리 검증과 영구 DB 적용은 구분합니다.
+V5까지의 스키마는 **업무/제어 테이블 11개·148개 컬럼**과 별도 Flyway 관리 테이블입니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, V3~V5의 격리 검증과 영구 DB 적용은 구분합니다.
 
 | 테이블 | 책임 | 관계·제약 |
 | --- | --- | --- |
@@ -158,17 +158,18 @@ V4까지의 스키마는 **업무/제어 테이블 10개·128개 컬럼**과 별
 | `TB_TRIAGE_AI_BUDGET` | 앱 전체 일/월 금액과 횟수·전역 선점 | 기간별 유일 집계, USD DECIMAL, 고정 GLOBAL 제어 |
 | `CT_TRIAGE_ANALYSIS` | 검증한 정상/폴백 결과·출처 버전 | 이벤트·작업당 최종 1개, 런타임 수정 금지 |
 | `CT_TRIAGE_ACTION` | 저장 분석의 고정 제안·해시·분석 버전 | 이벤트당 1개, NOT_REQUESTED, 런타임 수정/실행 없음 |
-| `CT_TRIAGE_NOTIFICATION` | 정상 승인 대기·폴백 수동 검토 알림 의도 | 사건/분석 복합 FK, 이벤트+유형 유일, PENDING 저장·전송 없음 |
+| `CT_TRIAGE_NOTIFICATION` | 정상 승인 대기·폴백 수동 검토 알림 의도 | 사건/분석 복합 FK, 고정 발송 본문·해시, 제한된 전송 상태/횟수 |
+| `TB_TRIAGE_NOTIFICATION_GATE` | 전체 알림 동시 1건·발송 간격 | 고정 operator-review 행, lease/버전·429 대기 하한 |
 
 출처 하나에 여러 그룹·이벤트가 속하고, 그룹은 대표 및 개별 발생을 연결하며 이벤트마다 상태 이력을 남깁니다. 이벤트↔그룹의 복합 FK에 출처를 포함해 다른 출처의 대표·그룹 연결을 막습니다. 새 그룹은 같은 트랜잭션에서 `그룹 생성 → 이벤트 저장 → 대표 연결`을 완료하고 커밋 전에 연결을 검증합니다. 기존 V1 이벤트의 그룹 NULL은 호환을 위해 허용하며 소급 생성하지 않습니다.
 
 쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정·승인 대기 구성 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 실제 삭제 배치와 운영 백업·복원은 후속 구현입니다.
 
-스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4`로 관리합니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
+스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4 → V5`로 관리합니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
 
-[V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [V3 분석/예산](apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql) · [V4 고정 액션](apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
+[V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [V3 분석/예산](apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql) · [V4 고정 액션](apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql) · [V5 알림 발송](apps/server/src/main/resources/db/migration/V5__add_durable_slack_delivery.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
 
-[DB 명세 Google 스프레드시트](https://docs.google.com/spreadsheets/d/1Er3NLF9nEoH5pnN64bS_woVgkbQTWoC7F4RCZgc3LGg/edit)는 V1 당시 3개 테이블·39개 컬럼 기록입니다. 현재 구조는 위 SQL과 [Task 4a 기록](docs/development-planning/15-task-4a-approval.md)을 기준으로 확인합니다.
+[DB 명세 Google 스프레드시트](https://docs.google.com/spreadsheets/d/1Er3NLF9nEoH5pnN64bS_woVgkbQTWoC7F4RCZgc3LGg/edit)는 V1 당시 3개 테이블·39개 컬럼 기록입니다. 현재 구조는 위 SQL과 [Task 4b 기록](docs/development-planning/16-task-4b-slack.md)을 기준으로 확인합니다.
 
 ## API 계약
 
@@ -245,7 +246,7 @@ V4까지의 스키마는 **업무/제어 테이블 10개·128개 컬럼**과 별
 | --- | --- | --- |
 | Language / Web | Java 21, Spring Boot 4.1.1, Spring MVC | 동기 HTTP API, `apps/server`, `io.aegistriage` |
 | Persistence | Spring Data JPA, Hibernate, MySQL 8.4.11, Connector/J·HikariCP | 명시적 물리 매핑, 트랜잭션·잠금·버전 관리 |
-| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V3 보존·V4 고정 액션 추가 |
+| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V4 보존·V5 알림 전달 추가 |
 | Input / Error | Jakarta Bean Validation, Jackson 3, Spring ProblemDetail | 구조·범위 검증, 엄격한 JSON 처리, 안전한 오류 계약 |
 | Build / Test | Gradle Wrapper 9.8.1, JUnit Jupiter, Spring Boot 테스트 | 기본 test와 실제 HTTP/MySQL integrationTest 분리 |
 | CI | GitHub Actions, 일회용 MySQL 서비스 | 최소 읽기 권한, 분리 계정·스키마, 보고서 보존 |
@@ -289,7 +290,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 ### 2. DB 기반 API 실행
 
-먼저 전용 MySQL 스키마에 Flyway V1·V2·V3·V4를 적용하고 최소 권한 실행 계정과 별도 마이그레이션 계정을 준비합니다. 수집 출처·키 해시는 관리 절차로 등록해야 하며 출처 등록 API나 기본 키는 제공하지 않습니다.
+먼저 전용 MySQL 스키마에 Flyway V1·V2·V3·V4·V5를 적용하고 최소 권한 실행 계정과 별도 마이그레이션 계정을 준비합니다. 수집 출처·키 해시는 관리 절차로 등록해야 하며 출처 등록 API나 기본 키는 제공하지 않습니다.
 
 | 필수 환경 변수 | 용도 |
 | --- | --- |
@@ -325,6 +326,8 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 저장된 정상 분석을 승인 대기로 넘기려면 `AEGIS_APPROVAL_ENABLED=true`로 별도 활성화합니다(기본 false, `AEGIS_APPROVAL_POLL_DELAY=5s`). AI 활성화나 제공자 키가 없어도 인계할 수 있습니다. 고정 action/notification을 기존 인증된 GET 단건/목록에서 조회하며, 출처 해제·대상 제거는 차단 사유로 표시합니다. 이 단계는 승인 버튼/API나 Slack 전송·외부 실행을 제공하지 않습니다. [실제 필드와 운영 기준](docs/development-planning/15-task-4a-approval.md)
 
+정제 알림을 Slack에 전달하려면 `AEGIS_NOTIFICATION_ENABLED=true`와 비밀 환경 변수 `AEGIS_SLACK_WEBHOOK_URL`을 별도로 주입합니다(기본 off). AI·승인 대기 워커와 독립이며, 전역 동시 1건·결과 정산 뒤 최소 1초 간격입니다. 429만 최대 총 3회 재시도하고 UNKNOWN은 자동 재발송하지 않습니다. 조회의 notification에 실제 status·attemptCount·errorCode·sentAt 등이 추가됩니다. DB 없이 고정 연결 메시지 한건만 보내는 명시적 `:apps:server:slackCheck`도 있으며 [Task 4b 설정/범위](docs/development-planning/16-task-4b-slack.md)를 먼저 확인합니다.
+
 ## 구현 단계와 운영 계획
 
 | 단계 | 범위 | 상태 |
@@ -335,7 +338,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | Task 3b | v1 구조·근거·논리 액션 검증, 보정·폴백 판정 | 완료, 3c에서 호출/결과 확정 연결 |
 | Task 3c | OpenAI 호출·전역 예산/시도 예약·분석/폴백 결과 저장 | 구현·HTTP 대역/격리 MySQL 검증 완료. [3c 기록](docs/development-planning/14-task-3c-analysis.md) |
 | Task 4a | 저장 분석→고정 액션·PENDING_APPROVAL·정상 알림 의도 | 구현, 검증은 [4a 기록](docs/development-planning/15-task-4a-approval.md) |
-| Task 4b | Slack 전달과 실패 격리 | 예정 |
+| Task 4b | Slack 전달과 실패 격리 | 구현, 검증은 [4b 기록](docs/development-planning/16-task-4b-slack.md) |
 | Task 5 | 사람 승인/반려와 허용된 후속 액션 실행 | 예정 |
 
 후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 승인/반려·후속 실행 API는 아직 구현하지 않았습니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.

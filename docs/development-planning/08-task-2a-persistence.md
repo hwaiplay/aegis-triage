@@ -2,7 +2,7 @@
 
 확인일: 2026년 12월 6일. 출처·이벤트·상태 이력의 Entity/Repository와 실제 MySQL 저장 기반을 구현·검증했습니다. 웹훅 인증·마스킹·지문 중복·분석·승인 API는 Task 2b 이후 범위입니다.
 
-이 문서의 3개 테이블·V1 결과는 당시 기록입니다. 현재 관리 명령은 저장소의 V1~V4까지 적용하며 [Task 3c](14-task-3c-analysis.md)·[Task 4a](15-task-4a-approval.md)의 분석/비용·고정 액션 최소 권한과 10개 스키마·검증 환경을 함께 확인합니다. 서버의 자동 DDL/Flyway 실행은 여전히 없고 기존 Mac mini 영구 DB의 적용 버전은 [운영 기록](07-mac-mini-database.md)을 따릅니다.
+이 문서의 3개 테이블·V1 결과는 당시 기록입니다. 현재 관리 명령은 저장소의 V1~V5까지 적용하며 [Task 3c](14-task-3c-analysis.md)·[Task 4a](15-task-4a-approval.md)·[Task 4b](16-task-4b-slack.md)의 분석/비용·고정 액션·발송 최소 권한과 11개 스키마·검증 환경을 함께 확인합니다. 서버의 자동 DDL/Flyway 실행은 여전히 없고 기존 Mac mini 영구 DB의 적용 버전은 [운영 기록](07-mac-mini-database.md)을 따릅니다.
 
 ## 구현 범위
 

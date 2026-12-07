@@ -159,14 +159,18 @@ class TriageRestartIntegrationTests {
 
     private ConfigurableApplicationContext start(String url, String targets) {
 
-        Map<String, Object> settings = Map.of(
-                "aegis.approval.enabled", false, "aegis.ai.enabled", false,
-                "server.port", 0, "spring.datasource.url", url,
-                "spring.datasource.username", required("AEGIS_TEST_DB_USERNAME"),
-                "spring.datasource.password", required("AEGIS_TEST_DB_PASSWORD"),
-                "aegis.triage.operator-token-hash", TriageApiSettings.sha256("synthetic_restart_operator_token"),
-                "aegis.triage.active-key-id", "k1", "aegis.triage.payload-keys.k1", "c".repeat(64),
-                "aegis.ai.targets", targets);
+        Map<String, Object> settings = new java.util.HashMap<>();
+        settings.put("aegis.notification.enabled", false);
+        settings.put("aegis.approval.enabled", false);
+        settings.put("aegis.ai.enabled", false);
+        settings.put("server.port", 0);
+        settings.put("spring.datasource.url", url);
+        settings.put("spring.datasource.username", required("AEGIS_TEST_DB_USERNAME"));
+        settings.put("spring.datasource.password", required("AEGIS_TEST_DB_PASSWORD"));
+        settings.put("aegis.triage.operator-token-hash", TriageApiSettings.sha256("synthetic_restart_operator_token"));
+        settings.put("aegis.triage.active-key-id", "k1");
+        settings.put("aegis.triage.payload-keys.k1", "c".repeat(64));
+        settings.put("aegis.ai.targets", targets);
         return new SpringApplicationBuilder(AegisTriageApplication.class).profiles("db")
                 .initializers(context -> context.getEnvironment().getPropertySources()
                         .addFirst(new MapPropertySource("isolated-restart-settings", settings))).run();

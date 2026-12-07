@@ -18,6 +18,13 @@ public final class AnalysisFixtureCleanup {
                     budget.CLAIM_EXPIRES_DT = NULL
                 WHERE event.TRIAGE_SOURCE_SN = ? AND budget.PERIOD_CD = 'GLOBAL'
                 """, sourceId);
+        jdbc.update("""
+                UPDATE TB_TRIAGE_NOTIFICATION_GATE gate
+                JOIN CT_TRIAGE_NOTIFICATION notification ON notification.TRIAGE_NOTIFICATION_SN=gate.TRIAGE_NOTIFICATION_SN
+                JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN=notification.TRIAGE_EVENT_SN
+                SET gate.TRIAGE_NOTIFICATION_SN=NULL, gate.EXECUTION_ID=NULL, gate.CLAIM_EXPIRES_DT=NULL
+                WHERE event.TRIAGE_SOURCE_SN=?
+                """, sourceId);
         for (String table : new String[] {"CT_TRIAGE_NOTIFICATION", "CT_TRIAGE_ACTION", "CT_TRIAGE_ANALYSIS",
                 "CT_TRIAGE_ANALYSIS_ATTEMPT", "CT_TRIAGE_ANALYSIS_JOB"}) {
             String relation = table.equals("CT_TRIAGE_ANALYSIS_ATTEMPT")

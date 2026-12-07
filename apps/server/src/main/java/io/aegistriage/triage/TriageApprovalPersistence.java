@@ -115,6 +115,7 @@ public class TriageApprovalPersistence {
             notification.status = "PENDING";
             notification.retainUntil = retain;
             notification.createdAt = now;
+            notification.updatedAt = now;
             entityManager.persist(notification);
             entityManager.flush();
             return true;
@@ -138,7 +139,8 @@ public class TriageApprovalPersistence {
                 + "notification where notification.eventId in :ids", TriageNotification.class)
                 .setParameter("ids", eventIds).getResultList()) {
             notifications.put(notification.eventId, new StoredNotification(notification.id, notification.kind,
-                    notification.target, notification.status, notification.retainUntil));
+                    notification.target, notification.status, notification.retainUntil, notification.attemptCount,
+                    notification.error, notification.sentAt, notification.nextAttempt, notification.version));
         }
         return new Views(Map.copyOf(actions), Map.copyOf(notifications));
     }
@@ -154,7 +156,8 @@ public class TriageApprovalPersistence {
             String hash, String executionStatus, long version, Instant retainUntil) {
     }
 
-    public record StoredNotification(long id, String kind, String target, String status, Instant retainUntil) {
+    public record StoredNotification(long id, String kind, String target, String status, Instant retainUntil,
+            int attemptCount, String errorCode, Instant sentAt, Instant nextAttemptAt, long version) {
     }
 
     public record Views(Map<Long, StoredAction> actions, Map<Long, StoredNotification> notifications) {

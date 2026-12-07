@@ -54,6 +54,13 @@ tasks.named('test') {
   useJUnitPlatform()
 }
 
+tasks.register('slackCheck', JavaExec) {
+  description = 'Sends exactly one fixed Slack connection check using an environment-only webhook secret.'
+  group = 'verification'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'io.aegistriage.triage.web.SlackConnectionCheck'
+}
+
 tasks.register('integrationTest', Test) {
   description = 'Runs persistence tests against the explicitly configured isolated MySQL test database.'
   group = 'verification'
@@ -61,6 +68,7 @@ tasks.register('integrationTest', Test) {
   classpath = sourceSets.integrationTest.runtimeClasspath
   useJUnitPlatform()
   systemProperty 'user.timezone', 'Asia/Seoul'
+  systemProperty 'aegis.test.classpath', sourceSets.integrationTest.runtimeClasspath.asPath
   outputs.upToDateWhen { false }
   doFirst {
     ['AEGIS_TEST_DB_URL', 'AEGIS_TEST_UPGRADE_DB_URL', 'AEGIS_TEST_DB_USERNAME', 'AEGIS_TEST_DB_PASSWORD',
