@@ -12,6 +12,8 @@
 
 첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 실제 사다리 수집기 연결·외부 실행·운영 배포는 후속 범위입니다.
 
+사다리의 익명 HTTP 장애 송신 코드는 기본 비활성으로 준비했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 운영 출처/키 등록·실제 수집 활성화와 연동은 미검증이며 독립 검증 판정도 별도로 기록합니다.
+
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
 ## 프로젝트가 해결하는 문제

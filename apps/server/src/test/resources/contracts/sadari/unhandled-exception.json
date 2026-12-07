@@ -1,0 +1,23 @@
+{
+  "source": "SADARI",
+  "sourceEventId": "123e4567-e89b-42d3-a456-426614174000",
+  "service": "sadari-api",
+  "environment": "prod",
+  "occurredAt": "2026-12-07T00:00:00Z",
+  "eventType": "UNHANDLED_EXCEPTION",
+  "httpStatus": 500,
+  "requestContext": {
+    "requestId": "123e4567-e89b-42d3-a456-426614174000",
+    "method": "GET",
+    "route": "/api/items/{id}"
+  },
+  "exception": {
+    "type": "java.lang.IllegalStateException",
+    "stackTrace": [
+      "java.lang.IllegalStateException",
+      "at example.Framework.run(Framework.java:10)",
+      "Caused by: java.lang.IllegalArgumentException",
+      "at org.our.sadari.SafeService.getItem(SafeService.java:42)"
+    ]
+  }
+}

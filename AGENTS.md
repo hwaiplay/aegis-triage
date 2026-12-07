@@ -21,7 +21,7 @@
 | 환경·프로필·빌드 기반·현재 구현 상태 | [기술 스택](docs/development-planning/01-tech-stack.md): 환경·프로필·빌드 기반과 설치·연결·테스트의 현재 상태를 확인·변경할 때 읽습니다. |
 | 기능·상태·API·데이터 모델·태스크 | [SPEC.md](SPEC.md): 기능 명세, 7개 상태(RECEIVED ~ FALLBACK_COMPLETED)의 전이, API 계약, 데이터 모델/테이블 초안, Task 1 ~ Task 5 분할·완료 기준을 확인·설계·구현·검토할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
 | 인증·중복·마스킹·스키마 검증/폴백·승인 게이트 | [POLICY.md](POLICY.md): 웹훅 인증의 401 차단, 지문(Fingerprint) 중복 억제·쿨다운, 컨텍스트 제한·민감정보 마스킹, JSON 스키마 검증·재시도·폴백, Slack 실패 격리, Human-in-the-loop 승인 게이트를 적용·구현·검토하거나 테스트를 작성할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |
-| Java·서버 테스트·API | [Java](docs/development-planning/rules/javaRules.md). 웹훅 인증·입력 제한·마스킹·전송 멱등성·접수/조회 구현·테스트·실행 설정은 [Task 2b 구현](docs/development-planning/09-task-2b-intake.md)을 함께 읽습니다. |
+| Java·서버 테스트·API | [Java](docs/development-planning/rules/javaRules.md). 웹훅 인증·입력 제한·마스킹·전송 멱등성·접수/조회 구현·테스트·실행 설정은 [Task 2b 구현](docs/development-planning/09-task-2b-intake.md)을 함께 읽습니다. 실제 사다리 송신기와 수신 계약을 구현·검토·검증할 때는 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 함께 읽습니다. |
 | 지문 정규화·쿨다운·집계·V2 | [Task 2c 구현](docs/development-planning/10-task-2c-fingerprint.md): fp1·절단 전 계산·600초 경계·출처 잠금·횟수/버전·그룹 보관·V2 적용 및 테스트 시 읽습니다. Java·JPA·SQL·DB 명명·보안 규칙도 함께 적용합니다. |
 | 분석 컨텍스트·핵심 근거·가이드·토큰 예산 | [Task 3a 구현](docs/development-planning/11-task-3a-context.md): ctx1 접수/저장·조회 비노출·용량 부족 표시·기존 데이터 호환·순수 가이드/토큰 선택과 Task 3c의 실제 분석 연결 경계를 확인·구현·검토할 때 읽습니다. Java·보안·SPEC/POLICY도 함께 적용합니다. |
 | 분석 출력·JSON 스키마·근거 참조·폴백 판정 | [Task 3b](docs/development-planning/13-task-3b-output.md): v1 구조·실제 전달 근거·논리 액션/허용 대상·반환 전 마스킹·보정/폴백 순수 판정을 확인·구현·검토할 때 읽습니다. 실제 호출·영속 전이는 Task 3c와 구분하고 Java·보안·SPEC/POLICY도 적용합니다. |

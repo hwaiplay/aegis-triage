@@ -1,0 +1,14 @@
+{
+  "source": "SADARI",
+  "sourceEventId": "123e4567-e89b-42d3-a456-426614174000",
+  "service": "sadari-api",
+  "environment": "prod",
+  "occurredAt": "2026-12-07T00:00:00Z",
+  "eventType": "HTTP_5XX",
+  "httpStatus": 503,
+  "requestContext": {
+    "requestId": "123e4567-e89b-42d3-a456-426614174000",
+    "method": "GET",
+    "route": "/api/items/{id}"
+  }
+}
