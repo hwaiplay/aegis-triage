@@ -8,6 +8,8 @@
 
 ## 설정과 환경 분리
 
+무료 폴백·Slack 운영 설정을 변경할 때는 [23 운영 Slack](../23-operational-slack.md)의 두 모드 상호 배제·기본 off·백로그 확인·별도 override·비밀 주입·실제 채널 수신/복구 검증을 적용합니다. 22 단계의 후속 기능 비활성 범위를 이번에 허용한 운영 알림과 혼동하지 않습니다. 유료 AI·승인/외부 실행·공개 ingress/CD는 별도입니다.
+
 - YAML·환경 변수의 이름·기본값·단위·용도를 README와 일치시킵니다. 비밀값은 Git·예시·로그에 넣지 않습니다.
 - 기본 local 프로필은 DB 없이 실행하고 db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받습니다. 두 프로필을 함께 활성화하지 않습니다.
 - DB 없는 local 동작을 운영용 인증·권한 우회 근거로 사용하지 않습니다. 배포용 prod는 db를 포함하고 local과 함께 활성화하지 않습니다. prod/TLS·내부 health 계약은 [앱 배포 준비](../19-app-deployment.md), 실제 적용/검증은 [앱 실제 배포](../21-app-deployment.md)를 따르며 공개 노출 정책은 실제 경로 도입 전에 검증합니다.

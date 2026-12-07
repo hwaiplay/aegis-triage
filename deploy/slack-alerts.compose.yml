@@ -1,0 +1,8 @@
+services:
+  app:
+    environment:
+      AEGIS_AI_ENABLED: "false"
+      AEGIS_AI_FALLBACK_ONLY: "true"
+      AEGIS_NOTIFICATION_ENABLED: "true"
+      AEGIS_APPROVAL_ENABLED: "false"
+      AEGIS_DECISION_ENABLED: "false"

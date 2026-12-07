@@ -57,7 +57,7 @@ final class TriageAnalysisWorker {
 
     boolean runOne() {
 
-        if (!settings.enabled()) {
+        if (!settings.enabled() && !settings.fallbackOnly()) {
             return false;
         }
         persistence.enqueueMissing();
@@ -68,6 +68,10 @@ final class TriageAnalysisWorker {
         }
         if (work.failure() != null) {
             finish(work, Resolution.fallback(work.failure()));
+            return true;
+        }
+        if (settings.fallbackOnly()) {
+            finish(work, Resolution.fallback("AI_DISABLED"));
             return true;
         }
         // DB의 시험 Clock과 I/O 절대 기한을 분리하고 이 실행 안에서 다시 연장하지 않음.

@@ -1,5 +1,7 @@
 # Mac mini 애플리케이션 실제 배포
 
+이후 무료 폴백/Slack 활성화의 별도 override와 실제 검증은 [23 운영 Slack](23-operational-slack.md)을 따릅니다. 아래의 기능 4개 off는 21 단계 당시 기록입니다.
+
 이후 사다리 운영 수집의 출처/키·비공개 HTTPS·실제 연결 범위는 [22 운영 수집 연결](22-sadari-live-intake.md)을 따릅니다. 아래는 앱 최초 배포 당시의 검증 기록입니다.
 
 확인일: 2026년 12월 8일 KST

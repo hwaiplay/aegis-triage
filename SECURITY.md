@@ -1,5 +1,7 @@
 # 보안 정책
 
+명시적인 무료 폴백과 운영 Slack 전송의 설정/백로그·실제 검증 경계는 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다. AI 호출 없는 모드가 승인·외부 실행 권한을 만들지 않으며 기존 불명확한 호출의 비용/복구 사유를 덮지 않습니다.
+
 기준일: 2026년 12월 8일
 
 운영 DB 전용 Compose·TLS 개인키 권한·V1~V6 최소 권한·수동 백업/격리 복원은 [20 운영 DB 1단계](docs/development-planning/20-production-database.md), 후속 기능 4개 off의 loopback 앱 실제 적용·검증은 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. 사다리 운영 수집의 전용 키·라우트·Tailnet HTTPS·수동 배포 경계와 실제 검증은 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 기존 개발/테스트 V2·공개 경로·외부 실행과 구분합니다.

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.aegistriage.triage.TriageAnalysisPersistence;
@@ -68,6 +69,30 @@ class TriageAnalysisWorkerTests {
         when(persistence.startGeneration(any(), any(), anyString())).thenReturn(new Start(work, null));
         when(persistence.finish(any(), any())).thenReturn(true);
         when(provider.count(anyString(), any(), anyBoolean(), anyString(), any())).thenReturn(100);
+    }
+
+    @Test
+    void explicitFallbackOnlyCompletesBeforeReservationsOrProviderCalls() {
+
+        worker = worker(false, true);
+        assertThat(worker.runOne()).isTrue();
+        assertThat(finalResult().reason()).isEqualTo("AI_DISABLED");
+        verify(persistence, never()).reserve(any(), any(), anyInt());
+        verify(persistence, never()).beforeNetwork(any());
+        verify(persistence, never()).settle(any(), any());
+        verifyNoInteractions(provider);
+    }
+
+    @Test
+    void fallbackOnlyPreservesRecoveryAndSourceFailureInsteadOfReportingAiDisabled() {
+
+        worker = worker(false, true);
+        when(persistence.claim(any())).thenReturn(new Work(1L, 2L, "execution", 1, 1, NOW.plusSeconds(60),
+                INPUT, false, "LLM_RESULT_UNKNOWN"));
+        assertThat(worker.runOne()).isTrue();
+        assertThat(finalResult().reason()).isEqualTo("LLM_RESULT_UNKNOWN");
+        verify(persistence, never()).reserve(any(), any(), anyInt());
+        verifyNoInteractions(provider);
     }
 
     @Test
@@ -224,8 +249,14 @@ class TriageAnalysisWorkerTests {
 
     private TriageAnalysisWorker worker(boolean enabled) {
 
+        return worker(enabled, false);
+    }
+
+    private TriageAnalysisWorker worker(boolean enabled, boolean fallbackOnly) {
+
         Map<String, Object> values = new HashMap<>();
         values.put("aegis.ai.enabled", enabled);
+        values.put("aegis.ai.fallback-only", fallbackOnly);
         values.put("aegis.ai.api-key", "synthetic-provider-secret");
         values.put("aegis.ai.targets", "sample-tracker");
         var settings = new Binder(new MapConfigurationPropertySource(values))

@@ -489,7 +489,9 @@ public class TriageAnalysisPersistence {
                 throw new IllegalArgumentException("Invalid static analysis reason");
             }
             ObjectNode result = JsonMapper.builder().build().createObjectNode().put("reasonCode", reason)
-                    .put("summary", "자동 분석을 완료하지 못했습니다. 정제된 이벤트 정보를 사람이 확인해 주세요.")
+                    .put("summary", reason.equals("AI_DISABLED")
+                        ? "AI 분석 비활성 상태에서 오류를 접수했습니다. 정제된 이벤트 정보를 사람이 확인해 주세요."
+                        : "자동 분석을 완료하지 못했습니다. 정제된 이벤트 정보를 사람이 확인해 주세요.")
                     .put("manualReviewRequired", true);
             return new Resolution(true, reason, result.toString());
         }

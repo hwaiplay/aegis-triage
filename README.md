@@ -14,9 +14,11 @@
 
 사다리 익명 HTTP 장애 송신 코드의 기본 비활성을 유지하고, 운영 앱에서는 전용 출처/키와 비공개 Tailnet HTTPS로 수집을 활성화했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 동일 허용 라우트·기존 화면 보존·수동 배포와 합성 접수/재전송/중복·독립 검증, CI 미통합 한계는 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)에 기록합니다.
 
-Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 후속 기능 4개를 끈 앱을 기동했으며 실제 적용·검증 범위는 [앱 실제 배포](docs/development-planning/21-app-deployment.md)에 기록합니다. 이후 사다리 수집 연결은 22 기록의 범위를 따르며 AI·승인 대기·Slack·결정 4개는 계속 꺼져 있습니다. 공개 경로는 활성화하지 않았습니다.
+Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **무료 폴백과 Slack 알림을 활성화**했으며 실제 AI·승인 대기·결정 기능은 꺼져 있습니다. 실제 전달과 재시작/복구 검증은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따르며 공개 경로는 활성화하지 않았습니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
+
+유료 AI 없이 오류를 알릴 때는 명시적인 무료 폴백 모드를 사용합니다. `AEGIS_AI_FALLBACK_ONLY=true`는 API 키·비용 예약·외부 AI 호출 없이 수동 점검 안내와 Slack 전송 의도를 저장하며, 실제 AI 모드와 동시에 켤 수 없습니다. 실제 사다리 수집기의 새 합성 오류로 Slack 도착을 확인했고, 같은 지문의 추가 발생과 이지스 재시작에는 알림을 추가 발송하지 않았습니다. 운영 활성화·기존 대기 작업·전용 Slack 채널 검증과 복구는 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
 ## 프로젝트가 해결하는 문제
 
@@ -40,13 +42,18 @@ flowchart LR
     Auth --> Prepare["입력·출처 범위 검증·본문 HMAC<br/>마스킹·fp1·ctx1 준비"]
     Prepare --> Intake["접수 트랜잭션<br/>출처 잠금·멱등성·쿨다운 판정"]
     Intake --> DB[("MySQL<br/>접수·집계·분석 작업·비용·결과·이력")]
-    DB --> Job["대표 작업 선점·비용 예약<br/>AI 명시적 활성화 시"]
-    Job --> AI["OpenAI Responses<br/>정확한 입력 계산·제한된 생성"]
+    DB --> Job["대표 작업 선점<br/>AI 또는 무료 폴백 명시적 활성화 시"]
+    Job --> Free["무료 폴백 모드<br/>AI_DISABLED·수동 점검 안내"]
+    Job --> Budget["실제 AI 모드<br/>영속 비용 예약"]
+    Budget --> AI["OpenAI Responses<br/>정확한 입력 계산·제한된 생성"]
     AI --> Validate["스키마·근거·권한 검증<br/>또는 규칙 폴백"]
     Validate --> Finalize["결과·상태 이력·작업 완료<br/>폴백 알림 의도 원자 저장"]
+    Free --> Finalize
     Finalize --> DB
     DB --> Pending["저장 ANALYZED → 고정 제안·승인 대기<br/>4a 명시적 활성화 시, 외부 호출 없음"]
     Pending --> DB
+    DB --> Notification["고정 알림 본문·제한된 전송<br/>Slack 명시적 활성화 시"]
+    Notification --> Slack["Slack 채널<br/>실패·불명확 전달 격리"]
     Operator["운영자 조회"] --> OperatorAuth["별도 Bearer 인증"]
     OperatorAuth --> Query["보관 범위·커서 조회<br/>내부 근거 필드 제거"]
     Query --> DB
@@ -262,6 +269,8 @@ V6까지의 스키마는 **업무/제어 테이블 12개·165개 컬럼**과 별
 
 ## 검증과 CI
 
+무료 폴백/Slack의 최종 기본 144개·build, 독립 새 격리 MySQL 관련 5개와 최종 이미지 HTTP/재시작 16개 검증을 통과했습니다. 가드 보완 전 최초 후보의 전체 MySQL 90개는 별도 기록으로 구분합니다. 실제 운영 채널 수신·기존 백로그·전송/중복/재시작 검증 범위와 최종 대상 해시는 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
+
 2026년 12월 7일 보안 감사 후속 수정은 접힌 민감 헤더 마스킹과 알림 선점의 현재 액션 조회를 보완했습니다. 구현자와 독립 검증자가 각각 관리 임시 복사본·별도 일회용 DB에서 **기본 131개·MySQL 85개·build·V1~V6 migrate/validate**를 직접 실행해 모두 exit 0, 실패·오류·건너뜀 0을 확인했습니다. 검증 시점 전체 144파일 해시는 `15b3534829265e252a3419a50ae884d9e39eb9329f704ee882fff49e96bc28f6`이며 이후 결과 반영은 문서 3개만 변경했습니다. [수정 범위·명령·독립 검증 기록](docs/development-planning/16-task-4b-slack.md#보안-감사-후속-수정--2026년-12월-7일)을 따릅니다. 위 결과는 푸시 전 로컬 검증 기록이며, 원격 CI 결과는 해당 커밋의 Actions에서 확인합니다. 이번 검증에서 실제 Slack·유료 AI·외부 액션·운영 DB 변경·배포는 수행하지 않았습니다.
 
 Task 3c 최초 구현 시점의 독립 검증 기록은 **기본 88개·MySQL 통합 53개·build 통과**입니다. 모두 실패·오류·건너뜀 0이며, 새 일회용 DB에서 V1~V3 적용·승격·제한 권한과 함께 실행했습니다. 후속 경계 보완의 검증 범위와 파일 해시·명령·결과, 실제 유료 모델 미검증 범위는 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다.
@@ -319,9 +328,13 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 ### 3. AI 분석 선택 활성화
 
+무료 폴백을 사용 중이면 `AEGIS_AI_FALLBACK_ONLY=false`로 전환해야 합니다. 실제 AI와 무료 폴백이 동시에 true인 설정은 시작을 거부합니다.
+
 위 DB·인증 설정에 더해 `AEGIS_AI_ENABLED=true`, 비밀 환경의 `AEGIS_OPENAI_API_KEY`, 서버가 허용할 논리 대상 `AEGIS_AI_TARGETS`가 필요합니다. 기본값은 비활성이며 키·대상이 없으면 활성화를 거부합니다. 실행 명령은 위 `db` 실행과 같습니다.
 
 기본 모델은 `gpt-6-luna`, 월 USD 10·일 USD 1·일 생성 시도 예약 100회입니다. 모델 변경 시 `AEGIS_AI_INPUT_USD_PER_MILLION`·`AEGIS_AI_OUTPUT_USD_PER_MILLION`을 모두 명시해야 합니다. 비용·시간·한도 환경 변수 전체와 활성화 시 기존 대기 작업 처리, V3 적용/권한은 [Task 3c 실행 계약](docs/development-planning/14-task-3c-analysis.md)을 확인합니다. 원시 키를 명령 인자·문서·로그에 넣지 않습니다.
+
+무료 오류 알림 모드는 실제 AI 설정과 별도로 `AEGIS_AI_ENABLED=false`, `AEGIS_AI_FALLBACK_ONLY=true`를 선택하고, Slack 전송에는 `AEGIS_NOTIFICATION_ENABLED=true`와 비밀 환경의 `AEGIS_SLACK_WEBHOOK_URL`이 필요합니다. API 키·액션 대상·유료 호출은 필요 없으며 승인/결정은 off로 유지합니다. 운영 override·백로그·발송 상태 확인과 중단은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
 ### 4. 실제 MySQL 통합 테스트
 
@@ -357,7 +370,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 현재 개발/테스트 DB는 Mac mini의 전용 MySQL V2이며 별도 운영 MySQL은 V1~V6·TLS·최소 권한·수동 백업/호스트 밖 복사본의 격리 복원을 확인했습니다. 실제 범위는 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. 운영 DB는 전용 네트워크/볼륨·loopback 13307을 사용하고 기존 개발/테스트 자원과 분리합니다.
 
-공개 운영 수신 경로는 아직입니다. 비공개 Tailnet HTTPS 수집·전용 키·수동 배포와 CI 미통합 한계는 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 앱 최초 적용·검증 상태는 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 앱 준비 파일은 운영 DB DNS/네트워크/CA 경로를 가리키며 기능 플래그 4개는 모두 false입니다. 기존 `local`·`db` 실행은 유지합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 공개 경로·GHCR/CD는 별도입니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
+공개 운영 수신 경로는 아직입니다. 비공개 Tailnet HTTPS 수집·전용 키·수동 배포와 CI 미통합 한계는 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 앱 최초 적용·검증 상태는 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 기본 앱 Compose는 운영 DB DNS/네트워크/CA 경로와 기능 off 기준선을 유지합니다. 현재 운영은 별도 [Slack override](deploy/slack-alerts.compose.yml)를 함께 적용해 무료 폴백·Slack만 켜며, 정확한 실행·복구 방법은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다. 기존 `local`·`db` 실행은 유지합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 공개 경로·GHCR/CD는 별도입니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
 
 ## AI 개발 방법
 

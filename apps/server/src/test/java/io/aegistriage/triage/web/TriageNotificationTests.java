@@ -73,6 +73,22 @@ class TriageNotificationTests {
     }
 
     @Test
+    void intentionallyDisabledAiIsNotReportedAsAFailedCallAndFrozenPayloadIsPreserved() {
+
+        Message before = claim(true, "ignored", "ignored").message();
+        Message message = new Message(before.kind(), before.service(), before.environment(), "FALLBACK_COMPLETED",
+                1, before.occurredAt(), before.occurrenceCount(), before.analysisId(), before.analysisVersion(),
+                before.resultJson(), "AI_DISABLED", before.contextJson(), before.configJson(), null, null, null, null);
+        Claim claim = new Claim(1, 1, "execution", 0, NOW.plusSeconds(30), 0, message);
+        assertThat(renderer.render(claim)).contains("AI 분석 비활성", "오류를 접수", "AI_DISABLED", "수동 점검")
+                .doesNotContain("완료하지 못했습니다", "심각도:", "신뢰도:", "CREATE_ISSUE");
+        String frozen = renderer.render(claim(true, "ignored", "ignored"));
+        Claim retry = new Claim(1, 1, "retry", 1, NOW.plusSeconds(30), 1, message, frozen,
+                TriageNotificationPersistence.hash(frozen));
+        assertThat(renderer.render(retry)).isEqualTo(frozen).contains("TIMEOUT").doesNotContain("AI_DISABLED");
+    }
+
+    @Test
     void tamperedStoredActionCannotBecomeAnAlertAndRemovedTargetIsOnlyABlockedProposal() {
 
         Claim valid = claim(false, "정상", "가설");

@@ -1,5 +1,7 @@
 # Task 3c AI 호출·비용 가드·분석 결과 확정
 
+이후 추가한 명시적 무료 폴백 모드와 운영 Slack 활성화는 [23 기록](23-operational-slack.md)을 따릅니다. 아래의 실제 AI 호출·대역 검증 기록과 구분하며 기존 `Snapshot`/DB 스키마는 유지합니다.
+
 Task 3a의 정제 컨텍스트와 Task 3b의 검증·폴백 판정을 실제 분석 작업에 연결합니다. 정상 결과는 `ANALYZED`, 실패 결과는 `FALLBACK_COMPLETED`까지 저장합니다. Slack 전송·승인 대기 구성·승인/실행·사다리 운영 연동·공개 배포는 포함하지 않습니다.
 
 이 문서는 구현 인계와 검증 기록입니다. 실행 결과는 마지막 절에 기록하며, 설계값만으로 제공자 실연결이나 MySQL 검증 완료를 주장하지 않습니다.
@@ -73,6 +75,7 @@ AI 관련 설정은 아래 환경 변수로 주입합니다. 기존 DB·운영�
 | 환경 변수 | 용도·기본값 |
 | --- | --- |
 | `AEGIS_AI_ENABLED` | 기본 `false`, 명시적으로 활성화할 때만 실행 |
+| `AEGIS_AI_FALLBACK_ONLY` | 기본 `false`, API 키/논리 대상 없이 명시적으로 무료 폴백만 처리. 실제 AI 활성화와 상호 배제. [23 기록](23-operational-slack.md) |
 | `AEGIS_AI_PROVIDER` | 기본 `openai`, 현재 지원하는 제공자만 허용 |
 | `AEGIS_OPENAI_API_KEY` | 활성화 시 필수인 제공자 비밀 |
 | `AEGIS_AI_MODEL` | 기본 `gpt-6-luna` |

@@ -275,7 +275,7 @@ class OpenAiResponsesTests {
 
         AtomicInteger calls = new AtomicInteger();
         TriageAiSettings enabled = settings(Duration.ofSeconds(15));
-        TriageAiSettings disabled = new TriageAiSettings(false, "openai", null, "gpt-6-luna", null, null,
+        TriageAiSettings disabled = new TriageAiSettings(false, false, "openai", null, "gpt-6-luna", null, null,
                 BigDecimal.TEN, BigDecimal.ONE, 100, Set.of(), Duration.ofMillis(50), Duration.ofSeconds(2),
                 Duration.ofSeconds(60), Duration.ofSeconds(90), Duration.ofSeconds(5));
         try (Server server = new Server(exchange -> {
@@ -301,7 +301,7 @@ class OpenAiResponsesTests {
 
     private TriageAiSettings settings(Duration timeout) {
 
-        return new TriageAiSettings(true, "openai", "synthetic-provider-secret", "gpt-6-luna", null, null,
+        return new TriageAiSettings(true, false, "openai", "synthetic-provider-secret", "gpt-6-luna", null, null,
                 BigDecimal.TEN, BigDecimal.ONE, 100, Set.of("sample-tracker-project"), Duration.ofSeconds(3),
                 timeout, Duration.ofSeconds(60), Duration.ofSeconds(90), Duration.ofSeconds(5));
     }

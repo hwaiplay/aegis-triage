@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sun.net.httpserver.HttpServer;
@@ -237,6 +239,111 @@ class TriageAnalysisIntegrationTests {
         assertThat(new TriageAnalysisWorker(persistence, settings(Map.of("enabled", "false")),
                 fingerprints, api, provider, clock).runOne()).isFalse();
         verify(provider, never()).generate(anyString(), any(), anyBoolean(), anyString(), any());
+    }
+
+    @Test
+    void fallbackOnlyCompletesOnceWithoutProviderAttemptsOrPeriodBudgetsAndKeepsDuplicatesUnprocessed() {
+
+        long event = receive("fallback-only", "connection unavailable").eventId();
+        assertThat(receive("fallback-only", "connection unavailable").replayed()).isTrue();
+        assertThatThrownBy(() -> receive("fallback-only", "different failure")).isInstanceOf(ApiFailure.class);
+        long duplicate = receive("fallback-duplicate", "connection unavailable").eventId();
+        settings = settings(Map.of("enabled", "false", "fallback-only", "true", "api-key", "", "targets", ""));
+        assertThat(worker(provider).runOne()).isTrue();
+        assertThat(worker(provider).runOne()).isFalse();
+        var result = events.find(event);
+        assertThat(result.status()).isEqualTo(TriageStatus.FALLBACK_COMPLETED);
+        assertThat(result.version()).isEqualTo(1);
+        assertThat(result.analysis().kind()).isEqualTo("FALLBACK");
+        assertThat(result.analysis().fallbackReasonCode()).isEqualTo("AI_DISABLED");
+        assertThat(result.analysis().result().toString()).contains("AI 분석 비활성", "manualReviewRequired")
+                .doesNotContain("confidence", "suggestedAction", "synthetic-provider-secret");
+        assertThat(result.action()).isNull();
+        assertThat(result.notification().status()).isEqualTo("PENDING");
+        assertThat(events.find(duplicate).status()).isEqualTo(TriageStatus.DUPLICATED);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT ATTEMPT_CNT FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?",
+                Integer.class, event)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS_ATTEMPT", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_AI_BUDGET WHERE PERIOD_CD <> 'GLOBAL'",
+                Long.class)).isZero();
+        verify(persistence, never()).reserve(any(), any(), anyInt());
+        verifyNoInteractions(provider);
+    }
+
+    @Test
+    void fallbackOnlyHonorsSourceRevocationAndCreatesNoPaidReservation() {
+
+        long event = receive("fallback-disabled", "connection unavailable").eventId();
+        transactions.executeWithoutResult(tx -> sources.findById(sourceId).orElseThrow().disable(now));
+        settings = settings(Map.of("enabled", "false", "fallback-only", "true"));
+        assertThat(worker(provider).runOne()).isTrue();
+        assertThat(events.find(event).analysis().fallbackReasonCode()).isEqualTo("SOURCE_DISABLED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS_ATTEMPT", Long.class)).isZero();
+        verifyNoInteractions(provider);
+    }
+
+    @Test
+    void fallbackOnlySkipsExpiredEventsWithoutAnalysisOrNotification() {
+
+        long event = receive("fallback-expired", "connection unavailable").eventId();
+        now = now.plus(Duration.ofDays(31));
+        settings = settings(Map.of("enabled", "false", "fallback-only", "true"));
+        assertThat(worker(provider).runOne()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT STATUS_CD FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN=?",
+                String.class, event)).isEqualTo("RECEIVED");
+        assertThat(jdbc.queryForObject("SELECT STATUS_CD FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?",
+                String.class, event)).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION", Long.class)).isZero();
+        verifyNoInteractions(provider);
+    }
+
+    @Test
+    void fallbackOnlyRecoveryPreservesAnEarlierUnknownReservationInsteadOfRefundingOrCallingAgain() {
+
+        long event = receive("fallback-recovery", "connection unavailable").eventId();
+        Work claimed = persistence.claim(settings.snapshot());
+        persistence.reserve(claimed, settings.snapshot(), 1);
+        now = now.plus(settings.snapshot().claimLease()).plusSeconds(1);
+        settings = settings(Map.of("enabled", "false", "fallback-only", "true"));
+        assertThat(worker(provider).runOne()).isTrue();
+        assertThat(events.find(event).analysis().fallbackReasonCode()).isEqualTo("LLM_RESULT_UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT STATUS_CD FROM CT_TRIAGE_ANALYSIS_ATTEMPT", String.class))
+                .isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT RESERVED_AMT FROM TB_TRIAGE_AI_BUDGET WHERE PERIOD_CD='DAY'",
+                java.math.BigDecimal.class)).isEqualByComparingTo(settings.snapshot().maxCost());
+        verifyNoInteractions(provider);
+    }
+
+    @Test
+    void fallbackOnlyLateHistoryFailureRollsBackAllFinalStateAndAllowsTheSameClaimToFinish() {
+
+        long event = receive("fallback-rollback", "connection unavailable").eventId();
+        settings = settings(Map.of("enabled", "false", "fallback-only", "true"));
+        admin.update("""
+                INSERT INTO TH_TRIAGE_EVENT_STATE
+                    (TRIAGE_EVENT_SN,EVENT_VERSION_CNT,PREVIOUS_STATUS_CD,STATUS_CD,REASON_CD,ACTOR_TYPE_CD,
+                     ACTOR_ID,FRST_REGIST_DT)
+                VALUES (?,1,'RECEIVED','FALLBACK_COMPLETED','SYNTHETIC_FAILURE','SYSTEM','test-fixture',?)
+                """, event, Timestamp.from(now));
+        assertThatThrownBy(() -> worker(provider).runOne()).isInstanceOf(DataAccessException.class);
+        assertThat(events.find(event).status()).isEqualTo(TriageStatus.RECEIVED);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ANALYSIS", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT STATUS_CD FROM CT_TRIAGE_ANALYSIS_JOB", String.class))
+                .isEqualTo("RUNNING");
+        var claimed = org.mockito.ArgumentCaptor.forClass(Work.class);
+        verify(persistence, times(2)).finish(claimed.capture(), any());
+        admin.update("DELETE FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=? AND EVENT_VERSION_CNT=1", event);
+        assertThat(persistence.finish(claimed.getValue(), Resolution.fallback("AI_DISABLED"))).isTrue();
+        assertThat(events.find(event).status()).isEqualTo(TriageStatus.FALLBACK_COMPLETED);
+        assertThat(events.find(event).analysis().fallbackReasonCode()).isEqualTo("AI_DISABLED");
+        verify(persistence, never()).reserve(any(), any(), anyInt());
+        verifyNoInteractions(provider);
     }
 
     @Test

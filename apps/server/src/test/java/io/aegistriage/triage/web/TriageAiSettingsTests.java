@@ -18,6 +18,7 @@ class TriageAiSettingsTests {
 
         TriageAiSettings settings = bind(Map.of());
         assertThat(settings.enabled()).isFalse();
+        assertThat(settings.fallbackOnly()).isFalse();
         assertThat(settings.apiKey()).isEmpty();
         assertThat(settings.snapshot().provider()).isEqualTo("openai");
         assertThat(settings.snapshot().model()).isEqualTo("gpt-6-luna");
@@ -30,6 +31,38 @@ class TriageAiSettingsTests {
         assertThat(settings.snapshot().claimLease()).isEqualTo(Duration.ofSeconds(90));
         assertThat(settings.snapshot().pollDelay()).isEqualTo(Duration.ofSeconds(5));
         assertThat(settings.snapshot().maxCost()).isEqualByComparingTo("0.00092160");
+    }
+
+    @Test
+    void fallbackOnlyNeedsNoAiCredentialOrTargetAndCannotEnablePaidAi() {
+
+        TriageAiSettings settings = bind(Map.of("fallback-only", "true"));
+        assertThat(settings.fallbackOnly()).isTrue();
+        assertThat(settings.enabled()).isFalse();
+        assertThat(settings.apiKey()).isEmpty();
+        assertThat(settings.snapshot().targets()).isEmpty();
+        assertThatThrownBy(() -> bind(Map.of("enabled", "true", "fallback-only", "true")))
+                .hasRootCauseMessage("AI and fallback-only modes cannot be enabled together");
+    }
+
+    @Test
+    void fallbackOnlyRejectsKnownCredentialCollisionsBeforeTheConfigurationCanBePersisted() {
+
+        String secret = "opaque-server-credential";
+        for (String field : java.util.List.of("model", "targets")) {
+            Map<String, String> properties = new HashMap<>(Map.of("fallback-only", "true", "api-key", secret,
+                    "input-usd-per-million", "0.10", "output-usd-per-million", "0.50"));
+            properties.put(field, secret);
+            assertThatThrownBy(() -> bind(properties))
+                    .hasRootCauseMessage("Missing or invalid enabled AI configuration")
+                    .satisfies(failure -> {
+                        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                            assertThat(cause.toString()).doesNotContain(secret);
+                        }
+                    });
+            properties.put("fallback-only", "false");
+            assertThat(bind(properties).enabled()).isFalse();
+        }
     }
 
     @Test

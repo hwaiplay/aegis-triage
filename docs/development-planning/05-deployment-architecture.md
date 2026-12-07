@@ -1,5 +1,7 @@
 # 사다리 구조를 기준으로 한 배포 가이드
 
+무료 폴백·Slack 운영 선택과 별도 override의 실제 적용/검증은 [23 운영 Slack](23-operational-slack.md)을 따릅니다. 아래 21/22 단계의 기능 off 기록과 구분하며 공개 ingress나 자동 배포를 의미하지 않습니다.
+
 기준일: 2026년 12월 5일
 상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 7일 Java 21 실행 이미지·앱 Compose·prod/TLS·내부 health의 [배포 준비](19-app-deployment.md)를 추가했습니다. 2026년 12월 8일 기능 4개 off의 loopback 앱을 배포했고 실제 검증은 [21 기록](21-app-deployment.md)을 따릅니다. 이후 사다리 운영 수집의 전용 키·Tailnet HTTPS·수동 배포와 실제 검증은 [22 기록](22-sadari-live-intake.md)을 따릅니다. 이미지 게시/CD·공개 경로는 미구성입니다. 영구 개발/테스트 DB의 V2 적용은 [DB 운영 기록](07-mac-mini-database.md), 검증 CI 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다.
 

@@ -48,7 +48,9 @@ final class TriageNotificationRenderer {
                 .append(safe(message.environment(), 32)).append('\n');
         text.append("발생 시각: ").append(message.occurredAt()).append('\n');
         if (fallback) {
-            text.append("장애 요약: 자동 분석을 완료하지 못했습니다. 수동 점검이 필요합니다.\n");
+            text.append("AI_DISABLED".equals(message.reasonCode())
+                    ? "장애 요약: AI 분석 비활성 상태에서 오류를 접수했습니다. 수동 점검이 필요합니다.\n"
+                    : "장애 요약: 자동 분석을 완료하지 못했습니다. 수동 점검이 필요합니다.\n");
             text.append("폴백 사유: ").append(safe(reason(message.reasonCode()), 64)).append('\n');
             text.append("승인 대상 액션: 없음 | 자동 후속 실행: 없음\n");
         } else {

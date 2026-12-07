@@ -13,11 +13,13 @@ import org.springframework.validation.annotation.Validated;
 public final class TriageAiSettings {
 
     private final boolean enabled;
+    private final boolean fallbackOnly;
     private final String apiKey;
     private final Snapshot snapshot;
 
     public TriageAiSettings(
             @DefaultValue("false") boolean enabled,
+            @DefaultValue("false") boolean fallbackOnly,
             @DefaultValue("openai") String provider,
             String apiKey,
             @DefaultValue("gpt-6-luna") String model,
@@ -33,6 +35,9 @@ public final class TriageAiSettings {
             @DefaultValue("90s") Duration claimLease,
             @DefaultValue("5s") Duration pollDelay) {
 
+        if (enabled && fallbackOnly) {
+            throw new IllegalStateException("AI and fallback-only modes cannot be enabled together");
+        }
         boolean luna = "gpt-6-luna".equals(model);
         BigDecimal inputPrice = inputUsdPerMillion == null && luna
                 ? new BigDecimal("0.10") : inputUsdPerMillion;
@@ -41,19 +46,28 @@ public final class TriageAiSettings {
         this.snapshot = new Snapshot(provider, model, inputPrice, outputPrice, monthlyBudgetUsd,
                 dailyBudgetUsd, dailyCallLimit, targets == null ? Set.of() : targets,
                 connectTimeout, requestTimeout, jobTimeout, claimLease, pollDelay);
-        if (enabled && (apiKey == null || !apiKey.matches("[\\x21-\\x7e]{1,512}") || snapshot.targets().isEmpty()
-                || !new SensitiveDataMasker().mask(model, apiKey).equals(model)
-                || snapshot.targets().stream().anyMatch(target ->
-                    !new SensitiveDataMasker().mask(target, apiKey).equals(target)))) {
+        boolean missingKey = apiKey == null || apiKey.isEmpty();
+        if ((enabled && (missingKey || snapshot.targets().isEmpty()))
+                || ((enabled || fallbackOnly) && !missingKey
+                    && (!apiKey.matches("[\\x21-\\x7e]{1,512}")
+                        || !new SensitiveDataMasker().mask(model, apiKey).equals(model)
+                        || snapshot.targets().stream().anyMatch(target ->
+                            !new SensitiveDataMasker().mask(target, apiKey).equals(target))))) {
             throw new IllegalStateException("Missing or invalid enabled AI configuration");
         }
         this.enabled = enabled;
+        this.fallbackOnly = fallbackOnly;
         this.apiKey = apiKey == null ? "" : apiKey;
     }
 
     public boolean enabled() {
 
         return enabled;
+    }
+
+    public boolean fallbackOnly() {
+
+        return fallbackOnly;
     }
 
     String apiKey() {

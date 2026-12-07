@@ -14,12 +14,13 @@
 | 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | Task 3c 최초 구현 시점의 독립 기본 88개·격리 MySQL 53개·build 통과 기록. 후속 보완 검증과 실제 유료 호출 미검증 범위는 [3c 기록](14-task-3c-analysis.md) |
 | 분석 출력 검증 | networknt JSON Schema Validator 3.0.9, 고정 로컬 v1 스키마 | 실제 전달 근거·논리 액션/대상·정제 DTO·보정/폴백 순수 계약 검증. Jackson은 기존 BOM 3.1.5, Task 3c에서 호출/영속 확정에 연결 |
 | AI 호출·비용 | OpenAI Responses·Java 21 HttpClient, 기본 gpt-6-luna | 기본 비활성, 정확한 입력 계산·전역 월/일 비용·호출 예약·선점/불명확 복구·정제 결과 확정. 실제 대역/MySQL 검증은 [Task 3c](14-task-3c-analysis.md), 유료 실호출은 별도 |
+| 무료 폴백 | `AEGIS_AI_FALLBACK_ONLY`, 실제 AI와 상호 배제 | 기본 off, 운영은 명시적으로 활성화. 기존 선점/복구·폴백 원자 저장을 재사용하고 신규 예약/AI 호출 없이 수동 점검 알림을 준비. 실제 검증은 [23 기록](23-operational-slack.md) |
 | 승인 대기 인계 | Task 4a DB 전용 폴링·고정 제안/해시 | 기본 비활성, AI/키와 독립. 상태·알림 의도 원자 저장과 검증은 [4a 기록](15-task-4a-approval.md) |
-| Slack 전달 | Incoming Webhook·Java 21 HttpClient·V5 | 기본 비활성, 고정 본문·전역 동시/간격·제한 429 재시도·UNKNOWN 복구. 실제 검증은 [4b 기록](16-task-4b-slack.md) |
+| Slack 전달 | Incoming Webhook·Java 21 HttpClient·V5 | 기본 off, 운영은 별도 override로 활성화. 고정 본문·전역 동시/간격·제한 429 재시도·UNKNOWN 복구는 [4b 기록](16-task-4b-slack.md), 실제 채널 전달/운영 검증은 [23 기록](23-operational-slack.md) |
 | 사람의 결정 | 기본 off 별도 역할/출처 범위·V6 감사 | 승인/반려·멱등 결정·WAITING 저장. 외부 실행기는 없음. [5a 기록](17-task-5a-decisions.md) |
 | 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1~V5 보존·V6 결정 감사 추가. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
-| 앱 배포 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | Mac mini loopback 18080 배포·후속 기능 4개 off·내부 상태만 health. 격리 양성 HTTP·운영 읽기 전용·앱 재시작·기존 자원 보존은 [21 기록](21-app-deployment.md), 구성 계약은 [배포 준비](19-app-deployment.md) |
+| 앱 배포 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | Mac mini loopback 18080·내부 상태 health. 초기 off 검증은 [21 기록](21-app-deployment.md), 현재 무료 폴백/Slack 선택·운영 검증은 [23 기록](23-operational-slack.md), 구성 계약은 [배포 준비](19-app-deployment.md) |
 | 운영 DB 1단계 | 별도 MySQL 8.4.11 고정 이미지·prod 전용 Compose/TLS·수동 백업 | V1~V6·12개/165컬럼·최소 권한·TLS·재시작·호스트 밖 백업 복사본의 격리 복원 확인. 검증/미실행 범위는 [20 기록](20-production-database.md), 기존 개발/테스트 V2와 구분 |
 | 사다리 운영 수집 | 전용 웹훅 키·동일 허용 라우트·Tailnet HTTPS·수동 Compose override | 기존 WAR 자원 보존·실제 연결/복구와 CI 미통합 한계는 [22 기록](22-sadari-live-intake.md). AI·승인 대기·Slack·결정 활성화와 구분 |
 | 검증 CI | GitHub Actions·일회용 MySQL 서비스 | main push 최초 실행에서 기본 test/build·별도 integrationTest·로그/보고서 보관 확인. 대상 SHA와 범위는 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록). 필수 검사·PR 승인 설정은 미적용 |
