@@ -22,5 +22,6 @@
 | [18 사다리 익명 HTTP 장애 수집기](18-sadari-collector.md) | 기본 비활성 송신 코드·정보 제한·실패 격리·실제 수신 파서 계약과 운영 미적용 범위 |
 | [19 Mac mini 앱 배포 준비](19-app-deployment.md) | Java 21 실행 이미지·prod/TLS·전용 앱 Compose·내부 health·운영 DB/시작/복구와 실제 검증 범위 |
 | [20 Mac mini 운영 DB 1단계](20-production-database.md) | 전용 운영 MySQL·TLS·V1~V6·최소 권한·수동 백업/호스트 밖 복사/격리 복원의 준비와 실제 적용 상태 |
+| [21 Mac mini 앱 실제 배포](21-app-deployment.md) | 최종 ARM64 이미지·loopback 배포·기능 4개 off·격리 양성 HTTP·앱만 재시작·운영 DB/기존 서비스 보존과 실제 검증 상태 |
 
 세부 규칙은 [rules](02-coding-rules.md#영역별-규칙)에 있습니다. 제품 요구사항이 확정되면 별도 문서로 연결하며 이 문서가 제품 동작을 임의로 정하지 않습니다.

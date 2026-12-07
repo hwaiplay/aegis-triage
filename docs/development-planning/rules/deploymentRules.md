@@ -1,14 +1,14 @@
 # 설정·배포 규칙
 
-환경설정·실행 관리·운영 스크립트에 적용합니다. 목표 구조는 [배포 아키텍처 가이드](../05-deployment-architecture.md)의 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기입니다. 기존 전용 개발/테스트 MySQL 8.4.11·V2의 실제 범위는 [DB 운영 기록](../07-mac-mini-database.md)을 따릅니다. 검증 전용 CI의 main push 최초 성공과 대상 SHA·검증 범위는 [실행 기록](../12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. 앱 배포·이미지 게시/CD·운영 인증은 별도 확정·구현·검증 범위입니다.
+환경설정·실행 관리·운영 스크립트에 적용합니다. 목표 구조는 [배포 아키텍처 가이드](../05-deployment-architecture.md)의 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기입니다. 기존 전용 개발/테스트 MySQL 8.4.11·V2의 실제 범위는 [DB 운영 기록](../07-mac-mini-database.md)을 따릅니다. 검증 전용 CI의 main push 최초 성공과 대상 SHA·검증 범위는 [실행 기록](../12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. 이미지 게시/CD·공개 ingress와 인증 경계는 별도 확정·구현·검증 범위입니다.
 
-이후 운영 DB 전용 Compose/TLS·V1~V6·최소 권한·수동 백업과 격리 복원의 파일/실제 적용 상태는 [20 운영 DB 1단계](../20-production-database.md)를 따릅니다. 07 기록의 개발/테스트 V2와 섞지 않으며 앱 상시 배포·공개 경로는 별도입니다.
+운영 DB 전용 Compose/TLS·V1~V6·최소 권한·수동 백업과 격리 복원은 [20 운영 DB 1단계](../20-production-database.md), loopback 앱의 실제 적용·기능 4개 off·격리 HTTP·앱만 재시작과 기존 자원 보존 검증은 [21 앱 실제 배포](../21-app-deployment.md)를 따릅니다. 07 기록의 개발/테스트 V2와 섞지 않으며 공개 경로·실수집·이미지 게시/CD는 별도입니다.
 
 ## 설정과 환경 분리
 
 - YAML·환경 변수의 이름·기본값·단위·용도를 README와 일치시킵니다. 비밀값은 Git·예시·로그에 넣지 않습니다.
 - 기본 local 프로필은 DB 없이 실행하고 db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받습니다. 두 프로필을 함께 활성화하지 않습니다.
-- DB 없는 local 동작을 운영용 인증·권한 우회 근거로 사용하지 않습니다. 배포 준비용 prod는 db를 포함하고 local과 함께 활성화하지 않습니다. prod/TLS·내부 health·실제 운영 미적용 범위는 [앱 배포 준비](../19-app-deployment.md)를 따르며 공개 노출 정책은 실제 경로 도입 전에 검증합니다.
+- DB 없는 local 동작을 운영용 인증·권한 우회 근거로 사용하지 않습니다. 배포용 prod는 db를 포함하고 local과 함께 활성화하지 않습니다. prod/TLS·내부 health 계약은 [앱 배포 준비](../19-app-deployment.md), 실제 적용/검증은 [앱 실제 배포](../21-app-deployment.md)를 따르며 공개 노출 정책은 실제 경로 도입 전에 검증합니다.
 - 필수 비밀 설정이 없으면 시작 또는 해당 기능 활성화 시 명확히 실패합니다. 인증서 검증 해제·평문 대체 저장·기본 비밀번호를 해결책으로 쓰지 않습니다.
 - 개발·테스트·운영의 DB·계정·파일·포트·로그를 구분합니다. 로파이 아뜰리에나 사다리의 접속 계정·저장 루트·운영 설정을 재사용하지 않습니다.
 - DB 실행 계정과 스키마 변경 계정의 권한을 분리합니다. 공유 MySQL의 업그레이드나 전역 설정 변경을 이 프로젝트 작업에 포함하지 않습니다.
