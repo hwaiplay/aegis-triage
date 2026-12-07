@@ -178,6 +178,18 @@ public class TriageEvent {
         return id;
     }
 
+    public void decide(boolean approved, Instant now, Instant minimumRetention) {
+
+        if (status != TriageStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Only a pending event can receive an operator decision");
+        }
+        status = approved ? TriageStatus.APPROVED : TriageStatus.REJECTED;
+        updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+        Instant deadline = updatedAt.plus(30, ChronoUnit.DAYS);
+        retainUntil = deadline.isAfter(retainUntil) ? deadline : retainUntil;
+        retainUntil = minimumRetention.isAfter(retainUntil) ? minimumRetention : retainUntil;
+    }
+
     public Long getFingerprintId() {
 
         return fingerprintId;

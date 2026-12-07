@@ -84,7 +84,8 @@ public class TriageNotificationPersistence {
             TriageAnalysis analysis = entityManager.find(TriageAnalysis.class, notification.analysisId);
             List<TriageAction> actions = entityManager.createQuery("select action from TriageAction action "
                     + "where action.eventId = :event", TriageAction.class)
-                    .setParameter("event", locked.event.getId()).setMaxResults(1).getResultList();
+                    .setParameter("event", locked.event.getId()).setLockMode(LockModeType.PESSIMISTIC_READ)
+                    .setMaxResults(1).getResultList();
             TriageAction action = actions.isEmpty() ? null : actions.getFirst();
             boolean fallback = "FALLBACK".equals(notification.kind);
             if (analysis == null || !analysis.eventId.equals(locked.event.getId())

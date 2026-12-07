@@ -163,7 +163,7 @@ class V2MigrationIntegrationTests {
                 """, Long.class)).isEqualTo(10);
         assertThat(v4.migrate().migrationsExecuted).isZero();
         Flyway v5 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("5").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(v5.migrate().migrationsExecuted).isEqualTo(1);
         v5.validate();
         Map<String, Object> upgraded = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
@@ -186,6 +186,22 @@ class V2MigrationIntegrationTests {
                   AND TABLE_NAME <> 'flyway_schema_history'
                 """, Long.class)).isEqualTo(11);
         assertThat(v5.migrate().migrationsExecuted).isZero();
+        Map<String, Object> beforeV6 = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
+        Flyway v6 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v6.migrate().migrationsExecuted).isEqualTo(1);
+        v6.validate();
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION")).isEqualTo(beforeV6);
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS")).isEqualTo(previousAnalysis);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_ACTION_DECISION", Long.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2", "3", "4", "5", "6");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME <> 'flyway_schema_history'
+                """, Long.class)).isEqualTo(12);
+        assertThat(v6.migrate().migrationsExecuted).isZero();
+
 
     }
 

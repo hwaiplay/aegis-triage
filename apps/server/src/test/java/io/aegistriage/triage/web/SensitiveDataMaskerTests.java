@@ -98,6 +98,60 @@ class SensitiveDataMaskerTests {
     }
 
     @Test
+    void masksFoldedSensitiveHeadersWithoutRemovingTheNextDiagnostic() {
+
+        for (String newline : new String[] {"\n", "\r\n"}) {
+            for (String header : new String[] {"Authorization", "pRoXy-AuThOrIzAtIoN", "Cookie", "Set-Cookie"}) {
+                for (String scheme : new String[] {"Bearer", "Basic", ""}) {
+                    String diagnostic = "before" + newline + header + ": " + scheme + newline
+                            + " private-first-fragment" + newline + "\tprivate-second-fragment" + newline
+                            + "  private-third-fragment" + newline + "next diagnostic" + newline
+                            + "  ordinary indented diagnostic";
+                    assertThat(masker.mask(diagnostic, "")).as(header + " " + scheme)
+                            .contains("before", "next diagnostic", "  ordinary indented diagnostic", "***")
+                            .doesNotContain("private-first-fragment", "private-second-fragment",
+                                    "private-third-fragment");
+                }
+            }
+        }
+        String ordinary = "normal diagnostic\n  first detail\n\tsecond detail\r\nlast detail";
+        assertThat(masker.mask(ordinary, "")).isEqualTo(ordinary);
+        assertThat(masker.mask("Authorization: Bearer private-single\nnext diagnostic", ""))
+                .doesNotContain("private-single").contains("next diagnostic");
+        assertThat(masker.mask("Authorization: Bearer\nnext diagnostic\n  ordinary detail", ""))
+                .contains("next diagnostic\n  ordinary detail");
+        for (String credential : new String[] {
+                "Bearer\nsynthetic-first", "Basic\nsynthetic-first", "Bearer \n synthetic-first",
+                "Authorization\n: Bearer\n synthetic-first\n\tsynthetic-second",
+                "upstreamAuthorization: Bearer\n synthetic-first\n\tsynthetic-second",
+                "upstream_authorization: Basic\r\n synthetic-first\r\n\tsynthetic-second",
+                "'upstream-Authorization'\r\n= Basic\r\n synthetic-first\r\n\tsynthetic-second",
+                "responseSetCookie\n:\n synthetic-first\n\tsynthetic-second",
+                "\"Authorization\": \"synthetic-first\nsynthetic-second\"",
+                "authorization={\n\"value\":\"synthetic-first\",\n\"nested\":\"synthetic-second\"}",
+                "cookie=[\n\"synthetic-first\",\"synthetic-second\"]"}) {
+            assertThat(masker.mask(credential + "\nnext diagnostic", ""))
+                    .doesNotContain("synthetic-first", "synthetic-second");
+        }
+    }
+
+    @Test
+    void masksFoldedHeadersInsideNestedJsonAndBoundsTheFullInput() {
+
+        var input = mapper.createObjectNode();
+        input.putArray("details").addObject().put("diagnostic",
+                "Authorization: Bearer\r\n private-tree-one\r\n\tprivate-tree-two\r\nnormal");
+        assertThat(mapper.writeValueAsString(masker.maskTree(input, "")))
+                .contains("normal").doesNotContain("private-tree-one", "private-tree-two");
+        String folded = "Cookie:\n" + "\tprivate-folded-value\n".repeat(11000);
+        String diagnostic = folded + " ".repeat(WebhookPayload.MAX_BODY_BYTES - folded.length());
+        assertThat(diagnostic.length()).isEqualTo(WebhookPayload.MAX_BODY_BYTES);
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {
+            assertThat(masker.mask(diagnostic, "")).doesNotContain("private-folded-value");
+        });
+    }
+
+    @Test
     void boundsRuntimeForTheLargestAllowedDiagnostic() {
 
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> {

@@ -1,7 +1,7 @@
 # Task 2a 전용 DB 최소 설계
 
 설계일: 2026년 12월 6일
-상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. Task 3c는 V1/V2를 보존한 V3로 분석 작업·시도·예산·최종 결과·폴백 알림 의도 5개를 추가합니다. 초기 전체 모델 9개에서 시도/예산을 분리해 V3 당시 전체 계획은 11개였습니다. V5 발송 gate로 전체 계획은 12개이며 현재 V5까지 11개/148컬럼, 결정 감사 1개는 후속 Task입니다. V3의 정확한 컬럼·제약·검증 환경은 [Task 3c](14-task-3c-analysis.md)와 SQL을 따릅니다. [Task 4a](15-task-4a-approval.md)·V4의 액션/사건 범위 제약이 기존 초안을 갱신합니다. 현재 발송 스키마/권한은 [Task 4b](16-task-4b-slack.md)를 따릅니다. 기존 Mac mini 개발/테스트 DB에 V3~V5를 적용했다는 뜻은 아닙니다. 이전 물리 적용 기록은 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
+상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. Task 3c는 V1/V2를 보존한 V3로 분석 작업·시도·예산·최종 결과·폴백 알림 의도 5개를 추가합니다. 초기 전체 모델 9개에서 시도/예산을 분리해 V3 당시 전체 계획은 11개였습니다. V5 발송 gate로 전체 계획은 12개이며 현재 V6까지 12개/165컬럼이며 불변 결정 감사는 [Task 5a](17-task-5a-decisions.md)를 따릅니다. V3의 정확한 컬럼·제약·검증 환경은 [Task 3c](14-task-3c-analysis.md)와 SQL을 따릅니다. [Task 4a](15-task-4a-approval.md)·V4의 액션/사건 범위 제약이 기존 초안을 갱신합니다. 현재 발송 스키마/권한은 [Task 4b](16-task-4b-slack.md)를 따릅니다. 기존 Mac mini 영구 개발/테스트 DB에 V3~V6를 적용했다는 뜻은 아닙니다. 이전 물리 적용 기록은 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
 
 ## 범위와 기준
 
@@ -130,7 +130,7 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 
 ### 7. CT_TRIAGE_ACTION — 고정 제안·실행 결과
 
-도입: Task 4a. 실제 단일 기준은 [V4](../../apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql)와 [4a 기록](15-task-4a-approval.md)입니다.
+도입: Task 4a, 결정 시 갱신은 Task 5a. 고정 제안은 [V4](../../apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql), 현재 상태/버전/CHECK는 [V6](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)와 [5a 기록](17-task-5a-decisions.md)을 따릅니다.
 
 | 컬럼 | 타입 | NULL | 의미 |
 | --- | --- | --- | --- |
@@ -140,29 +140,38 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 | ACTION_TYPE_CD | VARCHAR(32) | N | CREATE_ISSUE 제안 |
 | ACTION_SNAPSHOT_CN | JSON | N | 마스킹/재검증된 논리 대상과 title/description |
 | ACTION_HASH_CN | CHAR(64) | N | 정규 고정본 UTF-8 SHA-256 |
-| EXECUTION_STATUS_CD | VARCHAR(32) | N | NOT_REQUESTED만 허용, 실행 기능 없음 |
-| VERSION_CNT | BIGINT | N | 고정 제안 버전 0 |
-| RETAIN_UNTIL_DT | DATETIME(6) | N | 사건 묶음 보관 하한 |
-| FRST_REGIST_DT, LAST_UPDT_DT | DATETIME(6) 각각 | N | 동일한 등록 UTC 시각 |
+| EXECUTION_STATUS_CD | VARCHAR(32) | N | NOT_REQUESTED 또는 승인 후 WAITING. 실제 실행기 없음 |
+| VERSION_CNT | BIGINT | N | 생성 0, 승인/반려 결정 시 정확히 1로 증가 |
+| RETAIN_UNTIL_DT | DATETIME(6) | N | 결정 시각+30일과 기존 사건/그룹/액션 하한의 최댓값 |
+| FRST_REGIST_DT, LAST_UPDT_DT | DATETIME(6) 각각 | N | 최초 등록 UTC·결정 시 최종 수정 UTC. 결정 후에도 같은 마이크로초일 수 있음 |
 
-실행 요청/선점/결과/실패 컬럼과 승인자/결정 감사는 아직 생성하지 않았습니다. Task 5에서 필요한 최소 마이그레이션을 별도로 적용하며 기존 고정 제안과 분석을 덮어쓰지 않습니다.
+승인자/결정 감사는 [Task 5a](17-task-5a-decisions.md)의 V6로 추가했습니다. 액션의 상태·버전·보관·수정 시각 네 열만 결정 시 갱신하고 고정 제안과 원분석은 덮어쓰지 않습니다. 실제 실행 선점·외부 결과/실패 컬럼은 Task 5c에서 필요한 최소 마이그레이션으로 추가할 후속 범위입니다.
 
 ### 8. TH_TRIAGE_ACTION_DECISION — 승인/반려·멱등 응답 감사
 
-도입: Task 5a.
+도입: Task 5a. 현재 단일 기준은 [V6](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)와 [5a 기록](17-task-5a-decisions.md)이며 다음 17개 컬럼을 사용합니다.
 
 | 컬럼 | 타입 | NULL | 의미 |
 | --- | --- | --- | --- |
 | TRIAGE_ACTION_DECISION_SN | BIGINT | N | PK |
-| TRIAGE_ACTION_SN, TRIAGE_EVENT_SN, TRIAGE_ANALYSIS_SN | BIGINT 각각 | N | 고정 액션과 같은 사건/분석의 복합 참조 |
+| TRIAGE_EVENT_SN | BIGINT | N | 결정 대상 대표 이벤트, 이벤트당 최종 결정 1개 |
+| TRIAGE_ANALYSIS_SN | BIGINT | N | 같은 사건의 확정 분석 복합 참조 |
+| ANALYSIS_VERSION_CNT | BIGINT | N | 고정 분석 버전 1 |
+| TRIAGE_ACTION_SN | BIGINT | N | 같은 사건/분석/버전/해시의 고정 액션 복합 참조 |
+| ACTOR_ID | VARCHAR(64) | N | 서버가 지정한 운영자 식별자 |
 | DECISION_CD | VARCHAR(16) | N | APPROVED / REJECTED |
-| ACTOR_ID | VARCHAR(64) | N | 인증된 단일 운영자의 불투명 ID |
-| DECISION_REASON_CN | VARCHAR(1024) | N | 마스킹한 승인/반려 사유 |
-| IDEMPOTENCY_KEY_HASH_CN, REQUEST_HASH_CN | CHAR(64) 각각 | N | 키/결정 본문 검증 해시, 원문 키 저장 안 함 |
-| RESPONSE_CN | JSON | N | 최소 정제 결정 응답, 최신 실행 상태와 구분 |
-| FRST_REGIST_DT | DATETIME(6) | N | 서버 결정 시각 |
+| ACTION_HASH_CN | CHAR(64) | N | 결정 대상 정규 고정본 SHA-256 |
+| IDEMPOTENCY_KEY_HASH_CN | CHAR(64) | N | 재요청 키 SHA-256, actor와 함께 전역 유일 |
+| REQUEST_HASH_CN | CHAR(64) | N | 도메인·actor·사건·경로·결정에 묶은 원본문 HMAC-SHA-256 |
+| REQUEST_HASH_VERSION_CD | VARCHAR(24) | N | decision1_{keyId} HMAC 키 버전 |
+| REASON_CN | TEXT | N | 마스킹 완료 결정 사유, CHAR_LENGTH 1~1024·앱의 코드포인트 검사 |
+| EVENT_VERSION_CNT | BIGINT | N | 결정 후 이벤트 버전 3 이상, 상태 이력 복합 FK의 기준 |
+| ACTION_VERSION_CNT | BIGINT | N | 결정 후 액션 버전 1 |
+| EXECUTION_STATUS_CD | VARCHAR(32) | N | 승인 WAITING / 반려 NOT_REQUESTED, 실제 실행 없음 |
+| RETAIN_UNTIL_DT | DATETIME(6) | N | 결정 시각+30일 이상인 사건 묶음 보관 하한 UTC |
+| FRST_REGIST_DT | DATETIME(6) | N | 서버 결정 시각 UTC |
 
-액션당 최종 결정은 1개입니다. 같은 주체/동작/대상/키/본문의 재전송은 이 결과만 반환합니다. 다른 본문·새 키 재결정·반대 결정은 409이며, 만료/연동 해제 상태에서 새 승인·실행 의도를 만들지 않습니다.
+감사는 SELECT/INSERT 전용이며 응답 JSON 컬럼 없이 저장한 결과 상태·버전·식별자·결정 시각으로 최소 응답을 구성합니다. 같은 주체/동작/대상/키/본문의 재전송은 이 저장 결과만 반환합니다. 다른 본문·새 키 재결정·반대 결정과 보관 만료 replay는 409이며, 필요한 보관 HMAC 키가 없으면 503입니다. 연동 해제는 새 승인을 막고 권한 있는 반려는 허용합니다. 실행 선점/외부 결과 컬럼은 아직 없으며 후속 5c 범위입니다.
 
 ### 9. CT_TRIAGE_NOTIFICATION — 영속 Slack 전송 의도
 
@@ -193,9 +202,11 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 
 도입: Task 3c. 앱 전체 `AEGIS` 범위·UTC 기간 종류/시작은 유일합니다. `DAY/MONTH`는 USD 한도·미확정 예약·확인 금액·보수적 시도 횟수, `GLOBAL` 고정 행은 금액 없는 현재 작업/실행/선점 기한을 관리합니다. 전역 행은 월/일 경계에도 바뀌지 않아 동시 실행 허가를 직렬화합니다. 사건 삭제로 현재 기간 사용량을 초기화하지 않습니다. 별도 런타임 DELETE·TTL 삭제는 구현하지 않습니다.
 
-5·6·9의 현재 최소형과 10·11의 모든 컬럼·인덱스·제약은 V3를 단일 기준으로 삼습니다. 아래 초기 액션/승인/Slack 확장안은 설계 이력입니다. 현재 액션은 V4, 실제 알림/gate는 [Task 4b](16-task-4b-slack.md)의 V5 SQL/검증을 단일 기준으로 삼으며 결정 감사는 아직 미구현입니다.
+5·6·9의 현재 최소형과 10·11의 모든 컬럼·인덱스·제약은 V3를 단일 기준으로 삼습니다. 아래 초기 액션/승인/Slack 확장안은 설계 이력입니다. 현재 액션은 V4, 실제 알림/gate는 [Task 4b](16-task-4b-slack.md)의 V5 SQL/검증을 단일 기준으로 삼으며 결정 감사의 현재 최소형·키/제약은 [Task 5a](17-task-5a-decisions.md)의 V6를 기준으로 합니다.
 
 ## 키·인덱스·참조 제약
+
+아래 표는 초기 설계 이력이며 적용된 키/인덱스/FK의 단일 기준은 실제 V1~V6 SQL입니다. 실행 요청·lease 선점 인덱스는 Task 5c 미구현 범위로, 표에 있다는 이유로 현재 존재한다고 해석하지 않습니다. 현재 V6 결정은 `UK_TH_TRIAGE_ACTION_DECISION_ACTOR_KEY(ACTOR_ID, IDEMPOTENCY_KEY_HASH_CN)`로 출처 전체의 actor+키를 유일하게 하고 `UK_TH_TRIAGE_ACTION_DECISION_EVENT(TRIAGE_EVENT_SN)`로 사건당 1건을 보장합니다. 상태 이력은 `(TRIAGE_ACTION_DECISION_SN, TRIAGE_EVENT_SN, EVENT_VERSION_CNT)` 복합 FK로 결정의 같은 사건/버전을 참조합니다. 정확한 현재 제약은 [V6 SQL](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)과 [Task 5a](17-task-5a-decisions.md)를 따릅니다.
 
 모든 테이블의 DDL에 PK_<실제 테이블명>으로 해당 _SN PK를 선언합니다. MySQL의 실제 PK 메타데이터 이름은 PRIMARY이며 중복 인덱스를 생성하지 않습니다. 아래는 추가 인덱스/제약의 설계 이름입니다. 컬럼 순서는 인덱스 순서이며 모든 조합은 전체 컬럼을 참조합니다.
 
@@ -300,7 +311,7 @@ MVP는 사다리 운영 한 출처이므로 출처 행 1개 직렬화를 선택�
 
 사건/그룹 기한이 지나면 신규 결정·실행 허가·LLM 선점을 차단합니다. 진행 중 제어 버전을 무효화하고 늦은 응답을 거절하며, 원격 실행 결과를 이미 확인한 경우만 감사 기록으로 반영합니다. 만료 뒤 새 업무를 시작해 보관을 무한 연장하지 않습니다. 정리 주기·배치 크기·실제 백업/복원/운영 실행 권한은 도입 전에 정하고 현재 스케줄러가 있다고 가정하지 않습니다.
 
-후속 정리기는 만료 작업의 실행 버전을 무효화하고 GLOBAL의 해당 작업 참조를 해제한 뒤 알림 → 상태 이력 → 결정 감사 → 액션 → 분석 → 생성 시도 → 분석 작업 → 이벤트의 그룹 FK 해제 → 그룹 삭제 → 이벤트 삭제 순서를 따릅니다. 아직 없는 결정 감사 테이블은 도입 후 적용합니다. 기간별 예산은 현재 기간 통제를 보존하고 참조가 없는 별도 운영 정리 계약 전에는 함께 삭제하지 않습니다. 만료된 사건 묶음만 전용 정리 권한으로 제한 트랜잭션에서 수행합니다. 순환 FK 해제는 정리 트랜잭션 안에서만 허용하고 완료/실패 시 전체 정합성을 확인합니다. 출처 마스터는 해제 상태로 보존합니다. FK 비활성화·전역 삭제·볼륨 삭제를 사용하지 않습니다.
+후속 정리기는 만료 작업의 실행 버전을 무효화하고 GLOBAL의 해당 작업 참조를 해제한 뒤 알림 → 상태 이력 → 결정 감사 → 액션 → 분석 → 생성 시도 → 분석 작업 → 이벤트의 그룹 FK 해제 → 그룹 삭제 → 이벤트 삭제 순서를 따릅니다. V6 결정 감사의 실제 테스트 정리도 부모 FK 하한을 지키는 이 순서를 따릅니다. 기간별 예산은 현재 기간 통제를 보존하고 참조가 없는 별도 운영 정리 계약 전에는 함께 삭제하지 않습니다. 만료된 사건 묶음만 전용 정리 권한으로 제한 트랜잭션에서 수행합니다. 순환 FK 해제는 정리 트랜잭션 안에서만 허용하고 완료/실패 시 전체 정합성을 확인합니다. 출처 마스터는 해제 상태로 보존합니다. FK 비활성화·전역 삭제·볼륨 삭제를 사용하지 않습니다.
 
 MySQL DDL의 전체 롤백을 가정하지 않습니다. 적용 전 빈 격리 DB와 기존 버전에서의 변경을 각각 확인하고, 부분 적용 실패 시 마이그레이션을 중단합니다. 사다리 운영 데이터로 복구 테스트를 하지 않습니다. 런타임·스키마 변경·만료 정리 계정의 권한을 분리하고 DB 밖 비밀 관리·로그 마스킹·예외 코드 기준을 유지합니다.
 

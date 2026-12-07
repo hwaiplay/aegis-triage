@@ -4,6 +4,8 @@ final class ApiFailure extends RuntimeException {
 
     enum Reason {
         UNAUTHORIZED(401, "TRIAGE_UNAUTHORIZED", "Authentication failed."),
+        FORBIDDEN(403, "TRIAGE_FORBIDDEN", "Decision permission is required for this source."),
+        STATE_CONFLICT(409, "TRIAGE_STATE_CONFLICT", "Refresh the current event and decision before retrying."),
         INVALID(400, "TRIAGE_INVALID_INPUT", "Invalid event or query."),
         OUT_OF_SCOPE(400, "TRIAGE_EVENT_OUT_OF_SCOPE", "Event is outside the collection scope."),
         NOT_FOUND(404, "TRIAGE_EVENT_NOT_FOUND", "Event not found."),

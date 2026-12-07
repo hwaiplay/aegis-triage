@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"})
+@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.decision.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"})
 class AegisTriageApplicationTests {
 
     @Autowired

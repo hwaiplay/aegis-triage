@@ -22,6 +22,7 @@ public final class NotificationCrashProcess {
             System.exit(2);
         }
         Map<String, Object> properties = new HashMap<>();
+        properties.put("aegis.decision.enabled", false);
         properties.put("aegis.ai.enabled", false);
         properties.put("aegis.approval.enabled", false);
         properties.put("aegis.notification.enabled", false);

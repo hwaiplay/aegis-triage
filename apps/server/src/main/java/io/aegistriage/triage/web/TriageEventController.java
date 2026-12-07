@@ -75,7 +75,7 @@ class TriageEventController {
         return service.list(status, size, beforeEventId);
     }
 
-    private void verifyContentType(HttpServletRequest request) {
+    static void verifyContentType(HttpServletRequest request) {
 
         try {
             MediaType type = MediaType.parseMediaType(request.getContentType() == null ? "" : request.getContentType());

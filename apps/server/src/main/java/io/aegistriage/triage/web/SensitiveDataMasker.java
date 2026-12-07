@@ -24,8 +24,6 @@ final class SensitiveDataMasker {
             "([\"']?)([\\p{L}][\\p{L}\\p{N}_-]{0,63})\\1\\s*[:=]\\s*");
     private static final Pattern QUERY = Pattern.compile("([?&;])([^=&#\\s]{1,192})=([^&#\\s]*)");
     private static final Pattern AUTH = Pattern.compile("(?i)\\b(?:Bearer|Basic)\\s+[^\\s,;\"'<>]+");
-    private static final Pattern HEADER = Pattern.compile(
-            "(?im)\\b(?:Authorization|Proxy-Authorization|Cookie|Set-Cookie)\\s*:\\s*[^\\r\\n]+");
     private static final Pattern JWT = Pattern.compile(
             "(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
     private static final Pattern PROVIDER_KEY = Pattern.compile(
@@ -46,8 +44,7 @@ final class SensitiveDataMasker {
 
     boolean sensitiveKey(String key) {
 
-        String normalized = Normalizer.normalize(key, Normalizer.Form.NFKC)
-                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        String normalized = normalizedKey(key);
         return SECRET_KEYS.stream().anyMatch(keyPart -> keyPart.length() <= 3
                 ? normalized.endsWith(keyPart) : normalized.contains(keyPart));
     }
@@ -55,7 +52,7 @@ final class SensitiveDataMasker {
     String mask(String text, String knownKey) {
 
         String result = knownKey.isEmpty() ? text : text.replace(knownKey, "***");
-        result = HEADER.matcher(result).replaceAll("***");
+        result = headers(result);
         result = AUTH.matcher(result).replaceAll("***");
         Matcher query = QUERY.matcher(result);
         StringBuilder buffer = new StringBuilder();
@@ -70,6 +67,45 @@ final class SensitiveDataMasker {
         query.appendTail(buffer);
         result = assignments(buffer.toString());
         return plain(result, knownKey);
+    }
+
+    private String headers(String value) {
+
+        StringBuilder result = new StringBuilder(value.length());
+        Matcher header = ASSIGNMENT.matcher(value);
+        int copied = 0;
+        while (header.find()) {
+            String key = normalizedKey(header.group(2));
+            if (header.start() < copied || !(key.contains("authorization") || key.contains("cookie"))) {
+                continue;
+            }
+            int end = secretEnd(value, header.end());
+            while (end < value.length() && value.charAt(end) != '\r' && value.charAt(end) != '\n') {
+                end++;
+            }
+            while (end < value.length()) {
+                int next = end + 1;
+                if (value.charAt(end) == '\r' && next < value.length() && value.charAt(next) == '\n') {
+                    next++;
+                }
+                if (next == value.length() || value.charAt(next) != ' ' && value.charAt(next) != '\t') {
+                    break;
+                }
+                end = next;
+                while (end < value.length() && value.charAt(end) != '\r' && value.charAt(end) != '\n') {
+                    end++;
+                }
+            }
+            result.append(value, copied, header.start()).append("***");
+            copied = end;
+        }
+        return result.append(value, copied, value.length()).toString();
+    }
+
+    private String normalizedKey(String key) {
+
+        return Normalizer.normalize(key, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     JsonNode maskTree(JsonNode node, String knownKey) {

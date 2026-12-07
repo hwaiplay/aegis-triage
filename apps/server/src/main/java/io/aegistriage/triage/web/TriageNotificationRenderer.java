@@ -40,9 +40,9 @@ final class TriageNotificationRenderer {
         }
         var message = claim.message();
         boolean fallback = message.kind().equals("FALLBACK");
-        String heading = fallback ? "폴백 완료 / 수동 점검 필요" : "분석 완료 / 승인 대기";
+        String heading = fallback ? "폴백 완료 / 수동 점검 필요" : "분석 결과 알림";
         StringBuilder text = new StringBuilder("[aegis-triage] " + heading + "\n");
-        text.append("현재 상태: ").append(message.eventStatus()).append(" | 폴백: ")
+        text.append("알림 준비 시점 상태: ").append(message.eventStatus()).append(" | 폴백: ")
                 .append(fallback ? "예" : "아니오").append('\n');
         text.append("서비스 / 환경: ").append(safe(message.service(), 120)).append(" / ")
                 .append(safe(message.environment(), 32)).append('\n');
@@ -68,8 +68,9 @@ final class TriageNotificationRenderer {
             text.append("원인 추정: ").append(safe(result.path("rootCause").stringValue(), 700)).append('\n');
             text.append("고정 액션: ").append(message.actionId()).append(" / 버전 ")
                     .append(message.actionVersion()).append(" | 제안: CREATE_ISSUE\n");
-            text.append("승인 차단: ").append(ai.snapshot().targets().contains(action.path("targetRef").stringValue())
-                    ? "없음 (승인·실행 기능은 별도)" : "TARGET_NOT_ALLOWED").append('\n');
+            text.append("알림 준비 시점 대상 허용: ")
+                    .append(ai.snapshot().targets().contains(action.path("targetRef").stringValue())
+                        ? "예 (승인 권한·상태는 별도 확인)" : "아니오 (TARGET_NOT_ALLOWED)").append('\n');
         }
         text.append("발생 횟수: 총 ").append(message.occurrenceCount()).append("회 (전송 준비 시점)\n");
         text.append("이벤트: ").append(claim.eventId()).append(" / 버전 ").append(message.eventVersion()).append('\n');

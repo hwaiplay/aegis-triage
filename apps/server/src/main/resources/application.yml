@@ -17,6 +17,10 @@ spring:
           time_zone: UTC
 
 aegis:
+  decision:
+    enabled: ${AEGIS_DECISION_ENABLED:false}
+    operator-id: ${AEGIS_DECISION_OPERATOR_ID:operator}
+    sources: ${AEGIS_DECISION_SOURCES:}
   notification:
     enabled: ${AEGIS_NOTIFICATION_ENABLED:false}
     webhook-url: ${AEGIS_SLACK_WEBHOOK_URL:}

@@ -104,6 +104,11 @@ public class TriageSource {
         return sourceCode;
     }
 
+    public String getProjectCode() {
+
+        return projectCode;
+    }
+
     public String getServiceName() {
 
         return serviceName;

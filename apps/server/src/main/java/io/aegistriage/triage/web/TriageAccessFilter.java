@@ -27,12 +27,14 @@ class TriageAccessFilter extends OncePerRequestFilter {
     static final String CREDENTIALS = "triageWebhookCredentials";
     private final TriageSourceRepository sources;
     private final TriageApiSettings settings;
+    private final TriageDecisionSettings decisions;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    TriageAccessFilter(TriageSourceRepository sources, TriageApiSettings settings) {
+    TriageAccessFilter(TriageSourceRepository sources, TriageApiSettings settings, TriageDecisionSettings decisions) {
 
         this.sources = sources;
         this.settings = settings;
+        this.decisions = decisions;
     }
 
     @Override
@@ -66,6 +68,11 @@ class TriageAccessFilter extends OncePerRequestFilter {
                 if (authorization == null || !authorization.matches("Bearer [A-Za-z0-9_-]{32,128}")
                         || !settings.operatorMatches(authorization.substring(7))) {
                     throw new ApiFailure(ApiFailure.Reason.UNAUTHORIZED);
+                }
+                if ("POST".equals(request.getMethod()) && request.getServletPath()
+                        .matches("/api/v1/triage/events/[^/]+/(approvals|rejections)")
+                        && !decisions.enabled()) {
+                    throw new ApiFailure(ApiFailure.Reason.FORBIDDEN);
                 }
             }
         } catch (ApiFailure exception) {

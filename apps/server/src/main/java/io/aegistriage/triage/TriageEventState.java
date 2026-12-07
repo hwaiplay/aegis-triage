@@ -149,6 +149,25 @@ public class TriageEventState {
         return eventVersion;
     }
 
+    static TriageEventState decided(TriageEvent event, long decisionId, String actorId, Instant now) {
+
+        if ((event.getStatus() != TriageStatus.APPROVED && event.getStatus() != TriageStatus.REJECTED)
+                || event.getVersion() < 3) {
+            throw new IllegalStateException("Decision history requires a flushed decision");
+        }
+        TriageEventState state = new TriageEventState();
+        state.event = event;
+        state.eventVersion = event.getVersion();
+        state.previousStatus = TriageStatus.PENDING_APPROVAL;
+        state.status = event.getStatus();
+        state.reasonCode = "OPERATOR_" + event.getStatus().name();
+        state.actorType = ActorType.OPERATOR;
+        state.actorId = actorId;
+        state.actionDecisionId = decisionId;
+        state.createdAt = now;
+        return state;
+    }
+
     public TriageStatus getPreviousStatus() {
 
         return previousStatus;

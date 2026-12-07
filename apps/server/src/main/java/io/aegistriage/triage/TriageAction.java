@@ -9,10 +9,12 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.type.SqlTypes;
 
-// 승인 대기 인계 트랜잭션에서 생성하며 실행/수정 기능은 아직 없음.
+// 고정 제안은 불변이며 사람의 결정은 실행 상태·버전·보관·수정 시각만 갱신.
 @Entity
+@DynamicUpdate
 @Table(name = "CT_TRIAGE_ACTION")
 class TriageAction {
 

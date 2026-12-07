@@ -48,7 +48,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"},
+@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.decision.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("db")
 class TriageApprovalIntegrationTests {
@@ -333,7 +333,7 @@ class TriageApprovalIntegrationTests {
         assertThat(events.find(event).retainUntil()).isEqualTo(higher);
         assertThat(events.find(event).action().retainUntil()).isEqualTo(higher);
         assertThat(events.find(event).notification().retainUntil()).isEqualTo(higher);
-        for (String sql : List.of("UPDATE CT_TRIAGE_ACTION SET VERSION_CNT=1 WHERE TRIAGE_EVENT_SN=?",
+        for (String sql : List.of("UPDATE CT_TRIAGE_ACTION SET ACTION_HASH_CN=ACTION_HASH_CN WHERE TRIAGE_EVENT_SN=?",
                 "DELETE FROM CT_TRIAGE_ACTION WHERE TRIAGE_EVENT_SN=?")) {
             assertThatThrownBy(() -> jdbc.update(sql, event)).isInstanceOf(DataAccessException.class);
         }

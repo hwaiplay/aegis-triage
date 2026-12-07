@@ -304,6 +304,28 @@ class WebhookPayloadTests {
     }
 
     @Test
+    void removesFoldedHeadersFromStoredPublicAndSelectedDiagnostics() {
+
+        ObjectNode input = input();
+        String diagnostic = "Authorization: Bearer\n private-fold-one\n\tprivate-fold-two\nnormal diagnostic";
+        ((ObjectNode) input.get("exception")).put("message", diagnostic);
+        input.putArray("precedingLogs").addObject().put("timestamp", "2026-12-05T23:59:59Z")
+                .put("level", "ERROR").put("message", "Cookie:\r\n private-cookie-one\r\n\tprivate-cookie-two");
+        input.putObject("metadata").putArray("details").addObject().put("diagnostic", diagnostic);
+        var prepared = parse(input);
+        assertThat(prepared.sanitizedJson()).contains("normal diagnostic")
+                .doesNotContain("private-fold-one", "private-fold-two", "private-cookie-one", "private-cookie-two");
+        assertThat(parser.safeStored(prepared.sanitizedJson()).toString())
+                .doesNotContain("private-fold-one", "private-fold-two", "private-cookie-one", "private-cookie-two");
+        var selected = new TriageAnalysisContext(new TriageEvidence(FINGERPRINTS), Map.of(), Set.of(),
+                new TriageAnalysisContext.Limits()).select(prepared.sanitizedJson(), prepared.truncated(),
+                    java.util.List.of(), text -> 100, 0);
+        assertThat(selected.ready()).isTrue();
+        assertThat(selected.contextJson())
+                .doesNotContain("private-fold-one", "private-fold-two", "private-cookie-one", "private-cookie-two");
+    }
+
+    @Test
     void masksNumericMetadataButPreservesOrdinaryMeasurementsAndHmacIdentity() {
 
         ObjectNode input = input();

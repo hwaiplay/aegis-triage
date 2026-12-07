@@ -61,6 +61,8 @@ class TriageRestartIntegrationTests {
         long representative;
         String preservedBeforeRestart;
         String pendingHash;
+        String decisionBody;
+        String decisionReply;
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             try (ConfigurableApplicationContext server = start(url)) {
                 HttpResponse<String> response = send(client, server, mapper.writeValueAsString(body), key);
@@ -120,7 +122,7 @@ class TriageRestartIntegrationTests {
                 assertThat(pending.action().blockReason()).isNull();
                 assertThat(pending.status()).isEqualTo(io.aegistriage.triage.TriageStatus.PENDING_APPROVAL);
             }
-            try (ConfigurableApplicationContext server = start(url, "")) {
+            try (ConfigurableApplicationContext server = start(url, "", source)) {
                 var pending = server.getBean(TriageEventService.class).find(representative);
                 assertThat(pending.status()).isEqualTo(io.aegistriage.triage.TriageStatus.PENDING_APPROVAL);
                 assertThat(pending.action().actionHash()).isEqualTo(pendingHash);
@@ -133,6 +135,21 @@ class TriageRestartIntegrationTests {
                         Long.class, representative)).isEqualTo(1);
                 assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION WHERE TRIAGE_EVENT_SN=?",
                         Long.class, representative)).isEqualTo(1);
+                decisionBody = mapper.writeValueAsString(mapper.createObjectNode().put("expectedVersion", 2)
+                        .put("analysisVersion", 1).put("actionId", pending.action().actionId()).put("reason", "반려"));
+                var response = reject(client, server, representative, decisionBody);
+                assertThat(response.statusCode()).isEqualTo(200);
+                decisionReply = response.body();
+            }
+            try (ConfigurableApplicationContext server = start(url, "", source)) {
+                var replay = reject(client, server, representative, decisionBody);
+                assertThat(replay.statusCode()).isEqualTo(200);
+                assertThat(mapper.readTree(replay.body())).isEqualTo(mapper.readTree(decisionReply));
+                var restored = server.getBean(TriageEventService.class).find(representative);
+                assertThat(restored.status()).isEqualTo(io.aegistriage.triage.TriageStatus.REJECTED);
+                assertThat(restored.action().actionVersion()).isEqualTo(1);
+                assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_ACTION_DECISION "
+                        + "WHERE TRIAGE_EVENT_SN=?", Long.class, representative)).isEqualTo(1);
             }
             assertThat(cleanup.queryForObject("""
                     SELECT COUNT(*) FROM TB_TRIAGE_FINGERPRINT WHERE TRIAGE_SOURCE_SN = ?
@@ -159,7 +176,14 @@ class TriageRestartIntegrationTests {
 
     private ConfigurableApplicationContext start(String url, String targets) {
 
+        return start(url, targets, "");
+    }
+
+    private ConfigurableApplicationContext start(String url, String targets, String decisionSource) {
+
         Map<String, Object> settings = new java.util.HashMap<>();
+        settings.put("aegis.decision.enabled", !decisionSource.isEmpty());
+        settings.put("aegis.decision.sources", decisionSource);
         settings.put("aegis.notification.enabled", false);
         settings.put("aegis.approval.enabled", false);
         settings.put("aegis.ai.enabled", false);
@@ -174,6 +198,18 @@ class TriageRestartIntegrationTests {
         return new SpringApplicationBuilder(AegisTriageApplication.class).profiles("db")
                 .initializers(context -> context.getEnvironment().getPropertySources()
                         .addFirst(new MapPropertySource("isolated-restart-settings", settings))).run();
+    }
+
+    private HttpResponse<String> reject(HttpClient client, ConfigurableApplicationContext server,
+            long eventId, String body) throws Exception {
+
+        int port = server.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
+                + "/api/v1/triage/events/" + eventId + "/rejections"))
+                .timeout(Duration.ofSeconds(20)).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer synthetic_restart_operator_token")
+                .header("Idempotency-Key", "restart-decision-key")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> send(HttpClient client, ConfigurableApplicationContext server,

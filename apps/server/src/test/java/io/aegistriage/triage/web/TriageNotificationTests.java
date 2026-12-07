@@ -174,6 +174,60 @@ class TriageNotificationTests {
                 .isInstanceOf(TriageNotificationRenderer.InvalidMessage.class);
     }
 
+    @Test
+    void newNormalAlertsUseANeutralTitleForAlreadyApprovedAndRejectedEvents() {
+
+        for (String state : List.of("APPROVED", "REJECTED")) {
+            String payload = renderer.render(withState(claim(false, "정상", "가설"), state, 7));
+            String text = json.readTree(payload).path("blocks").get(0).path("text").path("text").stringValue();
+            assertThat(text).contains("[aegis-triage] 분석 결과 알림", "알림 준비 시점 상태: " + state,
+                    "발생 횟수: 총 7회 (전송 준비 시점)", "알림 준비 시점 대상 허용: 예 (승인 권한·상태는 별도 확인)")
+                    .doesNotContain("분석 완료 / 승인 대기", "현재 상태:", "승인 차단: 없음");
+        }
+    }
+
+    @Test
+    void retryKeepsFrozenBytesWhenTheEventDecisionAndOccurrenceCountChange() {
+
+        Claim original = claim(false, "정상", "가설");
+        String frozen = renderer.render(original);
+        String hash = TriageNotificationPersistence.hash(frozen);
+        for (String state : List.of("APPROVED", "REJECTED")) {
+            Claim changed = withState(original, state, 9);
+            Claim retry = new Claim(1, 1, "retry-execution", 5, NOW.plusSeconds(60), 1,
+                    changed.message(), frozen, hash);
+            assertThat(renderer.render(retry).getBytes(StandardCharsets.UTF_8))
+                    .isEqualTo(frozen.getBytes(StandardCharsets.UTF_8));
+            assertThat(retry.payloadHash()).isEqualTo(hash);
+            assertThat(renderer.render(retry)).contains("PENDING_APPROVAL", "총 7회").doesNotContain("총 9회");
+        }
+    }
+
+    @Test
+    void legacyFrozenApprovalWaitingWordingIsNeverRewrittenDuringReplay() {
+
+        String legacy = TriageNotificationRenderer.payload("[aegis-triage] 이벤트 1 알림",
+                "[aegis-triage] 분석 완료 / 승인 대기\n현재 상태: PENDING_APPROVAL\n"
+                    + "발생 횟수: 총 7회 (전송 준비 시점)");
+        String hash = TriageNotificationPersistence.hash(legacy);
+        Claim changed = withState(claim(false, "정상", "가설"), "APPROVED", 9);
+        Claim replay = new Claim(1, 1, "retry-execution", 5, NOW.plusSeconds(60), 1,
+                changed.message(), legacy, hash);
+        assertThat(renderer.render(replay)).isEqualTo(legacy);
+        assertThat(TriageNotificationPersistence.hash(renderer.render(replay))).isEqualTo(hash);
+    }
+
+    private Claim withState(Claim original, String state, long occurrences) {
+
+        Message before = original.message();
+        Message changed = new Message(before.kind(), before.service(), before.environment(), state, 3,
+                before.occurredAt(), occurrences, before.analysisId(), before.analysisVersion(), before.resultJson(),
+                before.reasonCode(), before.contextJson(), before.configJson(), before.actionId(), 1L,
+                before.actionJson(), before.actionHash());
+        return new Claim(original.notificationId(), original.eventId(), original.executionId(), original.version(),
+                original.lease(), original.attemptCount(), changed);
+    }
+
     private Claim claim(boolean fallback, String summary, String cause) {
 
         String input = """

@@ -6,7 +6,7 @@
 - Java 21, Spring Boot 4.1.1, Gradle Wrapper 9.8.1, Spring MVC, Spring Data JPA, MySQL Connector/J를 사용합니다. 실제 버전과 상태는 [기술 스택](docs/development-planning/01-tech-stack.md)을 확인합니다.
 - 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. 기능이 생기면 기능별 패키지로 나누고 필요 전 공통 모듈·추상화 계층·빈 패키지를 만들지 않습니다.
 - 기본 local 프로필은 DB 없이 실행합니다. db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD와 Task 2b 운영자/HMAC 설정을 필수로 받습니다. local과 db를 함께 활성화하지 않습니다.
-- Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 웹 화면·사람의 승인/실행·추가 DB 기능·애플리케이션 배포는 해당 Task 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
+- Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·외부 실행·추가 DB 기능·애플리케이션 배포는 해당 Task 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
 
@@ -28,6 +28,7 @@
 | 실제 AI 호출·비용 가드·분석 결과 저장·V3 | [Task 3c](docs/development-planning/14-task-3c-analysis.md): OpenAI 설정·정확한 입력 토큰 계산·월/일 영속 예약·선점/불명확 복구·분석/폴백 원자 저장·안전 조회와 테스트를 확인·구현·검토할 때 읽습니다. Java·JPA·SQL·DB 명명·보안·설정 규칙과 SPEC/POLICY도 적용하며 Slack 전송·승인/실행과 구분합니다. |
 | 저장 분석→승인 대기·고정 액션·V4 | [Task 4a](docs/development-planning/15-task-4a-approval.md): 당시 등록 대상/근거 재검증·고정 snapshot/hash·PENDING_APPROVAL/이력/알림 의도 원자 인계·현재 차단 사유·기본 비활성·재시작/동시성/롤백·안전 배치 조회를 확인·구현·검토할 때 읽습니다. Java·JPA·SQL·DB 명명·보안·SPEC/POLICY도 적용하며 Slack·사람의 승인/실행과 구분합니다. |
 | Slack 전송·알림 상태·V5 | [Task 4b](docs/development-planning/16-task-4b-slack.md): 고정 전송 본문·선점/발송 허가·전역 간격·429 제한 재시도·UNKNOWN 복구·안전 렌더/조회·연결 검사·권한/테스트를 확인·구현·검토할 때 읽습니다. AI/승인 대기 워커와 독립이며 승인 결정·외부 실행과 구분합니다. Java·JPA·SQL·DB 명명·보안·설정·SPEC/POLICY도 적용합니다. |
+| 사람의 승인·반려·멱등 결정·V6 | [Task 5a](docs/development-planning/17-task-5a-decisions.md): 별도 운영자 역할/출처 범위·엄격 결정 입력·원본문 HMAC/키 회전·완료 replay·상태/액션/감사 원자 저장·보관/경합/권한 테스트를 확인·구현·검토할 때 읽습니다. 외부 실행기/Task 5b~5c와 구분하며 Java·JPA·SQL·DB 명명·보안·설정·SPEC/POLICY도 적용합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 인증·권한·API·DB·파일·외부 연동·에이전트 도구·배포 | 해당 규칙 + [보안](docs/development-planning/rules/securityRules.md), 검토 경계는 [SECURITY.md](SECURITY.md) |

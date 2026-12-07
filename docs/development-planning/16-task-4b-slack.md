@@ -36,7 +36,7 @@ Task 3c/4a가 커밋한 알림 의도만 Slack Incoming Webhook으로 전달합�
 ## 안전한 표시와 HTTP 경계
 
 정상 알림은 정제 요약·심각도/신뢰도(모델 추정 표시)·짧은 원인 가설·서비스/환경·발생 시각·총 횟수·
-이벤트/분석/액션 식별자와 버전·현재 대상 차단 표시·인증이 필요한 GET 경로를 포함합니다.
+이벤트/분석/액션 식별자와 버전·알림 준비 시점 대상 허용 표시(승인 권한·상태는 별도 확인)·인증이 필요한 GET 경로를 포함합니다.
 원래 저장 분석/고정 액션을 재검증하며 과거 제안을 현재 설정에 맞춰 덮어쓰지 않습니다.
 폴백은 정적인 수동 점검 안내와 원인 코드만 사용하고 추정 심각도/신뢰도·승인 액션을 만들지 않습니다.
 
@@ -127,8 +127,45 @@ UTF-8 JSON `separators=(',', ':')` 기준 runtime manifest 해시는
 2026년 12월 7일 07:53:19.515581~07:53:31.159506 UTC에 exit 0,
 `Slack connection check: SENT / DELIVERED`를 확인했습니다. DB·스케줄러·AI 없이 고정 연결 메시지 1건만
 전송했고 재전송은 0회입니다. 비밀 없는 실행 영수증은 `build/verification/task-4b-live-check.json`입니다.
-이는 Slack HTTP 200/ok 서버 접수 확인이며 사용자의 채널 화면 확인은 수행하지 않았습니다.
+Slack HTTP 200/ok 서버 접수에 이어 사용자가 채널 메시지 도착도 확인했습니다. 에이전트의 채널 UI 직접 검사는 수행하지 않았습니다.
 업무 파이프라인 전체의 실연동·운영 워커 활성화, 실제 유료 AI 호출, 운영 사다리 수집, 승인 결정/실행, 배포는 미실행입니다.
+
+## 후속 정합성 보완 — 2026년 12월 7일
+
+새 정상 알림 제목을 `분석 결과 알림`으로, 상태/대상 허용 표시를 `알림 준비 시점` 기준으로 맞췄습니다.
+대상 허용은 승인 권한·현재 상태 검사를 대신하지 않습니다. 기존 고정 본문 반환/해시 검증 분기는 바꾸지 않았고
+APPROVED/REJECTED 신규 알림, 429 후 상태/횟수 변화, 과거 승인 대기 문구의 바이트 동일 재사용 회귀 3개를 추가했습니다.
+`:apps:server:test :apps:server:build --rerun-tasks --console=plain`을 직접 실행해 exit 0,
+기본128개·실패/오류/건너뜀 0을 확인했습니다. 독립 검증자도 같은 기본 전체·build 명령을 직접 실행해 exit 0(23초), 실패/오류/건너뜀 0으로 APPROVE했습니다. 새 회귀3개·기존 runtime28파일 불변·소스 변경2개와 고정 본문 반환/해시 분기 불변도 확인했습니다.
+DB 구조/저장 분기·HTTP 어댑터·승인 서비스는 변경하지 않아 이번 MySQL은 재실행하지 않았습니다.
+이전82개는 Task 5a의 과거 검증이며 이번 변경의 통합 실행으로 표시하지 않습니다. 실제 Slack/AI/외부 작업도 실행하지 않았습니다.
+
+## 보안 감사 후속 수정 — 2026년 12월 7일
+
+민감 헤더가 LF/CRLF와 SP/TAB 후속 줄로 나뉜 경우의 마스킹 누락을 공통 마스커에서 수정했습니다.
+기존 민감 키 별칭·줄바꿈/공백 계약과 따옴표/컨테이너의 값 끝 판정을 유지하면서
+헤더와 연속 후속 줄을 선형으로 제거합니다. 기존 Bearer/Basic의 `\s+` 마스킹 범위도 유지하며,
+헤더 값 이후의 일반 진단을 보존합니다.
+접수 정제·저장·HTTP 조회·분석 컨텍스트와 256 KiB 입력 회귀를 추가했습니다.
+알림 선점에서 action을 읽기 잠금으로 조회하여 MySQL REPEATABLE READ의 초기 스냅샷 대신
+출처 잠금 이후의 현재 결정/액션 버전을 함께 사용합니다. 승인·반려 커밋을 기다리는 실제 MySQL 회귀를 추가했습니다.
+고정 본문 반환/해시 검증 분기, DB 스키마·런타임 권한·HTTP 어댑터는 변경하지 않았습니다.
+위 128개/82개는 이전 검증 기록입니다. 이번 수정은 구현자와 독립 검증자가 각각 관리 임시 경로의
+일회용 복사본·별도 새 주 DB/빈 승격 DB에서 아래 명령을 직접 실행해 모두 exit 0을 확인했고 독립 APPROVE를 받았습니다.
+
+| 명령 | 자체·독립 검증 결과 |
+| --- | --- |
+| `:apps:server:test :apps:server:build --rerun-tasks --console=plain` | 기본131개·17suite, 실패/오류/건너뜀 0 |
+| `:apps:server:dbMigrate :apps:server:dbValidate --console=plain` | 새 주 DB V1~V6 적용·검증 성공 |
+| `:apps:server:integrationTest --rerun-tasks --console=plain` | MySQL85개·7suite, 실패/오류/건너뜀 0 |
+
+독립 검증은 12개 업무 테이블·165컬럼, 양쪽 Flyway 성공6개, 최소 런타임 권한과 마이그레이션 SHA도 확인했습니다.
+검증 시점 전체144파일 manifest는 `15b3534829265e252a3419a50ae884d9e39eb9329f704ee882fff49e96bc28f6`으로
+실행 전후 불변입니다. 실행 로그·JUnit 요약은 관리 임시 아티팩트의 `w-default`/`w-migrate`/`w-integration`과
+독립 검증 `r-default`/`r-migrate`/`r-integration` 기록에 보존했습니다.
+이후 결과 반영은 README·이 문서·Task 5a 문서 3개만 변경했으며 소스/테스트/설정/SQL은 바꾸지 않았습니다.
+위 결과는 푸시 전 로컬 검증 기록이며, 원격 CI 결과는 해당 커밋의 Actions에서 확인합니다.
+이번 검증에서 실제 Slack·유료 AI·외부 액션·운영 DB 변경·배포는 수행하지 않았습니다.
 
 공식 근거: [Incoming Webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/),
 [Slack 호출 한도](https://docs.slack.dev/apis/web-api/rate-limits/),

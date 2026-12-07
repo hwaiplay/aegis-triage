@@ -1,9 +1,9 @@
 # aegis-triage SPEC
 
-Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-task-4b-slack.md)을 따릅니다. Incoming Webhook·고정 발송 본문·V5 gate·전역 동시 1/결과 정산 뒤 1초·총 3회 이내 429 재시도·UNKNOWN 자동 재발송 금지를 적용합니다. 기본 비활성이고 자체/독립 검증 및 실제 연결 여부는 기록에서 구분합니다. 사람의 승인/반려·실행은 Task 5 미구현입니다.
+Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-task-4b-slack.md)을 따릅니다. Incoming Webhook·고정 발송 본문·V5 gate·전역 동시 1/결과 정산 뒤 1초·총 3회 이내 429 재시도·UNKNOWN 자동 재발송 금지를 적용합니다. 기본 비활성이고 자체/독립 검증 및 실제 연결 여부는 기록에서 구분합니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따르고 실제 외부 실행은 5b~5c 미구현입니다.
 
 작성일: 2026년 12월 5일
-문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 핵심 근거 보존의 접수/DB 연결·조회 비노출·재시작까지 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 호출·결과 저장·비용 예약은 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)의 구현/검증 범위를 따릅니다. 고정 제안/승인 대기 인계는 [Task 4a 기록](docs/development-planning/15-task-4a-approval.md)을 따릅니다. Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인 API는 미구현입니다.
+문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 핵심 근거 보존의 접수/DB 연결·조회 비노출·재시작까지 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 호출·결과 저장·비용 예약은 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)의 구현/검증 범위를 따릅니다. 고정 제안/승인 대기 인계는 [Task 4a 기록](docs/development-planning/15-task-4a-approval.md)을 따릅니다. Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 API 구현·검증은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다.
 
 ## 1. 목적과 현재 범위
 
@@ -20,8 +20,8 @@ Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-t
 | Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
 | Task 2: 완료 | 2a 저장 기반·2b 인증/정제 접수·2c fp1/V2/600초 집계 검증 완료 |
 | Task 3: 구현·대역/DB 검증 완료 | 3a 근거/컨텍스트·3b 출력/폴백 판정·3c 실제 HTTP 어댑터/영속 확정. 기본 88개·MySQL 53개·build 통과, 실제 유료 호출/진단 품질은 미검증. 세부 범위는 각 구현 기록 기준 |
-| Task 4: 4a 구현·4b 예정 | 저장 분석의 승인 대기 구성, 이후 Slack 전달 |
-| Task 5: 이후 구현 | 승인된 변경 실행: 5a 결정 API → 5b 액션 어댑터 → 5c 실행 인계·복구 |
+| Task 4: 4a/4b 구현 | 고정 승인 대기·알림 의도와 별도 Slack 전달. 실제 검증 범위는 15/16 기록 |
+| Task 5: 5a 구현·5b/5c 예정 | 5a 결정 API·감사/WAITING은 17 기록, 외부 실행은 미구현 |
 
 V1/V2의 4개 업무 테이블과 Spring db 프로필·JPA 연결/매핑·저장/조회·롤백·UTC를 검증했습니다. Task 3c의 V3는 분석 작업·시도·예산·결과·최소 알림 의도 5개를 추가해 스키마 기준 9개가 되며 실제 검증 환경은 3c 기록을 따릅니다. [Task 2a](docs/development-planning/08-task-2a-persistence.md)·[Task 2c](docs/development-planning/10-task-2c-fingerprint.md) 구현 기록을 따릅니다. 웹훅 접수와 단건/목록 조회는 2b에 추가했고 실제 분석 연결은 3c, Slack·승인·후속 액션은 4~5 범위입니다. 이 SPEC 작성으로 어느 Task의 기능도 추가 완료된 것으로 간주하지 않습니다.
 
@@ -92,7 +92,7 @@ JPA·Hibernate·드라이버 등의 버전은 Spring Boot 의존성 관리에 �
 - 로파이 아뜰리에·사다리의 DB·계정·비밀값·파일 경로·인증·콘텐츠 보관 정책은 자동으로 가져오지 않습니다.
 - 사용자 요청에 따라 사다리와 같은 Mac mini·Docker Compose·GitHub Actions/GHCR·자체 실행기와 Cloudflare/Tailscale 접근 구조를 목표로 합니다. 상세 기준은 [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)를 따릅니다. 개발/테스트 DB의 Compose·호스트·버전·권한·자원 한도는 준비·검증했고 앱 배포·공개 경로·운영 DB 설정은 아직 준비하지 않았습니다. 기술 스택 문서의 현재 상태를 따릅니다.
 
-웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 개발/테스트 MySQL 패치·실제 호스트는 확인했습니다. 단일 운영자 조회는 Task 2b의 별도 Bearer 해시 검증을 사용합니다. 승인 권한/인증 확장·운영 DB·백업 세부값은 이후 정합니다. AI는 Task 3c의 OpenAI Responses·gpt-6-luna·DB 폴링을 기본 비활성으로 제공합니다. Slack 알림은 목표 연동이며 앱·채널·인증 방식은 미정입니다.
+웹훅은 출처별 헤더 API Key, 조회·승인은 단일 운영자/내부 인증, DB는 MySQL 8.x와 개발/테스트 분리, 업무 보관은 30일로 확정했습니다. 개발/테스트 MySQL 패치·실제 호스트는 확인했습니다. 단일 운영자 조회는 Task 2b의 별도 Bearer 해시 검증을 사용합니다. 승인 권한은 Task 5a의 별도 기본 비활성 역할·정확 출처 범위·서버 actor로 확정했습니다. 운영 DB·백업 세부값은 이후 정합니다. AI는 Task 3c의 OpenAI Responses·gpt-6-luna·DB 폴링을 기본 비활성으로 제공합니다. Slack은 전용 앱의 Incoming Webhook 방식·비밀 URL 환경 주입으로 연결하며 구현/연결 검사 범위는 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다.
 
 ## 3. 핵심 처리 흐름
 
@@ -134,7 +134,7 @@ Fingerprint는 검증된 출처·프로젝트·환경 범위 안에서 예외 �
 
 ## 4. 상태와 전이 조건
 
-다음은 이벤트 처리의 상위 상태입니다. 7개 상태 enum·Task 2b의 접수/최초 이력과 Task 2c의 지문 판정·RECEIVED → DUPLICATED 전이/집계를 구현·검증했습니다. 새 발생은 활성 그룹이 없으면 RECEIVED, 있으면 같은 수신 트랜잭션에서 DUPLICATED로 커밋됩니다. 분석/폴백 전이는 Task 3c, 저장 분석의 승인 대기 전이는 Task 4a에 구현했습니다. 실제 검증 범위는 [3c](docs/development-planning/14-task-3c-analysis.md)·[4a](docs/development-planning/15-task-4a-approval.md) 기록을 따릅니다. Slack 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)의 별도 알림 상태로 처리하며 사람의 승인/반려 결정·후속 실행은 미구현입니다.
+다음은 이벤트 처리의 상위 상태입니다. 7개 상태 enum·Task 2b의 접수/최초 이력과 Task 2c의 지문 판정·RECEIVED → DUPLICATED 전이/집계를 구현·검증했습니다. 새 발생은 활성 그룹이 없으면 RECEIVED, 있으면 같은 수신 트랜잭션에서 DUPLICATED로 커밋됩니다. 분석/폴백 전이는 Task 3c, 저장 분석의 승인 대기 전이는 Task 4a에 구현했습니다. 실제 검증 범위는 [3c](docs/development-planning/14-task-3c-analysis.md)·[4a](docs/development-planning/15-task-4a-approval.md) 기록을 따릅니다. Slack 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)의 별도 알림 상태로 처리하며 승인/반려 결정은 Task 5a 기록을 따르며 후속 외부 실행은 미구현입니다.
 
 | 상태 | 진입 조건 | 허용되는 후속 처리·종료 조건 |
 | --- | --- | --- |
@@ -184,7 +184,7 @@ UNKNOWN은 외부 처리가 실제로 수행됐는지 확인할 수 없는 상�
 
 ## 5. Task 2a 전용 DB 최소 설계
 
-테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 계획은 Task 3c의 시도/예산 분리와 V5 발송 gate를 포함해 12개 모델입니다. Task 2a의 출처·접수·상태 이력과 Task 2c의 지문 그룹 4개 업무 테이블·51개 컬럼은 Mac mini 개발/테스트 DB에 적용했습니다. V1 기준선을 보존하고 V2를 적용·validate했으며 Task 2c 당시 Entity/Repository는 각각 4개였고 V3의 내부 Entity 5개를 추가해 V4 고정 액션 Entity 1개를 더해 V5 gate Entity까지 현재 Entity 11개·기존 Spring Data Repository 4개와 EntityManager 기반 분석/승인 대기 영속 조정자를 사용합니다. V3는 분석 작업·시도·예산·분석·폴백 알림 의도 5개를 추가했고 V4는 고정 액션을 추가했습니다. V5 gate를 포함해 현재 11개/148컬럼이며 결정 감사만 이후 단계입니다. [Task 4a](docs/development-planning/15-task-4a-approval.md)를 따릅니다. V3~V5 코드와 격리 테스트 적용을 기존 Mac mini 영구 DB의 적용 완료로 혼동하지 않습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
+테이블·컬럼·NULL·타입·PK/FK·인덱스·CHECK·상태 전이·보관/정리의 기준 설계는 [06 Task 2a 전용 DB 최소 설계](docs/development-planning/06-task-2a-database-design.md)입니다. 전체 계획은 Task 3c의 시도/예산 분리와 V5 발송 gate를 포함해 12개 모델입니다. Task 2a의 출처·접수·상태 이력과 Task 2c의 지문 그룹 4개 업무 테이블·51개 컬럼은 Mac mini 개발/테스트 DB에 적용했습니다. V1 기준선을 보존하고 V2를 적용·validate했으며 Task 2c 당시 Entity/Repository는 각각 4개였고 V3의 내부 Entity 5개를 추가해 V4 고정 액션 Entity 1개를 더해 V5 gate Entity까지 현재 Entity 12개·기존 Spring Data Repository 4개와 EntityManager 기반 분석/승인 대기 영속 조정자를 사용합니다. V3는 분석 작업·시도·예산·분석·폴백 알림 의도 5개를 추가했고 V4는 고정 액션을 추가했습니다. V5 gate를 포함해 V6 결정 감사를 포함해 현재 12개/165컬럼입니다. [Task 4a](docs/development-planning/15-task-4a-approval.md)를 따릅니다. V3~V5 코드와 격리 테스트 적용을 기존 Mac mini 영구 DB의 적용 완료로 혼동하지 않습니다. [실제 적용·검증 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다.
 
 | 도입 단계 | 테이블 | PK·역할 |
 | --- | --- | --- |
@@ -200,7 +200,7 @@ UNKNOWN은 외부 처리가 실제로 수행됐는지 확인할 수 없는 상�
 | 5a | TH_TRIAGE_ACTION_DECISION | TRIAGE_ACTION_DECISION_SN: 승인/반려·운영자·사유·키/본문 해시·멱등 응답 감사 |
 | 3c/4a/4b | CT_TRIAGE_NOTIFICATION | TRIAGE_NOTIFICATION_SN: 논리 알림 의도·Slack 전달 시도/상태 |
 
-2a 구현은 출처·접수·상태 이력의 최소 3개 테이블과 실제 MySQL 저장/조회 검증까지입니다. 요청한 7개 상태·카운트·AI/폴백·승인 감사를 수용하는 전체 11개 모델을 단계별로 설계하되, 이후 단계의 테이블을 선행 생성하지 않습니다. 현재 V4까지 10개이며 고정 액션을 추가했고 결정 감사 1개는 미생성입니다. 실제 V3 검증 환경과 설정은 [Task 3c](docs/development-planning/14-task-3c-analysis.md)를 따릅니다. 2a만으로 중복/LLM/Slack/승인 구현 완료를 선언하지 않습니다.
+2a 구현은 출처·접수·상태 이력의 최소 3개 테이블과 실제 MySQL 저장/조회 검증까지입니다. 요청한 7개 상태·카운트·AI/폴백·승인 감사를 수용하는 전체 11개 모델을 단계별로 설계하되, 이후 단계의 테이블을 선행 생성하지 않습니다. 현재 V6까지 12개/165컬럼이며 결정 감사의 실제 기준은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)입니다. 실제 V3 검증 환경과 설정은 [Task 3c](docs/development-planning/14-task-3c-analysis.md)를 따릅니다. 2a만으로 중복/LLM/Slack/승인 구현 완료를 선언하지 않습니다.
 
 TM_/CT_/TB_/TH_·UPPER_SNAKE_CASE·PK/FK _SN·상태 _CD·횟수 _CNT·내용 _CN·일시 _DT·Y/N _YN·FRST_REGIST_DT/LAST_UPDT_DT를 따릅니다. 결정 감사는 기존 액션의 결정 컬럼 초안에서 TH_로 분리해 실행 갱신과 함께 덮어쓰지 않습니다. JSON의 유효성이나 상태 값 CHECK만으로 권한·전이·행 간 의미를 보장하지 않고 Service의 상태/버전 조건과 원자적 이력 저장을 함께 사용합니다.
 
@@ -208,7 +208,7 @@ TM_/CT_/TB_/TH_·UPPER_SNAKE_CASE·PK/FK _SN·상태 _CD·횟수 _CNT·내용 _C
 
 ## 6. REST API와 JSON 초안
 
-이 절의 POST 접수·GET 단건/목록은 Task 2b에 구현했고 Task 2c에서 지문·600초 중복/횟수·RECEIVED → DUPLICATED 전이를 추가했습니다. 분석 결과 조회의 실제 DTO는 Task 3c 기록을 따릅니다. 고정 action/notification 조회는 [Task 4a](docs/development-planning/15-task-4a-approval.md)를 따릅니다. Slack 전송·승인/실행 경로와 해당 확장 필드는 후속 Task의 초안입니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회는 별도 단일 운영자 Bearer 인증을 사용하며 향후 승인도 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
+이 절의 POST 접수·GET 단건/목록은 Task 2b에 구현했고 Task 2c에서 지문·600초 중복/횟수·RECEIVED → DUPLICATED 전이를 추가했습니다. 분석 결과 조회의 실제 DTO는 Task 3c 기록을 따릅니다. 고정 action/notification 조회는 [Task 4a](docs/development-planning/15-task-4a-approval.md)를 따릅니다. Slack 전송은 4b, 사람의 결정은 5a 기록을 따릅니다. 실제 외부 실행 경로는 후속 Task의 초안입니다. 예시는 합성 데이터이며 실제 서비스·사용자·채널·비밀값이 아닙니다. 수신 헤더는 X-Aegis-Webhook-Key로 정했으며 값은 문서에 기록하지 않습니다. 조회는 별도 단일 운영자 Bearer 인증을 사용하며 향후 승인도 수집 키를 재사용하지 않습니다. 서명 인증은 MVP 범위에 넣지 않습니다.
 
 | API | 동작과 응답 초안 |
 | --- | --- |
@@ -381,6 +381,9 @@ Task 2c의 활성 구간은 서버 UTC T0 기준 [T0,T0+600초)이며 599.999999
 
 Task 3b의 논리 액션은 CREATE_ISSUE 한 종류로 한정하며 parameters는 title·description만 허용합니다. targetRef는 호출자가 서버에서 구성한 허용 목록과 대조하고 빈 목록은 전체 거부합니다. 이는 특정 이슈 제공자·실제 운영 대상·API의 채택이 아닙니다. 실제 제공자·자격 증명·실행 어댑터는 Task 5b에서 선택·연결하며, 제공자 연동이 없다는 이유로 입력을 무검증 통과시키지 않습니다.
 
+targetRef는 영구 불변인 제공자/provider와 목적지/destinationId의 결속 식별자로 사용합니다. 기존 ref의 재매핑·폐기 식별자 재사용은 금지하고 목적지가 바뀌면 후속 계약의 새 제안에 새 ref와 새 명시적 승인이 필요합니다. registryRevision 변경도 같은 ref를 다른 목적지로 바꾸는 수단이 될 수 없습니다. 후속 Task 5b 도입 시 서버가 정규 binding(provider, destinationId, registryRevision)을 추가해 새 버전의 액션 스냅샷·해시·결정에 결속하고 실행 직전에 다시 검증해야 합니다. 현재 v1 LLM/API/해시 규약에 provider 필드를 추가한 것은 아닙니다. 현재 v1 액션/WAITING에는 이 binding을 소급 추가하지 않으며 자동 실행하지 않습니다. 이미 APPROVED인 사건을 되돌리지 않고, 새 제안·승인 계약을 후속 단계에 마련하기 전에는 기존 WAITING의 외부 실행을 차단합니다. 이는 후속 실행의 필수 기준이며 binding 저장/실행 코드가 현재 구현됐다는 뜻은 아닙니다.
+
+
 v1 evidence는 stackFrameIndexes 외에 causeIndexes와 httpLocation을 선택 참조로 허용합니다. 프레임·원인은 3a의 실제 전달 배열 인덱스, 가이드는 전달한 guideId·revision·sectionId 조합, HTTP 위치는 전달한 method·route와 정확히 대조합니다. 근거 객체마다 참조 종류 하나 이상이 필요하며 미전달 근거·임의 필드·액션·대상은 거절합니다. 이는 프레임 없는 원인 메시지와 예외 없는 HTTP 오류를 3a 계약 안에서 검증하는 구체화이며 LLM 호출·상태 전이를 추가하는 API 변경은 아닙니다.
 
 ### 6.3 승인 대기 이벤트 조회
@@ -435,6 +438,8 @@ action은 서버가 검증·고정한 스냅샷을 조회하는 DTO입니다. �
 폴백 결과는 status가 FALLBACK_COMPLETED이고 analysis.fallbackReasonCode에 TIMEOUT·PARSE_INVALID·FORMAT_INVALID·LLM_RESULT_UNKNOWN 등 실제 판정 코드의 분류된 원인이 있으며 action은 null입니다. 폴백 DTO는 정상 생성 결과와 구분하고 rootCause·confidence처럼 근거 없는 생성 필드는 생성하지 않습니다. LLM 스키마의 필수값을 채우기 위해 분석을 지어내지 않습니다. 중복 결과에서는 대표 이벤트를 권한 검사 후 별도로 조회합니다. Task 3c 조회 DTO의 정확한 구조는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따르며 위 예시는 후속 결정/실행 필드를 포함한 초안이며 현재 4a의 action/notification 조회 형식은 [4a 기록](docs/development-planning/15-task-4a-approval.md)을 따릅니다.
 
 ### 6.4 승인과 반려
+
+현재 구현의 역할 기본 비활성·정확 출처 범위·8KiB/사유 1024코드포인트·원본문 HMAC/키회전·만료 replay 409 및 실제 응답 필드는 [Task 5a 기록](docs/development-planning/17-task-5a-decisions.md)을 따릅니다. 아래 승인 WAITING은 외부 실행 완료가 아니며 실행기는 아직 없습니다.
 
 승인 Request, 헤더 Idempotency-Key: sample-approval-001:
 
@@ -533,8 +538,8 @@ ProblemDetail 기반 계약을 구현 때 검증하며, 전체 성공 응답을 
 #### 정상 분석 완료·승인 대기 예시
 
 ```text
-[aegis-triage] 분석 완료 / 승인 대기
-상태: PENDING_APPROVAL | 폴백: 아니오
+[aegis-triage] 분석 결과 알림
+알림 준비 시점 상태: PENDING_APPROVAL | 폴백: 아니오
 서비스 / 환경: sadari-api / prod
 발생 시각: 2026-12-05T00:00:00Z
 장애 요약: 샘플 의존성 호출에서 예외가 발생했습니다.
@@ -545,6 +550,7 @@ ProblemDetail 기반 계약을 구현 때 검증하며, 전체 성공 응답을 
 분석: 201 / 버전 1 | 승인 대상 액션: 301
 후속 액션 제안: 등록 대상 sample-tracker-project에 검토 이슈 생성
 조회: GET /api/v1/triage/events/101 (사용자 인증·대상 권한 필요)
+알림 준비 시점 대상 허용: 예 (승인 권한·상태는 별도 확인)
 처리 안내: 최신 상태와 고정 액션을 확인한 후 별도 승인/반려 API 호출
 ```
 
@@ -554,7 +560,7 @@ ProblemDetail 기반 계약을 구현 때 검증하며, 전체 성공 응답을 
 
 ```text
 [aegis-triage] 폴백 완료 / 수동 점검 필요
-상태: FALLBACK_COMPLETED | 폴백: 예 (규칙 기반)
+알림 준비 시점 상태: FALLBACK_COMPLETED | 폴백: 예 (규칙 기반)
 서비스 / 환경: sadari-api / prod
 발생 시각: 2026-12-05T00:00:00Z
 장애 요약: 샘플 의존성 호출 예외가 접수되었으나 AI 분석을 완료하지 못했습니다.
@@ -581,7 +587,7 @@ ProblemDetail 기반 계약을 구현 때 검증하며, 전체 성공 응답을 
 
 ## 7. 단계별 구현 태스크와 완료 기준
 
-Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b의 HTTP 경계도 구현했습니다. Task 2c의 지문/V2/600초 집계와 Task 3a의 순수 컨텍스트 계약·접수/DB 핵심 근거 보존도 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 연결인 Task 3c의 변경·검증은 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따르며 Task 4a의 고정 제안/승인 대기 인계는 [구현 기록](docs/development-planning/15-task-4a-approval.md)을 따르며 Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따르며 사람의 승인/반려·실행은 미구현입니다. 이후에도 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
+Task 1은 애플리케이션 기준선입니다. Task 2a의 DB·Flyway·JPA 저장 검증은 완료했고 Task 2b의 HTTP 경계도 구현했습니다. Task 2c의 지문/V2/600초 집계와 Task 3a의 순수 컨텍스트 계약·접수/DB 핵심 근거 보존도 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 연결인 Task 3c의 변경·검증은 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따르며 Task 4a의 고정 제안/승인 대기 인계는 [구현 기록](docs/development-planning/15-task-4a-approval.md)을 따르며 Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따르며 사람의 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따르며 외부 실행은 미구현입니다. 이후에도 각 행의 하위 Task를 별도 변경·검증 단위로 진행합니다. 하위 Task가 통과해야 다음 의존 단계로 넘어갑니다. 각 단계는 선행 데이터와 대역으로 검증할 수 있다는 뜻이며, DB·분석·승인 사이의 업무 의존성이 없다는 뜻은 아닙니다.
 
 ### Task 1 — apps/server 골격과 DB 없는 시작 테스트
 
@@ -665,8 +671,8 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 | 보관 정리 도입 전 | 확정 30일/연동 해제 정책의 삭제 배치·권한·만료 경쟁 검증. 백업 주기·복원 후 만료 정리는 운영 전 별도 결정 |
 | Task 3a~3b 계약 | 3a의 N/로그/가이드·바이트/토큰 상한·ctx1 보존, 3b의 v1 스키마·CREATE_ISSUE 논리 타입·서버 제공 대상 목록·별도 폴백 DTO는 각 구현 기록 기준. 실제 운영 가이드/대상 등록은 남아 있으며 모델/분석 작업·DB 결과 저장 연결은 3c 기록 기준 |
 | Task 3c 기준 | OpenAI·gpt-6-luna·Java 21 HttpClient·월 USD 10 기본값과 일 비용/호출 가드·전역 선점·영속 시도/예약을 도입합니다. 설정·검증은 [3c 기록](docs/development-planning/14-task-3c-analysis.md), 실제 운영 키/제공자 품질 검증은 별도 |
-| Task 4b 전 | Slack 앱·전송 방식·대상·비밀 보관·알림 재시도/결과 확인 방법 |
-| Task 5a 전 | 승인 권한·인증 구현·승인 키/유효기간·현재 대상 재검증. 조회 인증은 2b에서 선행 |
+| Task 4b 확정 | 전용 Slack 앱·Incoming Webhook·operator-review 논리 대상·비밀 URL 환경 주입·최초 포함 최대 3회 POST 허가(자동 재시도 최대 2회)·UNKNOWN 자동 재발송 0. 실제 검증은 4b 기록 |
+| Task 5a 확정 | 운영자 Bearer + 별도 기본 off 결정 역할/정확 출처·서버 actor·원본문 HMAC/keyring·현재 대상 재검증·업무 보관 만료 시 replay 409. 실제 검증은 5a 기록 |
 | Task 5b~5c 전 | 실제 액션 제공자·자격 증명·멱등성/결과 조회·실행 선점/재시작 정책 |
 | 운영 전 | 구체적인 배포/작업 실행 방식, 호스트 자원·운영 프로필·HTTPS·신뢰 프록시·전용 저장소·백업·복구 |
 

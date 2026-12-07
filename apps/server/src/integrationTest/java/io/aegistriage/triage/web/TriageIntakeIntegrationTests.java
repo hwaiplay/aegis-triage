@@ -48,7 +48,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"},
+@SpringBootTest(properties = {"aegis.ai.enabled=false", "aegis.decision.enabled=false", "aegis.notification.enabled=false", "aegis.approval.enabled=false"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("db")
 class TriageIntakeIntegrationTests {
@@ -224,6 +224,40 @@ class TriageIntakeIntegrationTests {
         assertThat(list.statusCode()).isEqualTo(200);
         assertThat(json(list).get("items")).hasSize(1);
         assertSafe(list.body());
+    }
+
+    @Test
+    void masksFoldedCredentialsBeforeDatabaseHttpViewsLogsAndAnalysisContext() throws Exception {
+
+        ObjectNode input = body();
+        ((ObjectNode) input.get("exception")).put("message",
+                "Authorization: Bearer\n private-fold-bearer\n\tprivate-fold-tail\nnormal diagnostic");
+        input.putArray("precedingLogs").addObject().put("timestamp", "2026-12-05T23:59:59Z")
+                .put("level", "ERROR").put("message",
+                    "pRoXy-AuThOrIzAtIoN: Basic\r\n private-fold-basic\r\n\tprivate-fold-basic-tail");
+        input.putObject("metadata").putArray("details").addObject().put("diagnostic",
+                "Set-Cookie:\r\n private-fold-cookie\r\n\tprivate-fold-cookie-tail");
+        var accepted = post(input, key, false);
+        assertThat(accepted.statusCode()).isEqualTo(202);
+        long id = json(accepted).get("eventId").longValue();
+        String stored = jdbc.queryForObject("SELECT SANITIZED_PAYLOAD_CN FROM CT_TRIAGE_EVENT "
+                + "WHERE TRIAGE_EVENT_SN=?", String.class, id);
+        var detail = get(ROOT + "/" + id, OPERATOR);
+        var list = get(ROOT + "?status=RECEIVED&size=1", OPERATOR);
+        assertThat(detail.statusCode()).isEqualTo(200);
+        assertThat(list.statusCode()).isEqualTo(200);
+        var selected = new TriageAnalysisContext(new TriageEvidence(FINGERPRINTS), java.util.Map.of(),
+                java.util.Set.of(), new TriageAnalysisContext.Limits()).select(stored, false,
+                    List.of(), text -> 100, 0);
+        assertThat(selected.ready()).isTrue();
+        for (String safe : List.of(stored, detail.body(), list.body(), selected.contextJson())) {
+            assertThat(safe).doesNotContain("private-fold-bearer", "private-fold-tail", "private-fold-basic",
+                    "private-fold-basic-tail", "private-fold-cookie", "private-fold-cookie-tail");
+        }
+        assertThat(detail.body()).contains("normal diagnostic");
+        assertThat(logs.list).allSatisfy(event -> assertThat(event.getFormattedMessage())
+                .doesNotContain("private-fold-bearer", "private-fold-tail", "private-fold-basic",
+                        "private-fold-basic-tail", "private-fold-cookie", "private-fold-cookie-tail"));
     }
 
     @Test
