@@ -2,7 +2,7 @@
 
 기준일: 2026년 12월 8일
 
-운영 DB 전용 Compose·TLS 개인키 권한·V1~V6 최소 권한·수동 백업/격리 복원은 [20 운영 DB 1단계](docs/development-planning/20-production-database.md), 후속 기능 4개 off의 loopback 앱 실제 적용·검증은 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. 기존 개발/테스트 V2·공개 경로·실제 수집·외부 실행과 구분합니다.
+운영 DB 전용 Compose·TLS 개인키 권한·V1~V6 최소 권한·수동 백업/격리 복원은 [20 운영 DB 1단계](docs/development-planning/20-production-database.md), 후속 기능 4개 off의 loopback 앱 실제 적용·검증은 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. 사다리 운영 수집의 전용 키·라우트·Tailnet HTTPS·수동 배포 경계와 실제 검증은 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 기존 개발/테스트 V2·공개 경로·외부 실행과 구분합니다.
 
 aegis-triage 저장소의 보안 검토 범위와 필수 속성입니다. 이 문서는 실행·외부 접근·공개·데이터 변경을 허가하지 않습니다. 통제의 구현 상태는 실제 소스와 설정으로 확인합니다.
 
@@ -41,6 +41,6 @@ aegis-triage 저장소의 보안 검토 범위와 필수 속성입니다. 이 �
 
 ## 현재 한계와 운영 전 확인
 
-전용 개발/테스트 DB의 SQL 제약·계정 분리·런타임 DDL/이력 변경 거부는 확인했습니다. Spring/JPA 연결·런타임 이력 변경 거부·버전 충돌은 Task 2a에서 확인했습니다. Task 2b의 인증 실패 무쓰기·저장 전 마스킹·전송 멱등성·안전한 오류/조회·DB 롤백을 합성 데이터와 격리 MySQL/실제 HTTP로 검증했습니다. [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 중복/횟수·동시성·롤백·V2·보관/재시작 검증은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. Slack 전송과 운영자 승인/반려의 대역·격리 DB 검증 범위는 위 Task 4b·5a 기록을 따릅니다. 실제 Slack 연결은 고정 메시지 1건의 서버 접수와 사용자 도착 확인까지이며 업무 파이프라인 운영 검증은 아닙니다. 사다리 기본 비활성 수집 코드의 구현·정보 제한·전송 격리·수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 앱 이미지/prod/health 준비의 실행 검증 범위는 [배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. loopback 운영 앱의 실제 검사와 기존 자원 보존은 [21 기록](docs/development-planning/21-app-deployment.md)을 따릅니다. 실제 사다리 운영 연동·공개 경로·외부 업무 액션 실행은 미구현/미검증입니다. Task 3c의 HTTP 대역·격리 DB 검증을 실제 OpenAI 유료 호출·모델 품질·운영 보안 검증으로 확대하지 않습니다. 공개 경로, 실행 범위, 한도, 비밀 보관·교체, 데이터 보관·삭제, HTTPS·프록시·백업·신고 연락 경로는 해당 기능과 운영 준비 시 정합니다.
+전용 개발/테스트 DB의 SQL 제약·계정 분리·런타임 DDL/이력 변경 거부는 확인했습니다. Spring/JPA 연결·런타임 이력 변경 거부·버전 충돌은 Task 2a에서 확인했습니다. Task 2b의 인증 실패 무쓰기·저장 전 마스킹·전송 멱등성·안전한 오류/조회·DB 롤백을 합성 데이터와 격리 MySQL/실제 HTTP로 검증했습니다. [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 중복/횟수·동시성·롤백·V2·보관/재시작 검증은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. Slack 전송과 운영자 승인/반려의 대역·격리 DB 검증 범위는 위 Task 4b·5a 기록을 따릅니다. 실제 Slack 연결은 고정 메시지 1건의 서버 접수와 사용자 도착 확인까지이며 업무 파이프라인 운영 검증은 아닙니다. 사다리 기본 비활성 수집 코드의 구현·정보 제한·전송 격리·수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 앱 이미지/prod/health 준비의 실행 검증 범위는 [배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. loopback 운영 앱의 실제 검사와 기존 자원 보존은 [21 기록](docs/development-planning/21-app-deployment.md)을 따릅니다. 사다리 운영 연동은 22 기록의 범위를 따르며 공개 경로·외부 업무 액션 실행은 미구현/미검증입니다. 비공개 Serve도 prefix 하위 조회 경로를 전달하므로 웹훅 키와 별도 운영자 인증을 유지하고 POST 전용 경계로 간주하지 않습니다. Task 3c의 HTTP 대역·격리 DB 검증을 실제 OpenAI 유료 호출·모델 품질·운영 보안 검증으로 확대하지 않습니다. 공개 경로, 실행 범위, 한도, 비밀 보관·교체, 데이터 보관·삭제, HTTPS·프록시·백업·신고 연락 경로는 해당 기능과 운영 준비 시 정합니다.
 
 [보안 개발 규칙](docs/development-planning/rules/securityRules.md)과 [보안 경계·검증 기준](docs/development-planning/03-security-design.md)을 함께 확인합니다. 비밀·개인정보·악용 세부를 공개 이슈에 기록하지 않으며 공개 운영 전 비공개 신고 절차를 마련합니다.

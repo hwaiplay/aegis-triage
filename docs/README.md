@@ -8,6 +8,7 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [앱 배포 준비](development-planning/19-app-deployment.md): Java 21 이미지·prod/DB TLS·loopback Compose·내부 health·운영 스키마 준비와 미적용 범위
 - [운영 DB 1단계](development-planning/20-production-database.md): 전용 운영 MySQL·V1~V6·TLS·최소 권한·수동 백업/격리 복원의 준비와 실제 적용 상태
 - [앱 실제 배포](development-planning/21-app-deployment.md): loopback 앱 적용·기능 4개 off·격리 양성 HTTP·앱 재시작·운영 DB/기존 서비스 보존과 실제 검증 상태
+- [사다리 운영 수집 연결](development-planning/22-sadari-live-intake.md): 전용 출처/키·129개 허용 라우트·비공개 HTTPS·기존 WAR 보존·수동 배포/복구와 실제 검증 범위
 - [개발 문서](development-planning/README.md): 기술 스택, 코딩 규칙, 보안 경계, AI 개발 방법
 - [Task 2b 접수/조회 구현](development-planning/09-task-2b-intake.md): 인증 설정·마스킹/입력 한도·실제 HTTP/MySQL 검증
 - [Task 2c 지문/쿨다운 구현](development-planning/10-task-2c-fingerprint.md): fp1·V2·600초/횟수·그룹 보관·검증 결과

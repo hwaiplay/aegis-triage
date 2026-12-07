@@ -1,7 +1,7 @@
 # 사다리 구조를 기준으로 한 배포 가이드
 
 기준일: 2026년 12월 5일
-상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 7일 Java 21 실행 이미지·앱 Compose·prod/TLS·내부 health의 [배포 준비](19-app-deployment.md)를 추가했습니다. 2026년 12월 8일 기능 4개 off의 loopback 앱을 배포했고 실제 검증은 [21 기록](21-app-deployment.md)을 따릅니다. 이미지 게시/CD·공개 경로는 미구성입니다. 영구 개발/테스트 DB의 V2 적용은 [DB 운영 기록](07-mac-mini-database.md), 검증 CI 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다.
+상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 7일 Java 21 실행 이미지·앱 Compose·prod/TLS·내부 health의 [배포 준비](19-app-deployment.md)를 추가했습니다. 2026년 12월 8일 기능 4개 off의 loopback 앱을 배포했고 실제 검증은 [21 기록](21-app-deployment.md)을 따릅니다. 이후 사다리 운영 수집의 전용 키·Tailnet HTTPS·수동 배포와 실제 검증은 [22 기록](22-sadari-live-intake.md)을 따릅니다. 이미지 게시/CD·공개 경로는 미구성입니다. 영구 개발/테스트 DB의 V2 적용은 [DB 운영 기록](07-mac-mini-database.md), 검증 CI 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다.
 
 운영 DB의 별도 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원 준비와 실제 적용 상태는 [20 운영 DB 1단계](20-production-database.md)를 따릅니다. 이후 앱 준비 파일은 운영 전용 DB DNS·네트워크·CA 경로를 사용하며 개발/테스트 인프라와 연결하지 않습니다.
 
@@ -11,7 +11,7 @@
 
 동일한 구조를 쓴다는 것은 사다리의 컨테이너·DB·사용자·키·볼륨·포트·배포 디렉터리를 그대로 쓰는 의미가 아닙니다. 같은 물리 호스트를 배정하더라도 aegis-triage 전용 자원과 권한으로 분리합니다. 개발/테스트 DB의 Mac mini 배정·13306 loopback 포트·MySQL 8.4.11 다이제스트와 제한은 확인했습니다. 앱은 loopback 18080에 배포했으며, 운영 MySQL/TLS/수동 백업은 20 기록의 범위에서 확인했으며 공개 도메인·키 전달/회전·공개 네트워크 접근은 도입 전에 검증합니다. 웹훅 API Key와 조회 인증은 Task 2b, 사람의 결정 권한은 Task 5a에서 구현했습니다.
 
-기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. apps/server는 local/db 분리·Task 2a 영속성·Task 2b 인증/마스킹/접수·조회·전송 멱등성·Task 2c fp1/V2/600초 중복 집계를 완료했고 이후 Task 3a 근거 보존을 추가했습니다. Task 2c 당시 기본 테스트 26개·실제 MySQL 통합 테스트 32개·build 결과는 [Task 2c 기록](10-task-2c-fingerprint.md), 현재 범위는 기술 스택과 [Task 3c 기록](14-task-3c-analysis.md)을 따릅니다. Task 3c는 OpenAI 호출·비용/시도 예약·결과 확정을 연결하며 기본 비활성입니다. 고정 승인 대기 인계는 기본 비활성인 [Task 4a](15-task-4a-approval.md)를 따릅니다. Slack Incoming Webhook 전달의 V5·기본 비활성·격리/실연결 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다. 사람의 결정은 [Task 5a](17-task-5a-decisions.md)를 따릅니다. 사다리 송신 코드와 앱 Docker/prod 준비는 [수집기](18-sadari-collector.md)·[배포 준비](19-app-deployment.md)를 따릅니다. 실제 외부 실행·사다리 운영 연동·이미지 게시/CD는 미구현/미검증이며 loopback 앱 적용은 21 기록의 범위를 따릅니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
+기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. apps/server는 local/db 분리·Task 2a 영속성·Task 2b 인증/마스킹/접수·조회·전송 멱등성·Task 2c fp1/V2/600초 중복 집계를 완료했고 이후 Task 3a 근거 보존을 추가했습니다. Task 2c 당시 기본 테스트 26개·실제 MySQL 통합 테스트 32개·build 결과는 [Task 2c 기록](10-task-2c-fingerprint.md), 현재 범위는 기술 스택과 [Task 3c 기록](14-task-3c-analysis.md)을 따릅니다. Task 3c는 OpenAI 호출·비용/시도 예약·결과 확정을 연결하며 기본 비활성입니다. 고정 승인 대기 인계는 기본 비활성인 [Task 4a](15-task-4a-approval.md)를 따릅니다. Slack Incoming Webhook 전달의 V5·기본 비활성·격리/실연결 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다. 사람의 결정은 [Task 5a](17-task-5a-decisions.md)를 따릅니다. 사다리 송신 코드와 앱 Docker/prod 준비는 [수집기](18-sadari-collector.md)·[배포 준비](19-app-deployment.md)를 따릅니다. 실제 외부 실행·이미지 게시/CD는 미구현/미검증이며 loopback 앱 최초 적용은 21 기록, 사다리 운영 수집 연결은 [22 기록](22-sadari-live-intake.md)의 범위를 따릅니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
 
 ## 사다리에서 확인한 기준
 
@@ -62,7 +62,7 @@ flowchart LR
 | MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·V2는 4개/51컬럼. 별도 운영 V6는 12개/165컬럼·최소 권한/TLS·수동 백업/격리 복원 확인, [20 검증 범위](20-production-database.md). Flyway 관리 테이블은 별도 |
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
-| Tailscale Serve | Tailnet 안의 운영 접근 | 전용 경로·권한·포트 미구성 |
+| Tailscale Serve | Tailnet 안의 운영 접근 | 수집용 HTTPS 8443·웹훅 prefix와 하위 경로의 별도 인증·기존 TCP 전달 보존/실제 검증은 [22 기록](22-sadari-live-intake.md). 공개 Funnel 미사용 |
 | GitHub Actions·GHCR | 검증 산출물 이미지화·게시 | verify.yml의 main push 최초 검증 성공. 배포 워크플로/GHCR 이미지·게시 권한은 미구성 |
 | Mac mini 자체 실행기 | 검증된 이미지를 내려받아 앱만 교체 | 전용 실행기·라벨·환경 미등록 |
 

@@ -4,6 +4,8 @@
 
 운영 DB 전용 Compose/TLS·V1~V6·최소 권한·수동 백업과 격리 복원은 [20 운영 DB 1단계](../20-production-database.md), loopback 앱의 실제 적용·기능 4개 off·격리 HTTP·앱만 재시작과 기존 자원 보존 검증은 [21 앱 실제 배포](../21-app-deployment.md)를 따릅니다. 07 기록의 개발/테스트 V2와 섞지 않으며 공개 경로·실수집·이미지 게시/CD는 별도입니다.
 
+사다리 운영 수집의 전용 출처/키·허용 라우트·Tailnet HTTPS·기존 WAR 보존·수동 Compose override와 실제 검증/복구는 [22 운영 수집 연결](../22-sadari-live-intake.md)을 따릅니다. Serve prefix와 하위 경로의 인증을 확인하고 기본 Compose만 쓰는 후속 CI가 수집 설정을 되돌릴 수 있는 한계도 함께 적용합니다. AI·Slack 등 후속 기능 활성화나 공개 ingress/CD로 확대하지 않습니다.
+
 ## 설정과 환경 분리
 
 - YAML·환경 변수의 이름·기본값·단위·용도를 README와 일치시킵니다. 비밀값은 Git·예시·로그에 넣지 않습니다.

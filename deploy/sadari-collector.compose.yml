@@ -1,0 +1,6 @@
+services:
+  app:
+    image: ${AEGIS_SADARI_IMAGE:?Set the verified Sadari image ID}
+    env_file:
+      - path: ./secrets/aegis-collector.env
+        format: raw

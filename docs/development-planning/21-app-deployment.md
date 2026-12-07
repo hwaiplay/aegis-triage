@@ -1,5 +1,7 @@
 # Mac mini 애플리케이션 실제 배포
 
+이후 사다리 운영 수집의 출처/키·비공개 HTTPS·실제 연결 범위는 [22 운영 수집 연결](22-sadari-live-intake.md)을 따릅니다. 아래는 앱 최초 배포 당시의 검증 기록입니다.
+
 확인일: 2026년 12월 8일 KST
 
 Mac mini의 **loopback 앱 배포·운영 읽기 전용 검사·앱만 graceful 재시작·격리 QA 정리**를 확인했습니다. [19 배포 준비](19-app-deployment.md)의 실행 이미지와 앱 Compose를 기존 [20 운영 DB](20-production-database.md)에 연결했으며 후속 기능 4개는 모두 꺼져 있습니다. 실제 검증 범위와 미실행 항목은 아래 증거로 구분합니다.
