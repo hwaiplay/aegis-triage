@@ -7,6 +7,7 @@
 - 서버는 apps/server, 기본 패키지는 io.aegistriage입니다. 기능이 생기면 기능별 패키지로 나누고 필요 전 공통 모듈·추상화 계층·빈 패키지를 만들지 않습니다.
 - 기본 local 프로필은 DB 없이 실행합니다. db 프로필은 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD와 Task 2b 운영자/HMAC 설정을 필수로 받습니다. local과 db를 함께 활성화하지 않습니다.
 - 배포 준비용 prod는 db를 포함하고 DB TLS 신뢰 설정을 추가로 요구합니다. Java 21 이미지·앱 Compose·내부 health·실제 검증/운영 미적용 범위는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다.
+- 운영 DB 전용 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원의 준비와 실제 적용 상태는 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. 기존 개발/테스트 DB의 V2 기록과 구분합니다.
 - Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·외부 실행·추가 DB 기능·애플리케이션 배포는 해당 Task 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
@@ -32,6 +33,7 @@
 | 사람의 승인·반려·멱등 결정·V6 | [Task 5a](docs/development-planning/17-task-5a-decisions.md): 별도 운영자 역할/출처 범위·엄격 결정 입력·원본문 HMAC/키 회전·완료 replay·상태/액션/감사 원자 저장·보관/경합/권한 테스트를 확인·구현·검토할 때 읽습니다. 외부 실행기/Task 5b~5c와 구분하며 Java·JPA·SQL·DB 명명·보안·설정·SPEC/POLICY도 적용합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
+| 운영 DB·TLS·백업/복원 | [운영 DB 1단계](docs/development-planning/20-production-database.md): 전용 prod 자원·비밀/개인키·TLS·V1~V6·최소 권한·수동 dump·호스트 밖 복사·격리 복원과 실제 적용/미검증 범위를 확인합니다. SQL·DB 명명·보안·설정·스크립트 규칙과 07/08/19 기록도 함께 적용합니다. |
 | 인증·권한·API·DB·파일·외부 연동·에이전트 도구·배포 | 해당 규칙 + [보안](docs/development-planning/rules/securityRules.md), 검토 경계는 [SECURITY.md](SECURITY.md) |
 | YAML·환경 변수·배포 | [설정·배포](docs/development-planning/rules/deploymentRules.md) + [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md): 사다리와 같은 Mac mini·Docker·CI/CD·공개/비공개 접근 구조를 설계·구현·검토할 때 읽습니다. Java 21 이미지·앱 Compose·prod/DB TLS·health·운영 스키마 준비·시작/복구를 변경·검증할 때는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)도 읽습니다. 파일 준비와 실제 운영 적용을 구분합니다. |
 | PowerShell·셸·Gradle | [스크립트](docs/development-planning/rules/scriptRules.md) |

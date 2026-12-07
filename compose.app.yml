@@ -48,8 +48,8 @@ services:
 networks:
   infra:
     external: true
-    name: aegis-triage-infra
+    name: aegis-triage-prod-infra
 
 secrets:
   mysql-truststore:
-    file: ./secrets/mysql-truststore.p12
+    file: ./secrets/production/mysql-truststore.p12

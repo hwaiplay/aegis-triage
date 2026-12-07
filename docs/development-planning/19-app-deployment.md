@@ -4,6 +4,8 @@
 
 Java 21 실행 이미지와 운영 프로필·앱 Compose를 준비했습니다. **실제 운영 DB 생성·앱 상시 배포·사다리 수집 활성화·공개 경로 구성은 이 단계의 결과가 아닙니다.** [목표 아키텍처](05-deployment-architecture.md), [기존 DB 운영 기록](07-mac-mini-database.md), [수집기 계약](18-sadari-collector.md)을 함께 확인합니다.
 
+이후 운영 DB 전용 자원·TLS·V1~V6·백업/복원과 실제 적용 상태는 [20 운영 DB 1단계](20-production-database.md)를 따릅니다. 현재 앱 준비 파일의 DB DNS/외부 네트워크/CA 신뢰 경로는 그 전용 운영 자원을 가리킵니다. 아래 검증 기록의 prod 미생성 문구는 이 앱 준비 검증 당시 상태입니다.
+
 ## 배포할 구성
 
 | 파일/대상 | 계약 |
@@ -11,11 +13,11 @@ Java 21 실행 이미지와 운영 프로필·앱 Compose를 준비했습니다.
 | [Dockerfile](../../Dockerfile) | 검증한 `apps/server/build/libs/server-0.0.1-SNAPSHOT.jar` 하나만 복사. 이미지 안에서 Gradle 재빌드 없음 |
 | [.dockerignore](../../.dockerignore) | 전체 제외 후 Dockerfile·위 JAR·health 스크립트만 허용. 소스·work·secrets·환경 파일·plain JAR 제외 |
 | 기반 이미지 | `eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443`. 공식 manifest의 linux/arm64·linux/amd64 확인. 이 앱 이미지의 두 플랫폼 게시를 완료했다는 뜻은 아님 |
-| [compose.app.yml](../../compose.app.yml) | 별도 프로젝트 `aegis-triage-app`, 외부 전용 네트워크 `aegis-triage-infra`, `127.0.0.1:18080 → 8080` |
+| [compose.app.yml](../../compose.app.yml) | 별도 프로젝트 `aegis-triage-app`, 외부 운영 네트워크 `aegis-triage-prod-infra`, `127.0.0.1:18080 → 8080` |
 | 실행 권한/자원 | UID/GID 10001, read-only rootfs, capabilities 전체 제거, no-new-privileges, init, 임시 `/tmp` 64 MiB, 메모리 640 MiB·CPU 1·PID 128, Tomcat 스레드 최대 32·최소 2, 로그 10 MiB × 3 |
 | 종료/장애 | Spring graceful 20초·Compose 종료 유예 30초, `unless-stopped`. unhealthy를 이유로 별도 자동 재시작/재전송하는 기능은 없음 |
 | 비밀 | 호스트의 `secrets/app-prod.env`를 raw env_file로 주입. 디렉터리 0700·파일 0600, Git/이미지 제외. Docker 관리자 권한자는 환경을 읽을 수 있으므로 호스트·Docker 접근도 제한 |
-| TLS 신뢰 파일 | `secrets/mysql-truststore.p12`를 `/run/secrets/mysql-truststore.p12`로 읽기 전용 마운트. 서버 CA 공개 인증서만 포함, 개인키 없음 |
+| TLS 신뢰 파일 | `secrets/production/mysql-truststore.p12`를 `/run/secrets/mysql-truststore.p12`로 읽기 전용 마운트. 서버 CA 공개 인증서만 포함, 개인키 없음 |
 
 640 MiB는 초기 실행 제한이며 운영 처리량 보장이 아닙니다. 12월 7일 읽기 전용 점검에서 Mac mini 16 GiB·Docker VM 약 7.75 GiB·ARM64·Docker 29.8.0·Compose v5.5.1·18080 미사용을 확인했습니다. 기존 서비스와 DB를 함께 관찰하며 실제 배포 직전에 다시 확인합니다. 파일 준비만으로 지속 부하·OOM 안전성을 보장하지 않습니다.
 
@@ -31,7 +33,7 @@ Java 21 실행 이미지와 운영 프로필·앱 Compose를 준비했습니다.
 
 ## 운영 DB 준비 순서
 
-현재 영구 자원은 `aegis_triage_dev`·`aegis_triage_test`이며 V2까지입니다. 신규 `aegis_triage_prod`·`aegis_prod`·`aegis_prod_migrator`는 이 문서의 준비 대상입니다. 개발/테스트 연결값·계정을 복사하거나 기존 DB에 앱을 임의로 연결하지 않습니다. 기능이 꺼져도 JPA 전체 매핑 검증 때문에 운영 스키마에는 **V1~V6의 업무 테이블 12개**가 필요합니다. Flyway 이력은 별도입니다.
+기존 개발/테스트 `aegis_triage_dev`·`aegis_triage_test`는 V2까지입니다. 별도 `aegis_triage_prod`·`aegis_prod`·`aegis_prod_migrator`의 생성/검증 상태는 [20 기록](20-production-database.md)을 따릅니다. 개발/테스트 연결값·계정을 복사하거나 기존 DB에 앱을 임의로 연결하지 않습니다. 기능이 꺼져도 JPA 전체 매핑 검증 때문에 운영 스키마에는 **V1~V6의 업무 테이블 12개**가 필요합니다. Flyway 이력은 별도입니다.
 
 1. 별도 운영 스키마와 두 계정의 존재/충돌·백업/복원·접근 범위를 확인합니다. 운영 DB의 물리 격리 수준과 서버 인증서 SAN을 확정합니다. 기존 사다리 DB나 개발/테스트 MySQL의 인증서·전역 설정을 이 절차로 교체/재시작하지 않습니다.
 2. 관리자가 신규 `aegis_triage_prod`를 InnoDB·utf8mb4·대문자 물리 이름·UTC·DATETIME(6) 기준으로 준비합니다. 두 계정은 전용 비밀로 생성하고 TLS 연결을 요구합니다. migrator는 자기 스키마 변경에 필요한 DDL/DML만, runtime은 다음 표의 DML만 허용합니다. 생성 SQL에 실제 비밀번호를 넣어 Git/로그에 남기지 않습니다.

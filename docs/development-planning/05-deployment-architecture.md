@@ -3,6 +3,8 @@
 기준일: 2026년 12월 5일
 상태: 목표 배포 구조와 이후 구현 가이드. 2026년 12월 7일 Java 21 실행 이미지·앱 Compose·prod/TLS·내부 health의 [배포 준비](19-app-deployment.md)를 추가했습니다. 실제 앱 상시 배포·이미지 게시/CD·공개 경로는 미구성입니다. 영구 개발/테스트 DB의 V2 적용은 [DB 운영 기록](07-mac-mini-database.md), 검증 CI 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다.
 
+운영 DB의 별도 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원 준비와 실제 적용 상태는 [20 운영 DB 1단계](20-production-database.md)를 따릅니다. 이후 앱 준비 파일은 운영 전용 DB DNS·네트워크·CA 경로를 사용하며 개발/테스트 인프라와 연결하지 않습니다.
+
 ## 목적과 적용 범위
 
 사다리와 같은 Mac mini 단일 호스트에서 Docker Compose로 애플리케이션과 인프라를 운영하고, GitHub Actions·GHCR·Mac mini 자체 실행기로 배포하는 구조를 채택합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale을 사용하는 경로로 설계합니다.
@@ -57,7 +59,7 @@ flowchart LR
 | Mac mini | 앱·전용 DB·배포 실행기를 한 호스트에서 운영 | DB 부분 배정·가용 자원 확인, 앱/실행기는 미배정 |
 | Docker Desktop·Compose | 앱과 인프라 수명주기 분리 | 실제 Compose v5.5.1로 전용 개발/테스트 DB 구성. 앱 Compose 준비와 실행 검증 범위는 [19 기록](19-app-deployment.md) |
 | 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | Task 5a까지의 구현/검증은 각 기록 기준. Java 21 이미지·prod/TLS·내부 health 준비, 운영 앱 상시 배포는 미구성 |
-| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·업무 테이블 4개/51개 컬럼·별도 Flyway 관리 테이블 1개·V2/권한/JPA 검증 완료 |
+| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·V2는 4개/51컬럼. 별도 운영 V6는 12개/165컬럼·최소 권한/TLS·수동 백업/격리 복원 확인, [20 검증 범위](20-production-database.md). Flyway 관리 테이블은 별도 |
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
 | Tailscale Serve | Tailnet 안의 운영 접근 | 전용 경로·권한·포트 미구성 |
@@ -73,11 +75,11 @@ flowchart LR
 | 대상 | aegis-triage 전용 예시 | 분리 기준 |
 | --- | --- | --- |
 | 호스트 배포 루트 | ~/aegis-triage — DB 부분 생성 | 사다리 디렉터리·secrets·업로드 폴더 참조 금지 |
-| Compose 프로젝트 | aegis-triage-app / aegis-triage-infra | 앱 교체가 DB·다른 프로젝트를 재생성하지 않게 분리 |
-| Docker 네트워크 | aegis-triage-infra | 앱과 이 프로젝트 DB만 연결. 사다리 외부 네트워크 재사용 금지 |
-| MySQL 서비스·볼륨 | mysql / aegis-triage-mysql-data — 생성 | 전용 DB·계정·백업, 볼륨의 실명/소유 프로젝트 확인 |
+| Compose 프로젝트 | 앱 aegis-triage-app / 개발·테스트 aegis-triage-infra / 운영 aegis-triage-prod-infra | 앱 교체가 DB·다른 프로젝트를 재생성하지 않게 분리 |
+| Docker 네트워크 | 개발·테스트 aegis-triage-infra / 운영 aegis-triage-prod-infra | 운영 앱은 운영 네트워크만 연결. 사다리 외부 네트워크 재사용 금지 |
+| MySQL 서비스·볼륨 | 개발·테스트 aegis-triage-mysql-data / 운영 aegis-triage-prod-mysql-data | 전용 DB·계정·백업, 볼륨의 실명/소유 프로젝트와 [20 적용 상태](20-production-database.md) 확인 |
 | 호스트 앱 포트 | 127.0.0.1:18080 → 컨테이너 8080 | 기존 8080 등과 충돌 검사 후 실제값 확정 |
-| DB 관리 포트 | 127.0.0.1:13306 — DB만 실제 게시 | SSH 터널 관리, 직접 Tailnet/인터넷 게시 없음 |
+| DB 관리 포트 | 개발·테스트 127.0.0.1:13306 / 운영 127.0.0.1:13307 | SSH 터널 관리, 직접 Tailnet/인터넷 게시 없음 |
 | GitHub Environment·실행기 라벨 | aegis-triage-production / aegis-triage-prod | 사다리 실행기 자격 증명·라벨·비밀 환경 재사용 금지 |
 
 앱은 Docker DNS의 전용 서비스 이름과 컨테이너 포트로 MySQL에 연결합니다. 컨테이너 안의 localhost나 호스트 관리용 포트를 DB 주소로 사용하지 않습니다. MySQL 버전은 사다리의 8.4 계열을 참고하되 이 프로젝트의 드라이버·명명·스키마·UTC 왕복을 검증한 태그/다이제스트로 확정합니다. 기존 사다리 MySQL 업그레이드·전역 설정 변경을 포함하지 않습니다.
@@ -103,7 +105,7 @@ prod의 컨테이너 내부 앱은 0.0.0.0:8080에서 수신하고 호스트 게
 | 기존 필수 DB 설정 | AEGIS_DB_URL, AEGIS_DB_USERNAME, AEGIS_DB_PASSWORD | db 프로필의 실제 키 유지. 전용 호스트 비밀 파일에서 주입, 값 출력 금지 |
 | 기존 Spring 포트 설정 | SERVER_PORT | 컨테이너 8080과 포트 매핑을 맞춤 |
 | 컨테이너 설정 계약 | SPRING_PROFILES_ACTIVE=prod | Compose에서 prod→db 그룹 적용, local 혼합 금지, 내부 업무/관리 주소 분리 |
-| 현재 배포 파일 설정 | AEGIS_APP_IMAGE, secrets/app-prod.env, secrets/mysql-truststore.p12 | [19 기록](19-app-deployment.md)의 정확한 파일/이미지/포트 계약 사용. 기존 APP_IMAGE 등의 목표 예시를 실제 키로 혼용하지 않음 |
+| 현재 배포 파일 설정 | AEGIS_APP_IMAGE, secrets/app-prod.env, secrets/production/mysql-truststore.p12 | [19 기록](19-app-deployment.md)의 정확한 파일/이미지/포트 계약 사용. 기존 APP_IMAGE 등의 목표 예시를 실제 키로 혼용하지 않음 |
 | 배포 비밀 | GHCR 읽기 인증, Tunnel 자격 증명 | 최소 권한, 제한 파일 또는 GitHub Environment Secret. 평문 저장소/이미지/아티팩트 금지 |
 | 현재 수신/조회 인증 | 출처별 Webhook API Key·운영자 Bearer 해시·본문 HMAC 키/버전 | Task 2b의 인증/필수 설정 유지. 수집 키는 출처에 해시로 등록하며 본문 HMAC은 전송 동일성 검사용. 실제 운영 키 등록/전달/회전은 미검증 |
 | 기능 도입 시 비밀 | LLM·Slack·승인 권한 확장용 자격 증명 | 해당 Task에서 실제 인증/제공자·설정 계약 확정. 미구현 기능의 비밀을 이미 설치한 것으로 가정하지 않음 |

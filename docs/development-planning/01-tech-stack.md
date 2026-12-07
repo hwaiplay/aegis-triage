@@ -20,6 +20,7 @@
 | 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1~V5 보존·V6 결정 감사 추가. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
 | 앱 배포 준비 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | 준비용 후속 기능 off, 내부 상태만 health. 실제 검증과 운영 미적용 범위는 [배포 준비](19-app-deployment.md) |
+| 운영 DB 1단계 | 별도 MySQL 8.4.11 고정 이미지·prod 전용 Compose/TLS·수동 백업 | V1~V6·12개/165컬럼·최소 권한·TLS·재시작·호스트 밖 백업 복사본의 격리 복원 확인. 검증/미실행 범위는 [20 기록](20-production-database.md), 기존 개발/테스트 V2와 구분 |
 | 검증 CI | GitHub Actions·일회용 MySQL 서비스 | main push 최초 실행에서 기본 test/build·별도 integrationTest·로그/보고서 보관 확인. 대상 SHA와 범위는 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록). 필수 검사·PR 승인 설정은 미적용 |
 
 JPA·Hibernate·드라이버·테스트 라이브러리는 Spring Boot 의존성 관리에 따릅니다. 버전 업그레이드는 공식 호환성·변경 기록·보안 공지를 확인하고 빌드·테스트하는 별도 변경으로 진행합니다.
@@ -41,6 +42,6 @@ Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합
 
 ## 목표 배포 구조
 
-사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 전용 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. Java 21 JAR 전용 Dockerfile·앱 Compose·prod 프로필과 내부 health는 [배포 준비](19-app-deployment.md)에 추가했습니다. 운영 DB 생성·앱 상시 배포·배포 워크플로·GHCR 게시·공개 수신 경로는 아직입니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
+사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 개발/테스트 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. Java 21 JAR 전용 Dockerfile·앱 Compose·prod 프로필과 내부 health는 [배포 준비](19-app-deployment.md), 별도 운영 DB 파일과 실제 적용 상태는 [20 기록](20-production-database.md)을 따릅니다. 앱 상시 배포·배포 워크플로·GHCR 게시·공개 수신 경로는 아직입니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
 
 실행 명령과 환경 변수 사용법은 [프로젝트 README](../../README.md)를 따릅니다.
