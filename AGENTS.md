@@ -9,11 +9,12 @@
 - 배포용 prod는 db를 포함하고 DB TLS 신뢰 설정을 추가로 요구합니다. Java 21 이미지·앱 Compose·내부 health 계약은 [앱 배포 준비](docs/development-planning/19-app-deployment.md), 실제 앱 적용·검증 상태는 [앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다.
 - 사다리 운영 수집의 전용 출처/키·Tailnet HTTPS·라우트 일치·수동 이미지/Compose 인계와 실제 검증 범위는 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. AI·승인 대기·Slack·결정 활성화와 구분합니다.
 - 유료 호출 없는 명시적 폴백·운영 Slack 활성화와 실제 전송/복구 검증은 [운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다. 실제 AI와 무료 폴백은 동시에 활성화하지 않습니다.
-- 현재 운영은 AI=true·fallback-only=false·Slack=true·승인 대기 구성=true·승인 결정=false입니다. 제한 모델/비용·명시 모드 전환/복구·실제 검증은 [운영 AI](docs/development-planning/25-operational-ai.md)를 따르며, 승인 결정·외부 실행 활성화와 구분합니다.
+- 현재 운영은 V7·`bind` 모드로 AI=true·fallback-only=false·Slack=true·승인 대기 구성=true·승인 결정/외부 실행=false이며 GitHub 키는 실행 컨테이너에 주입하지 않습니다. 현재 적용·합성 이벤트 검증·사람의 승인 대기는 [운영 GitHub](docs/development-planning/27-operational-github.md), 이전 AI 전환과 유지하는 모델/비용 기준은 [운영 AI](docs/development-planning/25-operational-ai.md)를 따릅니다.
 - 운영 DB 전용 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원의 준비와 실제 적용 상태는 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. 기존 개발/테스트 DB의 V2 기록과 구분합니다.
-- Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·외부 실행·추가 DB 기능·공개 경로와 후속 기능 활성화는 해당 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
+- Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·추가 DB 기능·공개 경로와 후속 기능 활성화는 해당 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
-- Task 5b·5c의 새 v2 목적지 결속·V7·승인 후 GitHub 이슈 실행은 [실행 기록](docs/development-planning/26-task-5bc-execution.md)을 따릅니다. 기본 실행은 off이며 현재 운영 V6·기존 v1 제안·승인 결정 off를 자동 변경하지 않습니다.
+- Task 5b·5c의 새 v2 목적지 결속·V7·승인 후 GitHub 이슈 실행은 [실행 기록](docs/development-planning/26-task-5bc-execution.md)을 따릅니다. 기본 실행은 off이며 기존 v1 제안에 실행 권한을 소급하지 않습니다. 이후 운영 V7/bind 적용은 별도 [운영 GitHub](docs/development-planning/27-operational-github.md)를 따르며 사람의 승인·실제 이슈 생성은 아직 수행하지 않았습니다.
+- 운영 GitHub 연결의 별도 bind/issues 모드·전용 비밀·V7 적용/복구·공개 본문을 보여준 뒤 사람의 승인을 기다리는 절차와 실제 적용 상태는 [운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
 
 ## 작업 전에 읽을 문서
@@ -39,6 +40,7 @@
 | 제한 운영 AI·정상 Slack·모드 전환/복구 | [운영 AI](docs/development-planning/25-operational-ai.md): 고정 모델/비용·별도 비밀·승인 대기 구성만 활성화·명시 모드·이전 모드/불변 이미지 복구·검증과 실제 적용 범위를 확인·변경할 때 읽습니다. 14/15/16/23/24 기록과 보안·설정·스크립트 규칙도 적용합니다. |
 | 사람의 승인·반려·멱등 결정·V6 | [Task 5a](docs/development-planning/17-task-5a-decisions.md): 별도 운영자 역할/출처 범위·엄격 결정 입력·원본문 HMAC/키 회전·완료 replay·상태/액션/감사 원자 저장·보관/경합/권한 테스트를 확인·구현·검토할 때 읽습니다. 외부 실행기/Task 5b~5c와 구분하며 Java·JPA·SQL·DB 명명·보안·설정·SPEC/POLICY도 적용합니다. |
 | 승인된 GitHub 이슈 생성·불변 대상·실행 의도/복구·V7 | [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md): 새 v2 binding/해시·v1 실행 제외·영구 등록·승인 원자 인계·단일 허가/UTC 상한·UNKNOWN·안전 조회·마이그레이션/권한/테스트를 확인·구현·검토할 때 읽습니다. 15/17 기록·Java/JPA/SQL·DB 명명·보안·설정·SPEC/POLICY도 적용하며 실제 운영 활성화와 구분합니다. |
+| 운영 GitHub 연결·승인 전 대기·bind/issues 전환/복구 | [운영 GitHub](docs/development-planning/27-operational-github.md): 고정 저장소 ID·전용 키/미주입·여섯 플래그와 결속·기존 off 모드 호환·V7/최소 권한·공개 제안에 대한 사람의 승인·단일 실행/UNKNOWN의 준비와 실제 적용 범위를 확인·변경할 때 읽습니다. 17/19/20/21/22/24/25/26 기록과 보안·설정·스크립트·SQL·DB 명명·SPEC/POLICY도 적용합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 운영 DB·TLS·백업/복원 | [운영 DB 1단계](docs/development-planning/20-production-database.md): 전용 prod 자원·비밀/개인키·TLS·V1~V6·최소 권한·수동 dump·호스트 밖 복사·격리 복원과 실제 적용/미검증 범위를 확인합니다. SQL·DB 명명·보안·설정·스크립트 규칙과 07/08/19 기록도 함께 적용합니다. |

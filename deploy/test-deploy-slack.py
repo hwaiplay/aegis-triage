@@ -9,6 +9,7 @@ OLD = "sha256:" + "a" * 64
 NEW = "sha256:" + "b" * 64
 JAR = "c" * 64
 AI_KEY = "sk-AI_SECRET_CANARY$RAW#KEEP\"'!"
+GITHUB_KEY = "github_pat_SYNTHETIC_CANARY_TOKEN_FOR_TESTS_ONLY"
 SCRIPT = Path(__file__).with_name("deploy-slack.sh").resolve()
 BASH = os.environ.get("BASH_BIN", "bash")
 MOCK = r'''#!/usr/bin/env bash
@@ -20,9 +21,26 @@ elif [[ $1 = inspect ]]; then
   case "$3" in
     *Config.Env*)
       case "$(cat "$STATE/mode")" in
-        ai) printf '%s\n' AEGIS_AI_ENABLED=true AEGIS_AI_FALLBACK_ONLY=false AEGIS_NOTIFICATION_ENABLED=true AEGIS_APPROVAL_ENABLED=true AEGIS_DECISION_ENABLED=false;;
+        ai) printf '%s\n' AEGIS_AI_ENABLED=true AEGIS_AI_FALLBACK_ONLY=false AEGIS_NOTIFICATION_ENABLED=true AEGIS_APPROVAL_ENABLED=true AEGIS_DECISION_ENABLED=false AEGIS_AI_TARGETS=operator-review;;
         fallback) printf '%s\n' AEGIS_AI_ENABLED=false AEGIS_AI_FALLBACK_ONLY=true AEGIS_NOTIFICATION_ENABLED=true AEGIS_APPROVAL_ENABLED=false AEGIS_DECISION_ENABLED=false;;
+        bind|issues)
+          active=$(cat "$STATE/mode")
+          flag=false; [[ $active != issues ]] || flag=true
+          printf '%s\n' AEGIS_AI_ENABLED=true AEGIS_AI_FALLBACK_ONLY=false AEGIS_NOTIFICATION_ENABLED=true AEGIS_APPROVAL_ENABLED=true AEGIS_DECISION_ENABLED="$flag" AEGIS_EXECUTION_ENABLED="$flag" \
+            AEGIS_AI_TARGETS=sadari-github-issues-v1 AEGIS_EXECUTION_TARGET_REF=sadari-github-issues-v1 \
+            AEGIS_GITHUB_REPOSITORY=hwaiplay/sadari AEGIS_GITHUB_REPOSITORY_ID=1169851604 \
+            AEGIS_EXECUTION_SOURCES=SADARI AEGIS_EXECUTION_DAILY_LIMIT=1 AEGIS_DECISION_OPERATOR_ID=operator AEGIS_DECISION_SOURCES=SADARI
+          [[ $active != issues ]] || printf '%s\n' AEGIS_GITHUB_TOKEN_PRESENT=true;;
         *) printf '%s\n' AEGIS_AI_ENABLED=true AEGIS_AI_FALLBACK_ONLY=true AEGIS_NOTIFICATION_ENABLED=true AEGIS_APPROVAL_ENABLED=false AEGIS_DECISION_ENABLED=false;;
+      esac
+      case "$MODE" in
+        hiddenexecution) printf '%s\n' AEGIS_EXECUTION_ENABLED=true;;
+        duplicateexecution) printf '%s\n' AEGIS_EXECUTION_ENABLED=false AEGIS_EXECUTION_ENABLED=false;;
+        driftbinding) printf '%s\n' AEGIS_GITHUB_REPOSITORY=unexpected/repository;;
+        futureoverride) printf '%s\n' UNREVIEWED_OVERRIDE_PRESENT=true;;
+        hiddenjvm) printf '%s\n' UNREVIEWED_OVERRIDE_PRESENT=true;;
+        hiddenalias) printf '%s\n' UNREVIEWED_OVERRIDE_PRESENT=true;;
+        hiddenkey) printf '%s\n' AEGIS_GITHUB_TOKEN_PRESENT=true;;
       esac
       # Docker CLI는 개행으로 끝난 template 출력 뒤에도 마지막 개행을 추가
       printf '\n';;
@@ -44,7 +62,9 @@ elif [[ $1 = compose ]]; then
         if [[ $previous = -f ]]; then override=$value; fi
         previous=$value
       done
-      if grep -q 'AEGIS_AI_ENABLED: "true"' "$override"; then active=ai; else active=fallback; fi
+      if grep -q 'AEGIS_EXECUTION_ENABLED: "true"' "$override"; then active=issues
+      elif grep -q 'AEGIS_EXECUTION_TARGET_REF:' "$override"; then active=bind
+      elif grep -q 'AEGIS_AI_ENABLED: "true"' "$override"; then active=ai; else active=fallback; fi
       echo "$active" > "$STATE/mode"
       echo "$active" >> "$STATE/up-modes"
       if [[ $count = 1 && $MODE = flagfail ]]; then echo invalid > "$STATE/mode"; fi
@@ -80,6 +100,8 @@ class SlackDeploymentTests(unittest.TestCase):
             original_secret = (root / "secrets/app-prod.env").read_bytes()
             ai_file = root / "secrets/ai-prod.env"
             write_lf(ai_file, "AEGIS_OPENAI_API_KEY=" + AI_KEY + "\n")
+            github_file = root / "secrets/github-prod.env"
+            write_lf(github_file, "AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + "\n")
             original = f"AEGIS_APP_IMAGE={OLD}\n"
             (root / ".env.app").write_text(original)
             (root / "compose.app.yml").write_text("services: {app: {}}\n")
@@ -87,6 +109,9 @@ class SlackDeploymentTests(unittest.TestCase):
                 SCRIPT.with_name("slack-alerts.compose.yml").read_bytes())
             (root / "compose.ai-alerts.yml").write_bytes(
                 SCRIPT.with_name("ai-alerts.compose.yml").read_bytes())
+            for item in ("bind", "issues"):
+                (root / ("compose.github-" + item + ".yml")).write_bytes(
+                    SCRIPT.with_name("github-" + item + ".compose.yml").read_bytes())
             state = parent / "state"
             state.mkdir()
             (state / "image").write_text(OLD + "\n")
@@ -103,8 +128,10 @@ class SlackDeploymentTests(unittest.TestCase):
                 write_lf(binaries / "stat",
                     '#!/usr/bin/env bash\n'
                     'if [[ $* = *%u* ]]; then\n'
-                    '  [[ $MODE = aiowner && ${@: -1} = secrets/ai-prod.env ]] && echo 999999 || id -u\n'
-                    'elif [[ $MODE = aipermission && ${@: -1} = secrets/ai-prod.env ]]; then echo 644\n'
+                    '  if [[ $MODE = aiowner && ${@: -1} = secrets/ai-prod.env || '
+                    '$MODE = ghowner && ${@: -1} = secrets/github-prod.env ]]; then echo 999999; else id -u; fi\n'
+                    'elif [[ $MODE = aipermission && ${@: -1} = secrets/ai-prod.env || '
+                    '$MODE = ghpermission && ${@: -1} = secrets/github-prod.env ]]; then echo 644\n'
                     'elif [[ ${@: -1} = secrets ]]; then echo 700\n'
                     'else echo 600; fi\n')
                 write_lf(binaries / "install",
@@ -115,6 +142,7 @@ class SlackDeploymentTests(unittest.TestCase):
                 (root / ".env.app").chmod(0o600)
                 (root / "secrets/app-prod.env").chmod(0o600)
                 ai_file.chmod(0o600)
+                github_file.chmod(0o600)
             if mode == "locked":
                 (root / ".app-deploy.lock").mkdir()
             if mode == "wrongmode":
@@ -150,18 +178,50 @@ class SlackDeploymentTests(unittest.TestCase):
                 with (root / "secrets/app-prod.env").open("a") as output:
                     output.write("AEGIS_OPENAI_API_KEY=" + AI_KEY + "\n")
                 original_secret = (root / "secrets/app-prod.env").read_bytes()
-            if mode == "aisymlink":
+            if mode == "ghmissing":
+                github_file.unlink()
+            if mode in ("ghduplicate", "ghextra", "ghinvalid", "ghnul", "ghspace", "ghcrlf", "ghtoolong"):
+                values = {
+                    "ghduplicate": ("AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + "\n") * 2,
+                    "ghextra": "AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + "\nAEGIS_EXECUTION_DAILY_LIMIT=100\n",
+                    "ghinvalid": "AEGIS_GITHUB_TOKEN=sk-wrong-provider\n",
+                    "ghnul": "AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + chr(0) + "\n",
+                    "ghspace": "AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + " \n",
+                    "ghcrlf": "AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + "\r\n",
+                    "ghtoolong": "AEGIS_GITHUB_TOKEN=github_pat_" + "x" * 502 + "\n",
+                }
+                write_lf(github_file, values[mode])
+            if mode == "ghpermission" and os.name != "nt":
+                github_file.chmod(0o644)
+            if mode == "ghowner" and os.name != "nt":
+                write_lf(binaries / "stat", '#!/usr/bin/env bash\n'
+                    'if [[ $* = *%u* && ${@: -1} = secrets/github-prod.env ]]; then echo 999999; '
+                    'else /usr/bin/stat "$@"; fi\n')
+                (binaries / "stat").chmod(0o755)
+            if mode == "ghbasekey":
+                with (root / "secrets/app-prod.env").open("a") as output:
+                    output.write("AEGIS_GITHUB_TOKEN=" + GITHUB_KEY + "\n")
+            if mode in ("basesettings", "basealias", "basejvm"):
+                with (root / "secrets/app-prod.env").open("a") as output:
+                    output.write("AEGIS_EXECUTION_TOKEN=ALIAS_SECRET_CANARY\n" if mode == "basealias" else "_JAVA_OPTIONS=-Daegis.execution.enabled=true\n" if mode == "basejvm" else "AEGIS_EXECUTION_ENABLED=true\n")
+            if mode in ("wrongbind", "wrongissues"):
+                file = root / ("compose.github-" + mode[5:] + ".yml")
+                write_lf(file, file.read_text().replace('DAILY_LIMIT: "1"', 'DAILY_LIMIT: "100"'))
+            if mode in ("aisymlink", "ghsymlink"):
+                link_file = ai_file if mode == "aisymlink" else github_file
                 if os.name == "nt":
                     # Windows에서 symlink 권한이 없으면 Git Bash ln을 사용해 실제 링크 생성 여부 확인
                     result = subprocess.run([BASH, "-c", 'mv "$1" "$1.real"; ln -s "$1.real" "$1"; test -L "$1"',
-                        "test", shell_path(ai_file)], capture_output=True, timeout=10)
+                        "test", shell_path(link_file)], capture_output=True, timeout=10)
                     if result.returncode:
                         self.skipTest("Native symlink creation is unavailable")
                 else:
-                    ai_file.rename(ai_file.with_suffix(".real"))
-                    ai_file.symlink_to(ai_file.with_suffix(".real"))
+                    link_file.rename(link_file.with_suffix(".real"))
+                    link_file.symlink_to(link_file.with_suffix(".real"))
             original_secret = (root / "secrets/app-prod.env").read_bytes()
             ai_before = ai_file.read_bytes() if ai_file.exists() else None
+            github_before = github_file.read_bytes() if github_file.exists() else None
+            public_before = {path.name: path.read_bytes() for path in root.glob("compose.*.yml")}
             environment = dict(os.environ, PATH=str(binaries) + os.pathsep + os.environ.get("PATH", ""),
                                MOCK_BIN=shell_path(binaries), DOCKER_BIN=shell_path(docker),
                                STATE=shell_path(state), MODE=mode, JAR=JAR, OLD=OLD)
@@ -174,12 +234,16 @@ class SlackDeploymentTests(unittest.TestCase):
             self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
             self.assertNotIn("SECRET_CANARY", result.stdout + result.stderr)
             self.assertNotIn(AI_KEY, result.stdout + result.stderr)
+            self.assertNotIn(GITHUB_KEY, result.stdout + result.stderr)
+            self.assertNotIn("ALIAS_SECRET_CANARY", result.stdout + result.stderr)
             self.assertEqual((state / "image").read_text().strip(), NEW if changed else OLD)
             if not changed:
                 self.assertEqual((root / ".env.app").read_text(), original)
             self.assertEqual((root / ".app-deploy.lock").exists(), mode == "locked")
             self.assertEqual((root / "secrets/app-prod.env").read_bytes(), original_secret)
             self.assertEqual(ai_file.read_bytes() if ai_file.exists() else None, ai_before)
+            self.assertEqual(github_file.read_bytes() if github_file.exists() else None, github_before)
+            self.assertEqual({path.name: path.read_bytes() for path in root.glob("compose.*.yml")}, public_before)
             final_mode = (target or "fallback") if changed else start
             self.assertEqual((state / "mode").read_text().strip(), final_mode)
             up_modes = (state / "up-modes").read_text().splitlines()
@@ -237,6 +301,46 @@ class SlackDeploymentTests(unittest.TestCase):
 
     def test_ai_mode_shares_the_existing_deployment_lock(self):
         self.assertEqual(self.run_case("locked", 1, target="ai"), 0)
+
+    def test_github_modes_preserve_all_explicit_mode_transitions(self):
+        for start in ("fallback", "ai", "bind", "issues"):
+            for target in ("fallback", "ai", "bind", "issues"):
+                if start in ("fallback", "ai") and target in ("fallback", "ai"):
+                    continue
+                with self.subTest(start=start, target=target):
+                    self.assertEqual(self.run_case("success", 0, changed=True, start=start, target=target), 1)
+
+    def test_github_transitions_restore_previous_mode_after_failures(self):
+        for start, target in (("ai", "bind"), ("bind", "issues"), ("issues", "bind"), ("issues", "ai")):
+            for issue, code in (("upfail", 1), ("healthfail", 1), ("flagfail", 1), ("interrupted", 143)):
+                with self.subTest(start=start, target=target, issue=issue):
+                    self.assertEqual(self.run_case(issue, code, start=start, target=target), 2)
+
+    def test_github_secret_and_binding_fail_before_any_app_change(self):
+        for issue in ("ghmissing", "ghduplicate", "ghextra", "ghinvalid", "ghnul", "ghspace", "ghcrlf",
+                      "ghtoolong", "ghpermission", "ghowner", "ghsymlink", "ghbasekey", "basesettings",
+                      "wrongbind", "wrongissues", "basealias", "basejvm"):
+            with self.subTest(issue=issue):
+                self.assertEqual(self.run_case(issue, 1, start="bind", target="issues"), 0)
+
+    def test_bind_does_not_require_or_load_the_github_secret(self):
+        for issue in ("ghmissing", "ghinvalid"):
+            with self.subTest(issue=issue):
+                self.assertEqual(self.run_case(issue, 0, changed=True, target="bind"), 1)
+
+    def test_current_hidden_execution_or_binding_changes_are_not_legacy_off(self):
+        for issue in ("hiddenexecution", "duplicateexecution", "driftbinding", "hiddenkey", "hiddenalias", "futureoverride", "hiddenjvm"):
+            with self.subTest(issue=issue):
+                self.assertEqual(self.run_case(issue, 1, start="ai", target="bind"), 0)
+
+    def test_github_mode_requires_explicit_mode_and_shared_lock(self):
+        for start in ("bind", "issues"):
+            with self.subTest(start=start):
+                self.assertEqual(self.run_case("success", 1, start=start), 0)
+                self.assertEqual(self.run_case("locked", 1, start=start, target="bind"), 0)
+
+    def test_issues_rollback_requires_its_previous_private_secret(self):
+        self.assertEqual(self.run_case("ghmissing", 1, start="issues", target="bind"), 0)
 
 
 if __name__ == "__main__":

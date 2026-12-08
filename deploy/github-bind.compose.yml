@@ -1,0 +1,29 @@
+services:
+  app:
+    env_file: !override
+      - path: ./secrets/app-prod.env
+        format: raw
+      - path: ./secrets/ai-prod.env
+        format: raw
+    environment:
+      AEGIS_AI_ENABLED: "true"
+      AEGIS_AI_FALLBACK_ONLY: "false"
+      AEGIS_NOTIFICATION_ENABLED: "true"
+      AEGIS_APPROVAL_ENABLED: "true"
+      AEGIS_DECISION_ENABLED: "false"
+      AEGIS_EXECUTION_ENABLED: "false"
+      AEGIS_AI_PROVIDER: openai
+      AEGIS_AI_MODEL: gpt-6-luna
+      AEGIS_AI_TARGETS: sadari-github-issues-v1
+      AEGIS_AI_INPUT_USD_PER_MILLION: "0.10"
+      AEGIS_AI_OUTPUT_USD_PER_MILLION: "0.50"
+      AEGIS_AI_MONTHLY_BUDGET_USD: "10"
+      AEGIS_AI_DAILY_BUDGET_USD: "0.01"
+      AEGIS_AI_DAILY_CALL_LIMIT: "10"
+      AEGIS_EXECUTION_TARGET_REF: sadari-github-issues-v1
+      AEGIS_GITHUB_REPOSITORY: hwaiplay/sadari
+      AEGIS_GITHUB_REPOSITORY_ID: "1169851604"
+      AEGIS_EXECUTION_SOURCES: SADARI
+      AEGIS_EXECUTION_DAILY_LIMIT: "1"
+      AEGIS_DECISION_OPERATOR_ID: operator
+      AEGIS_DECISION_SOURCES: SADARI

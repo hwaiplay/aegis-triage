@@ -1,6 +1,6 @@
 # 문서 안내
 
-aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 핵심 근거 보존·접수/DB 연결·조회 비노출·재시작을 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약을 추가했으며 모델 호출·분석 결과 저장·비용 가드는 Task 3c 기록을 따릅니다. Task 4a의 고정 제안·승인 대기 구성도 별도로 연결하며 Slack 전달은 Task 4b 기록을 따르고 사람의 결정은 Task 5a 기록을 따르고 새 v2 고정 제안의 GitHub 실행은 Task 5b·5c 기록을 따르며 기본 off·운영 미적용입니다.
+aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 핵심 근거 보존·접수/DB 연결·조회 비노출·재시작을 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약을 추가했으며 모델 호출·분석 결과 저장·비용 가드는 Task 3c 기록을 따릅니다. Task 4a의 고정 제안·승인 대기 구성도 별도로 연결하며 Slack 전달은 Task 4b 기록을 따르고 사람의 결정은 Task 5a 기록을 따르고 새 v2 고정 제안의 GitHub 실행은 Task 5b·5c 기록을 따르며 기본 off입니다. 현재 운영 V7/bind의 새 제안 구성과 승인 전 대기는 [운영 GitHub](development-planning/27-operational-github.md)를 따릅니다.
 
 - [SPEC](../SPEC.md): 기능·상태 전이·데이터/API 초안·구현 태스크
 - [POLICY](../POLICY.md): 인증·중복/비용·마스킹·폴백·승인 게이트
@@ -21,6 +21,7 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [Task 4a 승인 대기 구성](development-planning/15-task-4a-approval.md): V4 고정 제안/해시·상태/이력/알림 원자 인계·차단 사유·기본 비활성과 검증
 - [Task 4b Slack 전달](development-planning/16-task-4b-slack.md): V5·고정 본문·전역 전송 제어·429/UNKNOWN·연결 검사와 검증 범위
 - [Task 5b·5c GitHub 실행](development-planning/26-task-5bc-execution.md): 새 v2 불변 결속·V7·승인 후 단일 허가·결과/UNKNOWN·기본 off와 검증 범위
+- [운영 GitHub 연결](development-planning/27-operational-github.md): 운영 V7/bind 적용·전용 키 미주입·합성 접수/중복/Slack·고정 공개 본문 확인 후 사람의 승인 대기·issues 전환/복구
 - [프로젝트 실행](../README.md): 빌드·실행·MySQL 연결 설정
 - [AI 작업 진입점](../AGENTS.md): 변경 영역별 필수 문서와 검증 명령
 - [AI 독립 검증·CI](development-planning/12-ai-verification.md): 역할 인계·승인 증거·일회용 MySQL 검증 CI와 원격 미확인 범위
