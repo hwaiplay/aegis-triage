@@ -10,11 +10,11 @@
 
 운영 오류는 한 번의 장애에서도 여러 요청에 걸쳐 반복됩니다. Aegis Triage는 전송 재시도와 실제 재발생을 구분하고, 민감정보를 제거한 이벤트를 사건 단위로 묶습니다. 이후 이 자료를 바탕으로 원인 후보와 대응 방안을 제안하고, 사람이 승인한 변경만 실행하는 것이 목표입니다.
 
-첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 사다리 운영 수집의 실제 연결 범위는 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 새 제안의 GitHub 이슈 생성·승인 후 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)에 추가했으며 기본 비활성입니다. 운영 V7/bind 적용과 승인 전 대기는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 공개 경로는 후속 범위입니다.
+첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 사다리 운영 수집의 실제 연결 범위는 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 새 제안의 GitHub 이슈 생성·승인 후 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)에 추가했으며 기본 비활성입니다. 운영 V7/issues 적용과 승인한 합성 이슈 1건 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 공개 경로는 후속 범위입니다.
 
 사다리 익명 HTTP 장애 송신 코드의 기본 비활성을 유지하고, 운영 앱에서는 전용 출처/키와 비공개 Tailnet HTTPS로 수집을 활성화했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 동일 허용 라우트·기존 화면 보존·최초 수동 배포·합성 접수/재전송/중복은 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md), 이후 수집 설정의 CI 인계와 실제 검증은 [배포 인계](docs/development-planning/24-deployment-sync.md)를 따릅니다.
 
-Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB의 초기 V1~V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **V7·bind 모드에서 제한 AI 분석·새 GitHub 제안의 승인 대기 구성·Slack 알림을 활성화**했습니다. 직접 합성 이벤트 11/12와 사람의 승인 대기는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 사람의 승인/반려 결정·외부 실행·공개 경로는 비활성입니다. 실제 수집기의 가상 예외로 정상 AI 알림 1건과 중복/재시작 무추가 발송을 확인한 범위는 [25 운영 AI](docs/development-planning/25-operational-ai.md), 이전 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
+Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB의 초기 V1~V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **V7·issues 모드에서 제한 AI 분석·제안 구성·Slack·사람의 승인 후 실행 경로를 활성화**했습니다. 직접 합성 이벤트 11/12와 명시적 승인 후 단일 이슈 생성 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 외부 실행은 사람의 명시적 승인을 받은 제안에만 허용하며 공개 수신 경로는 비활성입니다. 실제 수집기의 가상 예외로 정상 AI 알림 1건과 중복/재시작 무추가 발송을 확인한 범위는 [25 운영 AI](docs/development-planning/25-operational-ai.md), 이전 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
@@ -59,7 +59,7 @@ flowchart LR
     Query --> DB
     OperatorAuth --> Decision["별도 승인 역할·출처 범위<br/>사람의 명시적 승인 또는 반려"]
     Decision --> DB
-    DB --> Execution["새 v2 승인 실행 의도·단일 허가<br/>기본 off·운영 미적용"]
+    DB --> Execution["새 v2 승인 실행 의도·단일 허가<br/>기본 off·운영 issues 명시 활성화"]
     Execution --> GitHub["불변 저장소 ID의 GitHub 이슈 생성<br/>본문 한 번·불명확 결과 UNKNOWN"]
     Execution --> DB
 ```
@@ -195,9 +195,9 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 접수/조회와 별도 권한의 승인·반려 결정 API를 제공합니다. 결정 API와 외부 실행기는 각각 기본 비활성입니다. 새 v2 제안의 명시적 승인만 실행 의도를 만들고, GitHub 저장소 이름·불변 숫자 ID를 확인한 뒤 이슈 본문을 한 번 전송합니다. 기존 v1 승인에는 실행 권한을 소급 추가하지 않습니다.
 
-현재 운영은 V7·최소 권한을 적용하고 `bind`에서 새 v2 제안과 Slack까지 검증했습니다. GitHub 전용 자격은 비공개 호스트에 보관하며 실행 컨테이너에는 주입하지 않습니다. 사람의 결정/외부 실행은 꺼져 있고 실제 이슈는 아직 생성하지 않았습니다. 타임아웃·결과 불명확·프로세스 종료는 UNKNOWN으로 보류하며 자동 재전송하지 않습니다. 구체적인 구현은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md), 현재 적용 상태는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
+현재 운영은 V7·최소 권한과 `issues` 모드를 적용했습니다. 전용 GitHub 자격을 실행 컨테이너에 주입하고 사람이 명시적으로 승인한 합성 이벤트 11의 [사다리 이슈 #60](https://github.com/hwaiplay/sadari/issues/60) 생성 성공을 확인했습니다. 동일 승인 재전송과 이지스 앱 재시작에도 이슈/실행/허가를 추가하지 않았습니다. 타임아웃·결과 불명확·프로세스 종료는 UNKNOWN으로 보류하며 자동 재전송하지 않습니다. 구체적인 구현은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md), 현재 적용 상태는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 
-운영 연결은 [운영 GitHub 가이드](docs/development-planning/27-operational-github.md)의 두 단계로 진행합니다. 현재 `bind`에서 새 GitHub 제안과 Slack 알림을 만들되 결정/실행은 끄고 GitHub 키도 주입하지 않습니다. 공개할 저장소·제목·본문·이벤트/버전·액션/hash를 사람에게 보여준 뒤 명시적 승인을 받아야 `issues`로 전환하고 정확한 제안을 승인할 수 있습니다. 대상은 공개 `hwaiplay/sadari`의 Issues이며 코드·README를 수정하지 않습니다. UTC 하루 실행 허가는 1회이고 기존 AI 비용 상한은 유지합니다. V7/bind 적용 완료와 실제 승인/이슈 생성 대기는 별도로 구분합니다.
+운영 연결은 [운영 GitHub 가이드](docs/development-planning/27-operational-github.md)의 두 단계로 진행합니다. 먼저 `bind`에서 새 GitHub 제안과 Slack 알림을 만들되 결정/실행은 끄고 GitHub 키도 주입하지 않습니다. 공개할 저장소·제목·본문·이벤트/버전·액션/hash를 사람에게 보여준 뒤 명시적 승인을 받아야 `issues`로 전환하고 정확한 제안을 승인할 수 있습니다. 대상은 공개 `hwaiplay/sadari`의 Issues이며 코드·README를 수정하지 않습니다. UTC 하루 실행 허가는 1회이고 기존 AI 비용 상한은 유지합니다. 이번에는 고정 공개 본문을 승인받아 합성 이슈 1건까지 검증했으며 이후 제안도 각각 명시적인 사람의 승인이 필요합니다.
 
 | 메서드·경로 | 인증 | 동작 |
 | --- | --- | --- |
@@ -281,7 +281,7 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 ## 검증과 CI
 
-2026년 12월 8일 Task 5b·5c의 최종 독립 검증은 **기본 155개·MySQL 105개·build·V1~V7 migrate/validate 모두 exit 0**, 실패·오류·건너뜀 0으로 `APPROVE_LOCAL_TASK5BC`를 받았습니다. Microsoft Java 21.0.11·MySQL 8.4.11의 별도 일회용 DB에서 업무 15개 테이블·195개 컬럼·Flyway 성공 7개와 최소 권한을 확인했습니다. [대상 해시·명령·실행 범위](docs/development-planning/26-task-5bc-execution.md)를 따르며, 이 구현 검증 당시 운영은 V6·기존 이미지와 승인/외부 실행 off를 유지했습니다. 이후 운영 V7/bind 적용 검증은 [27 기록](docs/development-planning/27-operational-github.md)이며 실제 GitHub 이슈 생성은 아직 수행하지 않았습니다.
+2026년 12월 8일 Task 5b·5c의 최종 독립 검증은 **기본 155개·MySQL 105개·build·V1~V7 migrate/validate 모두 exit 0**, 실패·오류·건너뜀 0으로 `APPROVE_LOCAL_TASK5BC`를 받았습니다. Microsoft Java 21.0.11·MySQL 8.4.11의 별도 일회용 DB에서 업무 15개 테이블·195개 컬럼·Flyway 성공 7개와 최소 권한을 확인했습니다. [대상 해시·명령·실행 범위](docs/development-planning/26-task-5bc-execution.md)를 따르며, 이 구현 검증 당시 운영은 V6·기존 이미지와 승인/외부 실행 off를 유지했습니다. 이후 운영 V7·bind/issues 적용 검증은 [27 기록](docs/development-planning/27-operational-github.md)이며 이번에 승인한 합성 이슈 1건의 실제 생성을 확인했습니다.
 
 무료 폴백/Slack의 최종 기본 144개·build, 독립 새 격리 MySQL 관련 5개와 최종 이미지 HTTP/재시작 16개 검증을 통과했습니다. 가드 보완 전 최초 후보의 전체 MySQL 90개는 별도 기록으로 구분합니다. 실제 운영 채널 수신·기존 백로그·전송/중복/재시작 검증 범위와 최종 대상 해시는 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
@@ -350,7 +350,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 무료 오류 알림 모드는 실제 AI 설정과 별도로 `AEGIS_AI_ENABLED=false`, `AEGIS_AI_FALLBACK_ONLY=true`를 선택하고, Slack 전송에는 `AEGIS_NOTIFICATION_ENABLED=true`와 비밀 환경의 `AEGIS_SLACK_WEBHOOK_URL`이 필요합니다. API 키·액션 대상·유료 호출은 필요 없으며 승인/결정은 off로 유지합니다. 운영 override·백로그·발송 상태 확인과 중단은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
-제한 AI·승인 대기 구성·정상 Slack의 최초 적용은 [25 운영 AI](docs/development-planning/25-operational-ai.md), 현재 V7/bind와 승인 전 대기는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 고정 모델·월 USD 10/일 USD 0.01·일 생성 예약 10회와 별도 키 파일, 명시적 `ai`/`fallback`/`bind`/`issues` 배포·이전 모드 복구를 사용합니다. 현재 모드는 `bind`이며 GitHub 키는 실행 컨테이너에 주입하지 않습니다. 위 애플리케이션 기본값과 운영 선택을 구분하며 승인 결정과 외부 실행은 비활성입니다.
+제한 AI·승인 대기 구성·정상 Slack의 최초 적용은 [25 운영 AI](docs/development-planning/25-operational-ai.md), 현재 V7/issues와 승인 후 단일 이슈 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 고정 모델·월 USD 10/일 USD 0.01·일 생성 예약 10회와 별도 키 파일, 명시적 `ai`/`fallback`/`bind`/`issues` 배포·이전 모드 복구를 사용합니다. 현재 모드는 `issues`이며 전용 GitHub 키를 실행 컨테이너에 주입합니다. 위 애플리케이션 기본값과 운영 선택을 구분하며 사람의 명시적 승인을 받은 고정 제안만 실행합니다.
 
 ### 4. 실제 MySQL 통합 테스트
 
@@ -380,13 +380,13 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | Task 4a | 저장 분석→고정 액션·PENDING_APPROVAL·정상 알림 의도 | 구현, 검증은 [4a 기록](docs/development-planning/15-task-4a-approval.md) |
 | Task 4b | Slack 전달과 실패 격리 | 구현, 검증은 [4b 기록](docs/development-planning/16-task-4b-slack.md) |
 | Task 5a | 사람의 승인/반려·감사·WAITING 결정 | 구현·검증 범위는 [5a 기록](docs/development-planning/17-task-5a-decisions.md) |
-| Task 5b~5c | 새 v2 불변 대상·GitHub 이슈 생성·승인 후 실행/복구 | 구현·기본 off. [구현 검증](docs/development-planning/26-task-5bc-execution.md), [운영 V7/bind·승인 대기](docs/development-planning/27-operational-github.md) |
+| Task 5b~5c | 새 v2 불변 대상·GitHub 이슈 생성·승인 후 실행/복구 | 구현·기본 off. [구현 검증](docs/development-planning/26-task-5bc-execution.md), [운영 V7/issues·승인 후 단일 실행](docs/development-planning/27-operational-github.md) |
 
-후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 5a가 `PENDING_APPROVAL → APPROVED / REJECTED`와 결정 감사를 원자 저장합니다. 새 v2의 후속 실행은 별도 기본 off 워커가 담당하며 현재 운영에서는 비활성입니다. V7/bind의 새 제안 구성과 실행 활성화는 구분합니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
+후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 5a가 `PENDING_APPROVAL → APPROVED / REJECTED`와 결정 감사를 원자 저장합니다. 새 v2의 후속 실행은 별도 기본 off 워커가 담당하며 현재 운영에서는 `issues` 모드로 명시적으로 활성화했습니다. 제안 구성과 사람의 승인·후속 실행은 구분합니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
 
 현재 개발/테스트 DB는 Mac mini의 전용 MySQL V2이며 별도 운영 MySQL은 초기 V1~V6·TLS·최소 권한·백업/격리 복원에 이어 V7(업무 15테이블·195컬럼)을 적용했습니다. 초기 범위는 [운영 DB 1단계](docs/development-planning/20-production-database.md), V7 적용·최종 백업·기존 데이터 보존은 [27 기록](docs/development-planning/27-operational-github.md)을 따릅니다. 운영 DB는 전용 네트워크/볼륨·loopback 13307을 사용하고 기존 개발/테스트 자원과 분리합니다.
 
-공개 운영 수신 경로는 아직입니다. 비공개 Tailnet HTTPS 수집·전용 키·수동 배포와 CI 미통합 한계는 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 앱 최초 적용·검증 상태는 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 기본 앱 Compose는 운영 DB DNS/네트워크/CA 경로와 기능 off 기준선을 유지합니다. 현재 운영은 별도 [bind override](deploy/github-bind.compose.yml)로 제한 AI·새 GitHub 제안 구성·Slack을 켜며, 승인 결정·외부 실행은 끕니다. 현재 적용과 네 모드 전환/복구는 [27 기록](docs/development-planning/27-operational-github.md), 이전 AI 모드는 [25 기록](docs/development-planning/25-operational-ai.md), 이전 무료 모드는 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다. 기존 `local`·`db` 실행은 유지합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 공개 경로·GHCR/CD는 별도입니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
+공개 운영 수신 경로는 아직입니다. 비공개 Tailnet HTTPS 수집·전용 키·수동 배포와 CI 미통합 한계는 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 앱 최초 적용·검증 상태는 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 기본 앱 Compose는 운영 DB DNS/네트워크/CA 경로와 기능 off 기준선을 유지합니다. 현재 운영은 별도 [issues override](deploy/github-issues.compose.yml)로 제한 AI·새 GitHub 제안 구성·Slack·승인 결정/후속 실행을 켭니다. 모든 외부 쓰기는 사람의 명시적 승인을 요구합니다. 현재 적용과 네 모드 전환/복구는 [27 기록](docs/development-planning/27-operational-github.md), 이전 AI 모드는 [25 기록](docs/development-planning/25-operational-ai.md), 이전 무료 모드는 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다. 기존 `local`·`db` 실행은 유지합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 공개 경로·GHCR/CD는 별도입니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
 
 ## AI 개발 방법
 

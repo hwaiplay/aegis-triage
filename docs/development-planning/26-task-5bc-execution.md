@@ -4,7 +4,7 @@
 제공자는 GitHub(REST 메타데이터 조회·GraphQL 생성), 동작은 CREATE_ISSUE 한 종류입니다.
 임의 URL·코드·셸·PR 생성은 지원하지 않습니다.
 Task 5b·5c 구현 검증 당시 기본 실행과 운영 승인 결정은 비활성이었으며, 운영의 기존 이미지·V6·이벤트 9를 변경하지 않았습니다.
-이후 운영 V7·새 이미지·bind 적용과 승인 전 대기는 [27 운영 GitHub](27-operational-github.md), 이전 AI/Slack 활성화 기록은 [25 운영 AI](25-operational-ai.md)를 따릅니다.
+이후 운영 V7·새 이미지·bind/issues 적용과 사람의 승인 후 실제 이슈 검증은 [27 운영 GitHub](27-operational-github.md), 이전 AI/Slack 활성화 기록은 [25 운영 AI](25-operational-ai.md)를 따릅니다.
 
 ## 고정 제안과 불변 목적지
 

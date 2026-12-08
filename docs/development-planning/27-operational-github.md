@@ -1,4 +1,4 @@
-# 운영 GitHub 이슈 연결과 승인 전 대기
+# 운영 GitHub 연결과 사람의 승인·이슈 실행 검증
 
 [Task 5b·5c](26-task-5bc-execution.md)의 구현을 사다리 운영에 연결하는 별도 배포 절차입니다. 제품 기본값은 실행 off입니다. 배포 파일 준비, 격리 검증, 운영 V7 적용, 새 제안 생성, 사람의 승인, 실제 이슈 생성은 각각 증거를 남기며 구분합니다. 기존 [제한 AI·Slack 운영](25-operational-ai.md)의 완료 기록을 새 기능의 운영 검증으로 취급하지 않습니다.
 
@@ -68,20 +68,32 @@ bash ./deploy-slack.sh "$PWD" "$VERIFIED_IMAGE_ID" "$VERIFIED_JAR_SHA256" issues
 
 격리 복원 비교에서는 원본 메타데이터 조회 클라이언트가 한글 DDL 주석을 `?`로 바꾸어 전송한 차이를 발견했습니다. 테이블 목록·데이터 체크섬·Flyway 이력·업무 컬럼은 일치했고, DDL 차이는 기존 문자셋의 치환 결과와 정확히 일치했습니다. 원래 백업/영수증은 유지하고 `utf8mb4`로 다시 읽은 원본 스키마 증거를 별도 부록으로 결속했습니다. 비교에서 DDL을 제외하거나 운영 스키마/데이터를 수정한 해결은 아닙니다. 근거는 `operational-github-review/restore-transport-diagnosis.json`과 `operational-github-read/backup-utf8-schema.json`이며, 두 경로의 기준 디렉터리는 `build/verification/`입니다.
 
-## 운영 V7·bind 적용 완료와 사람의 승인 대기
+## 승인 전 운영 V7·bind 적용 기록
 
-2026년 12월 9일(KST), 비공개 운영 수신 경로를 유지한 채 아래 범위까지 적용했습니다. 현재 단계는 `awaiting-human`이며 `issues` 활성화·실제 승인 API 호출·GitHub 이슈 생성은 아직 수행하지 않았습니다.
+2026년 12월 9일(KST), 비공개 운영 수신 경로를 유지한 채 아래 범위까지 적용했습니다. 당시 단계는 `awaiting-human`이었으며 `issues` 활성화·실제 승인 API 호출·GitHub 이슈 생성은 아직 수행하지 않았습니다.
 
 - 격리 복원에서 원본 UTF-8 스키마/체크섬 일치를 확인하고 V7 migrate/validate를 통과했습니다. V7의 업무 15개 테이블·195개 컬럼(Flyway 포함 16테이블)에서 기존 이미지와 새 이미지 모두 health·인증 조회 200·미인증 401·결정 off 403을 확인했고 DB는 변경되지 않았습니다. 기존 이미지에는 실행기가 없고 새 JAR의 실행 기본값은 off입니다. 격리 QA는 유료 호출 0이며 소유한 앱/DB/네트워크를 정리했습니다. 근거는 `qa-result.json`, `qa-migrate-validate.log`입니다.
 - 운영 유지보수에서는 이지스 앱만 중단하고 0600 최종 백업과 호스트 밖 비공개 복사본의 동일 SHA-256·개인 ACL을 확인했습니다. V7 migrate/validate는 exit 0, 업무 15개 테이블·195개 컬럼이며 원래 업무 12개 테이블의 체크섬을 보존했습니다. V7에서 기존 이미지의 health를 먼저 확인한 뒤 새 이미지로 전환했습니다. 근거는 `state.json`의 `final-backup`, `maintenance-final-metadata.json`, `production-v7-migrate-validate.log`입니다.
-- 현재 새 이미지/JAR는 위 준비 기록과 동일합니다. `bind`의 AI/Slack/제안 구성은 true, 무료 폴백/사람의 결정/외부 실행은 false이고 health가 정상입니다. GitHub PAT는 배포 사용자 소유 0600 비공개 호스트 파일에 보관하지만 실행 컨테이너에는 `AEGIS_GITHUB_TOKEN`·`AEGIS_EXECUTION_TOKEN` 어느 이름으로도 주입하지 않았습니다. 토큰 설치가 실행 허가는 아닙니다. 기존 앱 비밀·호스트 기본/AI/무료 Compose·수집 경로와 대상 외 5서비스를 보존했습니다.
+- 승인 전 bind의 새 이미지/JAR는 위 준비 기록과 동일했습니다. `bind`의 AI/Slack/제안 구성은 true, 무료 폴백/사람의 결정/외부 실행은 false이고 health가 정상입니다. GitHub PAT는 배포 사용자 소유 0600 비공개 호스트 파일에 보관하지만 실행 컨테이너에는 `AEGIS_GITHUB_TOKEN`·`AEGIS_EXECUTION_TOKEN` 어느 이름으로도 주입하지 않았습니다. 토큰 설치가 실행 허가는 아닙니다. 기존 앱 비밀·호스트 기본/AI/무료 Compose·수집 경로와 대상 외 5서비스를 보존했습니다.
 - 이번 운영 검증은 **직접 합성 웹훅**으로 수행했습니다. 사다리 WAR 송신기를 호출하거나 실제 사용자 장애를 유발한 검사가 아닙니다. 이벤트 11은 AI 분석 6·분석 버전 1, `PENDING_APPROVAL` 이벤트 버전 2, 새 v2 액션 2·액션 버전 0·`NOT_REQUESTED`로 확정했습니다. 알림 6은 `APPROVAL_REQUEST`·`SENT`·시도 1이며 다른 발생 ID의 이벤트 12는 `DUPLICATED`·그룹 횟수 2로 연결됐습니다. 이벤트 12에는 분석/액션/알림을 추가하지 않았습니다. 기존 이벤트 9/v1 제안은 유지했습니다.
 - 독립 조회에서 이 합성 대표의 AI 생성 시도 1개가 `CONFIRMED`, 모델 `gpt-6-luna`, 입력 1,273·출력 192토큰, 앱 설정 단가에 따른 저장 비용 USD 0.00022330임을 확인했습니다. 이는 앱의 사용량/비용 기록이며 제공자 최종 청구 대조가 아닙니다. 사람의 결정·외부 실행·실행 허가 소비는 모두 0입니다. 근거는 `build/verification/operational-github-review/post-live-read.json`입니다.
 
-공개 대상은 `hwaiplay/sadari` Issues이고, 승인 대기 대상은 이벤트 11/기대 버전 2·분석 버전 1·액션 2입니다. 고정 제목/본문·불변 대상·액션 hash와 별도 preview hash를 `public-issue-preview.json`에 보존했습니다. 이 문서가 사람의 승인을 대신하지 않습니다. 사용자에게 정확한 공개 본문을 보여주고 명시적 승인을 받기 전까지 현재 bind·결정/실행 off 상태를 유지합니다.
+승인 전 공개 대상은 `hwaiplay/sadari` Issues이고, 고정 승인 대기 대상은 이벤트 11/기대 버전 2·분석 버전 1·액션 2입니다. 고정 제목/본문·불변 대상·액션 hash와 별도 preview hash를 `public-issue-preview.json`에 보존했습니다. 이 문서가 사람의 승인을 대신하지 않습니다. 사용자에게 정확한 공개 본문을 보여주고 명시적 승인을 받기 전까지 bind·결정/실행 off 상태를 유지했습니다.
 
 검증용 helper는 실제 환경에 맞춰 SQL 클라이언트의 UTF-8 메타데이터 전송, 격리 앱용 내부 네트워크와 loopback 관리 포트, 호스트 경로, 백업 라벨 검사를 보완했습니다. 각 실패에서는 원인을 확인하고 소유 자원을 정리하거나 기존 앱을 복구한 뒤 검증했습니다. 백업 라벨 사전 검사 실패는 V7/백업 실행 전 안전 중단한 기록을 유지하며, 재시도를 자동 실행하지 않았습니다. FK 해제·운영 복원·Flyway repair·임의 업무 행 삭제로 통과시키지 않았습니다. 관련 근거는 `net-probe-result.json`, `maintenance-safe-abort.json`, `maintenance-retry-proof.json`과 독립 helper 승인 기록입니다.
 
-별도 경로를 명시하지 않은 위 JSON/로그는 Git 제외 `build/verification/operational-github/`에 있습니다. 공개 경로·자연 발생 장애의 장기 품질·실제 GitHub 쓰기·사람의 결정/외부 실행·제공자 최종 청구는 이번 검증 범위 밖입니다. 기존 제품 Java/Gradle/V1~V7 파일은 변경하지 않았고 광범위한 Gradle 제품 테스트도 다시 실행하지 않았습니다.
+별도 경로를 명시하지 않은 위 JSON/로그는 Git 제외 `build/verification/operational-github/`에 있습니다. 공개 경로·자연 발생 장애의 장기 품질·실제 GitHub 쓰기·사람의 결정/외부 실행·제공자 최종 청구는 위 승인 전 검증 범위 밖이었습니다. 기존 제품 Java/Gradle/V1~V7 파일은 변경하지 않았고 광범위한 Gradle 제품 테스트도 다시 실행하지 않았습니다.
 
-최종 독립 운영 판정은 `APPROVE_COMPLETED_PREHUMAN_ROLLOUT`입니다. 실제 적용 상태·무키 bind·JVM 주입 부재·기존 v1 의미 보존·대상 외 5서비스·결정/실행/허가 0을 재확인했습니다. 근거는 `build/verification/operational-github-review/FINAL_PREHUMAN_REVIEW.json`입니다. 이는 **사람의 승인 전까지 완료한 운영 범위**의 승인으로, 향후 이슈 생성이나 결정 호출에 대한 사용자 승인이 아닙니다. 현재 운영 helper 허용 범위도 공개 제안 조회(`preview`)만 남기고 운영 쓰기는 제외했습니다.
+최종 독립 운영 판정은 `APPROVE_COMPLETED_PREHUMAN_ROLLOUT`입니다. 실제 적용 상태·무키 bind·JVM 주입 부재·기존 v1 의미 보존·대상 외 5서비스·결정/실행/허가 0을 재확인했습니다. 근거는 `build/verification/operational-github-review/FINAL_PREHUMAN_REVIEW.json`입니다. 이는 **사람의 승인 전까지 완료한 운영 범위**의 승인으로, 향후 이슈 생성이나 결정 호출에 대한 사용자 승인이 아닙니다. 이 승인 전 시점의 운영 helper 허용 범위도 공개 제안 조회(`preview`)만 남기고 운영 쓰기는 제외했습니다.
+
+## 사람의 승인 후 실제 이슈 1건 생성
+
+사용자가 공개 저장소와 고정 제목/본문을 확인하고 명시적으로 승인한 뒤 `issues`로 전환했습니다. 현재는 AI/Slack/제안 구성/승인 결정/외부 실행이 true, 무료 폴백은 false이며 전용 GitHub PAT를 실행 컨테이너에 주입합니다. 기존 이미지/JAR·비용 상한·UTC 일 실행 상한 1회는 유지합니다. 모든 후속 제안도 각각 사람의 명시적 승인을 받아야 하며 이번 승인을 포괄 실행 권한으로 사용하지 않습니다.
+
+이벤트 11·기대 버전 2·분석 버전 1·액션 2의 승인 API를 호출해 `APPROVED` 이벤트 버전 3·결정 1·액션 버전 1을 저장했습니다. 실행 1은 `SUCCEEDED`/`ISSUE_CREATED` 버전 2로 확정됐고 [사다리 GitHub 이슈 #60](https://github.com/hwaiplay/sadari/issues/60)이 생성됐습니다. GitHub 연결 도구로 저장소 숫자 ID `1169851604`, 승인한 제목/본문과 단일 실행 UUID 표식을 대조했습니다. 대상은 직접 합성한 테스트 사건이며 실제 사용자 장애나 사다리 WAR 송신기 검증으로 확대 해석하지 않습니다.
+
+같은 승인 재전송은 200으로 최초 결정 영수증을 반환했습니다. 이지스 앱만 재시작한 뒤에도 실행 행 1개·UTC 일 허가 소비 1회를 유지했고 추가 이슈를 만들지 않았습니다. 검증 중 신규 수집 증가와 대상 외 서비스 변경도 없었으며 카운터나 완료 상태를 초기화하지 않았습니다. 실행 결과와 재전송/재시작 단계는 `build/verification/operational-github/one-issue-result.json`, `state.json`에 보관합니다. 이 결과는 합성 제안 1건의 승인·실행·중복 방지 검증이며 다양한 장애의 진단 품질·장기 운영·제공자 최종 청구를 보장하지 않습니다.
+
+최종 독립 판정은 `APPROVE_COMPLETED_HUMAN_APPROVED_ISSUE_ROLLOUT`입니다. 이벤트 11의 이력 `RECEIVED` 0 → `ANALYZED` 1 → `PENDING_APPROVAL` 2 → `APPROVED` 3, 현재 액션 2의 `SUCCEEDED` 버전 3·실행 1의 `SUCCEEDED` 버전 2·결정 감사 1개를 대조했습니다. 결정 감사의 당시 액션 버전 1/`WAITING` 영수증은 현재 실행 완료 상태와 별도로 보존합니다. AI 사용량/비용·Slack SENT 시도 1·기존 이벤트 9·대상 외 5서비스·기존 비밀/기본 설정 보존도 확인했습니다. 실행 허가 1회에 활성 lease는 없고 재전송/앱 재시작 후 추가 실행은 없습니다. 근거는 `build/verification/operational-github-review/FINAL_POSTHUMAN_REVIEW.json`이며, 실제 GitHub 쓰기 권한과 정확한 공개 본문도 연결 도구의 독립 조회로 검증했습니다. 운영 helper 허용 단계는 빈 목록으로 닫았습니다.
+
+앞선 배포 커밋 `4e406e0`의 GitHub Actions Verify #15도 성공했습니다. 이번 후속 변경은 실제 결과를 반영한 문서 변경이며 앱·런타임·스키마·운영 helper를 변경하지 않습니다.
