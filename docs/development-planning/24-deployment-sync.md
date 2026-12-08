@@ -111,4 +111,25 @@ Mac mini의 Bash 3.2.57·Python 3.9.6에서 두 테스트를 직접 실행해 **
 
 새 CI 배포 뒤 진행 담당과 독립 검증자는 운영 DB 13개 데이터/DDL 항목·기존 완료 알림 3개·AI 시도/액션/결정/사용량 0·대상 외 서비스 4개·출처/키/라우트·보호 파일·격리·기존 HTTP·인증/관리 경계를 재확인했습니다. 독립 후속 읽기 검사 11개는 `APPROVE`입니다. 원격 실행/아티팩트 관찰의 `APPROVE`와 실제 새 ARM64 런타임의 `APPROVE`는 별도 판정입니다.
 
-실행·아티팩트 증거는 `build/verification/deployment-sync-ci/result.json`, `aegis-test-counts.json`, `sadari-artifact-hashes.json`과 내려받은 WAR에, 독립 운영 판정은 `build/verification/deployment-sync-review/post-ci-checks.json`에 남깁니다. 이 새 CI 이미지에서 추가 웹훅/canary·Slack 전송을 수행하지 않았습니다. 기존 알림 3건은 앞선 실제 전달 증거이며 새 이미지의 종단 전송 검사로 세지 않습니다. 전체 사용자 화면·AMD64 런타임·장기 가용성/재해복구·새 유료 AI·외부 실행은 미실행입니다.
+실행·아티팩트 증거는 `build/verification/deployment-sync-ci/result.json`, `aegis-test-counts.json`, `sadari-artifact-hashes.json`과 내려받은 WAR에, 독립 운영 판정은 `build/verification/deployment-sync-review/post-ci-checks.json`에 남깁니다. 위 CI 배포 직후 검사에서는 추가 웹훅/canary·Slack 전송을 수행하지 않았습니다. 당시 기존 알림 3건은 앞선 실제 전달 증거이며 새 이미지의 종단 전송 검사로 세지 않습니다. 이후 수행한 합성 전송은 다음 절에서 별도로 확정합니다. 전체 사용자 화면·AMD64 런타임·장기 가용성/재해복구·새 유료 AI·외부 실행은 미실행입니다.
+
+## 새 CI 이미지의 합성 종단 검증
+
+2026년 12월 8일, 위 CI WAR `7db078...`와 사다리 image ID `8e2f863...`를 유지한 상태에서 합성 발생 두 건만 전송했습니다. 이지스 image ID `5ee5c34e...`·JAR `7b27c34a...`와 무료 폴백·Slack 설정도 유지했습니다. 재배포·재시작·스키마 변경·키 회전은 수행하지 않았습니다.
+
+해시를 고정한 기존 `PackagedCollectorProbe`가 **별도 JVM에서 실제 배포 WAR의 수집 클래스**를 로드했습니다. 수집 클래스 hash를 CI 아티팩트와 대조했고, 기본 인증서/호스트 검증을 유지한 HTTPS의 무인증 401도 확인했습니다. 실제 Servlet/필터에서 운영 오류를 발생시킨 검사나 자연 발생 업무 장애의 증거는 아닙니다.
+
+| 합성 발생 | 실제 결과 |
+| --- | --- |
+| 첫 발생 `aec180a2-a390-4614-9fab-23fdb15f97d0` | HTTP 202·이벤트 7·`FALLBACK_COMPLETED` 버전 1. 분석 `FALLBACK/AI_DISABLED`, 작업 `COMPLETED`·시도 0, 알림 `SENT`·시도 1 |
+| 새 ID의 동일 지문 `3c5d562b-aab1-4ca6-9f07-720f3ff3f0e4` | HTTP 200·이벤트 8·`DUPLICATED` 버전 1. 같은 그룹 4의 횟수 1→2·버전 2→3, 대표 이벤트 상태/버전 유지. 두 번째 분석·작업·알림·액션 없음 |
+
+그룹 시작 UTC `2026-12-08 05:01:36.367507`과 만료 `05:11:36.367507`의 고정 600초 구간은 중복 후에도 같았습니다. 업무 기록의 30일 보관 하한 갱신과 쿨다운 만료 연장은 구분합니다.
+
+실제 채널 읽기로 [이벤트 7 합성 알림](https://sadari-zhk1100.slack.com/archives/C0BKUEFJ2DD/p1796706099073049)을 KST 14:01:39에 한 번 확인했고 이벤트 8의 추가 메시지는 없었습니다. Slack의 고정 본문은 전송 준비 당시 1회, 최신 DB 집계는 2회로 각각 유효합니다. 기존 알림을 재발송하거나 조회를 승인으로 처리하지 않았습니다.
+
+기존 업무 행은 PK별 전체 값의 hash로 보존을 대조했습니다. 새 작업·발송으로 정당하게 바뀌는 전역 제어 gate 두 행의 버전/시각은 제외하되 lease 해제·AI 호출/비용/시도·액션/결정 0을 확인했습니다. 13개 테이블의 의미상 DDL은 테이블 옵션 `AUTO_INCREMENT` 카운터만 정규화해 비교했으며 컬럼 속성·제약은 유지됐습니다. 출처/키/라우트·보호 파일·환경/격리·기존 HTTP·다른 서비스도 보존됐습니다.
+
+같은 도구로 200/4xx 요청의 큐 적재 0과 알려진 합성 비밀/개인정보의 송신·저장·로그 비포함을 확인했습니다. 예외 메시지의 원문을 보내 수신 마스킹을 시험한 것으로 확대하지 않으며 유료 LLM·가상의 원인/신뢰도·승인 액션을 만들지 않았습니다. 정확한 hash의 소유 임시 도구만 제거했고 사건·분석·알림 기록은 업무 30일 정책대로 보존했습니다. 자동 삭제 배치를 구현했다는 의미는 아닙니다.
+
+실행 도우미 hash는 `e522d026...`이며 증거는 Git 제외 `build/verification/post-ci-canary/`의 `state.json`, `final-checks.json`, Slack 수신 기록에 남깁니다. 별도 검증자는 읽기 전용 15개 검사와 독립 Slack 읽기로 `APPROVE`했고 `build/verification/post-ci-canary-review/result.json`에 범위를 기록했습니다. 앱 소스·설정 변경이 없어 전체 Gradle 검사를 재실행하지 않았습니다. 전체 사용자 화면·자연 발생 HTTP/필터 장애·유료 AI·사람의 승인/외부 실행·장기 장애 시험은 미실행입니다.
