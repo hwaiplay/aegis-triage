@@ -56,7 +56,7 @@ final class TriageApprovalWorker {
                 continue;
             }
             try {
-                var proposal = snapshots.prepare(candidate, settings.apiKey());
+                var proposal = snapshots.prepareNew(candidate, settings.apiKey());
                 boolean stored = false;
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {

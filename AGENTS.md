@@ -13,6 +13,7 @@
 - 운영 DB 전용 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원의 준비와 실제 적용 상태는 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. 기존 개발/테스트 DB의 V2 기록과 구분합니다.
 - Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·외부 실행·추가 DB 기능·공개 경로와 후속 기능 활성화는 해당 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
+- Task 5b·5c의 새 v2 목적지 결속·V7·승인 후 GitHub 이슈 실행은 [실행 기록](docs/development-planning/26-task-5bc-execution.md)을 따릅니다. 기본 실행은 off이며 현재 운영 V6·기존 v1 제안·승인 결정 off를 자동 변경하지 않습니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
 
 ## 작업 전에 읽을 문서
@@ -37,6 +38,7 @@
 | 수집·Slack 설정의 재배포·CI 인계 | [배포 인계](docs/development-planning/24-deployment-sync.md): 호스트 전용 수집 비밀 보존·운영 CI 필수 검사·불변 이미지/설정 복구·앱별 잠금·Slack 모드 고정 진입점과 실제/대역 검증 범위를 확인·변경할 때 읽습니다. 22/23 기록과 보안·설정·스크립트 규칙도 적용합니다. |
 | 제한 운영 AI·정상 Slack·모드 전환/복구 | [운영 AI](docs/development-planning/25-operational-ai.md): 고정 모델/비용·별도 비밀·승인 대기 구성만 활성화·명시 모드·이전 모드/불변 이미지 복구·검증과 실제 적용 범위를 확인·변경할 때 읽습니다. 14/15/16/23/24 기록과 보안·설정·스크립트 규칙도 적용합니다. |
 | 사람의 승인·반려·멱등 결정·V6 | [Task 5a](docs/development-planning/17-task-5a-decisions.md): 별도 운영자 역할/출처 범위·엄격 결정 입력·원본문 HMAC/키 회전·완료 replay·상태/액션/감사 원자 저장·보관/경합/권한 테스트를 확인·구현·검토할 때 읽습니다. 외부 실행기/Task 5b~5c와 구분하며 Java·JPA·SQL·DB 명명·보안·설정·SPEC/POLICY도 적용합니다. |
+| 승인된 GitHub 이슈 생성·불변 대상·실행 의도/복구·V7 | [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md): 새 v2 binding/해시·v1 실행 제외·영구 등록·승인 원자 인계·단일 허가/UTC 상한·UNKNOWN·안전 조회·마이그레이션/권한/테스트를 확인·구현·검토할 때 읽습니다. 15/17 기록·Java/JPA/SQL·DB 명명·보안·설정·SPEC/POLICY도 적용하며 실제 운영 활성화와 구분합니다. |
 | Entity·Repository·JPQL·영속성 테스트 | Java + [JPA](docs/development-planning/rules/jpaRules.md) + [SQL](docs/development-planning/rules/sqlRules.md) + [DB 명명](docs/development-planning/rules/databaseNamingRules.md). 실제 매핑·통합 테스트·Flyway 관리 명령은 [Task 2a 저장 구현](docs/development-planning/08-task-2a-persistence.md)도 읽습니다. |
 | DB 설계·직접 SQL·마이그레이션 | SQL + DB 명명. 실제 Mac mini DB 접근·적용·검증·변경/복구 시 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)도 읽습니다. |
 | 운영 DB·TLS·백업/복원 | [운영 DB 1단계](docs/development-planning/20-production-database.md): 전용 prod 자원·비밀/개인키·TLS·V1~V6·최소 권한·수동 dump·호스트 밖 복사·격리 복원과 실제 적용/미검증 범위를 확인합니다. SQL·DB 명명·보안·설정·스크립트 규칙과 07/08/19 기록도 함께 적용합니다. |

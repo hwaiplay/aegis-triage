@@ -11,6 +11,17 @@ public final class AnalysisFixtureCleanup {
     public static void forSource(JdbcTemplate jdbc, long sourceId) {
 
         jdbc.update("""
+                UPDATE TB_TRIAGE_EXECUTION_GATE gate JOIN CT_TRIAGE_ACTION_EXECUTION execution
+                ON execution.TRIAGE_ACTION_EXECUTION_SN=gate.ACTIVE_EXECUTION_SN
+                JOIN CT_TRIAGE_EVENT event ON event.TRIAGE_EVENT_SN=execution.TRIAGE_EVENT_SN
+                SET gate.ACTIVE_EXECUTION_SN=NULL, gate.LEASE_UNTIL_DT=NULL
+                WHERE event.TRIAGE_SOURCE_SN=?
+                """, sourceId);
+        jdbc.update("""
+                DELETE execution FROM CT_TRIAGE_ACTION_EXECUTION execution JOIN CT_TRIAGE_EVENT event
+                ON event.TRIAGE_EVENT_SN=execution.TRIAGE_EVENT_SN WHERE event.TRIAGE_SOURCE_SN=?
+                """, sourceId);
+        jdbc.update("""
                 DELETE history FROM TH_TRIAGE_EVENT_STATE history JOIN CT_TRIAGE_EVENT event
                 ON event.TRIAGE_EVENT_SN=history.TRIAGE_EVENT_SN
                 WHERE event.TRIAGE_SOURCE_SN=? AND history.TRIAGE_ACTION_DECISION_SN IS NOT NULL

@@ -144,7 +144,8 @@ class TriageEventService {
                 .orElseThrow(() -> new ApiFailure(ApiFailure.Reason.NOT_FOUND));
         var pending = approvals.views(List.of(eventId));
         return view(event, groupOf(event), analyses.results(List.of(eventId)).get(eventId),
-                pending.actions().get(eventId), pending.notifications().get(eventId));
+                pending.actions().get(eventId), pending.notifications().get(eventId), pending.executions().get(eventId),
+                snapshots.bindingRegistered());
     }
 
     @Transactional(readOnly = true)
@@ -162,13 +163,15 @@ class TriageEventService {
                     .collect(Collectors.toMap(TriageFingerprint::getId, Function.identity()));
         Map<Long, StoredAnalysis> results = analyses.results(page.stream().map(TriageEvent::getId).toList());
         var pending = approvals.views(page.stream().map(TriageEvent::getId).toList());
+        boolean bindingRegistered = snapshots.bindingRegistered();
         List<EventView> items = page.stream().map(event -> {
             TriageFingerprint group = event.getFingerprintId() == null ? null : groups.get(event.getFingerprintId());
             if (event.getFingerprintId() != null && group == null) {
                 throw new ApiFailure(ApiFailure.Reason.UNAVAILABLE);
             }
             return view(event, group, results.get(event.getId()), pending.actions().get(event.getId()),
-                    pending.notifications().get(event.getId()));
+                    pending.notifications().get(event.getId()), pending.executions().get(event.getId()),
+                    bindingRegistered);
         }).toList();
         return new EventPage(items, hasNext ? items.getLast().eventId() : null, hasNext);
     }
@@ -197,7 +200,8 @@ class TriageEventService {
     }
 
     private EventView view(TriageEvent event, TriageFingerprint group, StoredAnalysis analysis,
-            StoredAction action, StoredNotification notification) {
+            StoredAction action, StoredNotification notification,
+            io.aegistriage.triage.TriageExecutionPersistence.View execution, boolean bindingRegistered) {
 
         return new EventView(event.getId(), event.getSourceEventId(), event.getIdOrigin(), event.getStatus(),
                 event.getVersion(), event.getOccurredAt(), event.getReceivedAt(), retention(event, group),
@@ -205,14 +209,16 @@ class TriageEventService {
                 representative(event, group), group == null ? null : group.getOccurrenceCount(),
                 analysis == null ? null : new AnalysisView(analysis.id(), analysis.version(), analysis.kind(),
                         payloads.safeStored(analysis.resultJson()), analysis.reason(),
-                        payloads.safeStored(analysis.provenanceJson())), actionView(event, group, action),
+                        payloads.safeStored(analysis.provenanceJson())),
+                actionView(event, group, action, execution, bindingRegistered),
                 notification == null ? null : new NotificationView(notification.id(), notification.kind(),
                         notification.status(), notification.target(), notification.retainUntil(),
                         notification.attemptCount(), notification.errorCode(), notification.sentAt(),
                         notification.nextAttemptAt(), notification.version()));
     }
 
-    private ActionView actionView(TriageEvent event, TriageFingerprint group, StoredAction action) {
+    private ActionView actionView(TriageEvent event, TriageFingerprint group, StoredAction action,
+            io.aegistriage.triage.TriageExecutionPersistence.View execution, boolean bindingRegistered) {
 
         if (action == null) {
             return null;
@@ -227,9 +233,11 @@ class TriageEventService {
             blocked = "EVENT_EXPIRED";
         } else if (!aiSettings.snapshot().targets().contains(fixed.path("targetRef").stringValue())) {
             blocked = "TARGET_NOT_ALLOWED";
+        } else if (fixed.has("snapshotVersion") && !snapshots.executable(fixed, bindingRegistered)) {
+            blocked = "TARGET_BINDING_REVOKED";
         }
         return new ActionView(action.id(), action.version(), action.analysisId(), action.analysisVersion(),
-                fixed, action.hash(), action.executionStatus(), blocked, retention(event, group));
+                fixed, action.hash(), action.executionStatus(), blocked, retention(event, group), execution);
     }
 
     record Receipt(long eventId, String sourceEventId, EventIdOrigin eventIdOrigin, TriageStatus status,
@@ -247,7 +255,8 @@ class TriageEventService {
     }
 
     record ActionView(long actionId, long actionVersion, long analysisId, long analysisVersion,
-            JsonNode proposal, String actionHash, String executionStatus, String blockReason, Instant retainUntil) {
+            JsonNode proposal, String actionHash, String executionStatus, String blockReason, Instant retainUntil,
+            io.aegistriage.triage.TriageExecutionPersistence.View execution) {
     }
 
     record NotificationView(long notificationId, String kind, String status, String targetRef, Instant retainUntil,

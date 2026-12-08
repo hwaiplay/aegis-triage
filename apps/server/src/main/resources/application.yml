@@ -27,6 +27,17 @@ management:
         exclude: "*"
 
 aegis:
+  execution:
+    enabled: ${AEGIS_EXECUTION_ENABLED:false}
+    target-ref: ${AEGIS_EXECUTION_TARGET_REF:}
+    repository: ${AEGIS_GITHUB_REPOSITORY:}
+    repository-id: ${AEGIS_GITHUB_REPOSITORY_ID:0}
+    token: ${AEGIS_GITHUB_TOKEN:}
+    sources: ${AEGIS_EXECUTION_SOURCES:}
+    daily-limit: ${AEGIS_EXECUTION_DAILY_LIMIT:10}
+    connect-timeout: ${AEGIS_EXECUTION_CONNECT_TIMEOUT:3s}
+    request-timeout: ${AEGIS_EXECUTION_REQUEST_TIMEOUT:10s}
+    claim-lease: ${AEGIS_EXECUTION_CLAIM_LEASE:30s}
   decision:
     enabled: ${AEGIS_DECISION_ENABLED:false}
     operator-id: ${AEGIS_DECISION_OPERATOR_ID:operator}

@@ -12,7 +12,7 @@ import org.springframework.core.env.Environment;
 @Profile("db")
 @EnableConfigurationProperties({TriageApiSettings.class, TriageInputLimits.class,
         TriageFingerprintSettings.class, TriageAiSettings.class, TriageApprovalSettings.class,
-        TriageNotificationSettings.class, TriageDecisionSettings.class})
+        TriageNotificationSettings.class, TriageDecisionSettings.class, TriageExecutionSettings.class})
 class TriageApiConfiguration {
 
     @Bean

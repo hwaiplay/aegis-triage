@@ -126,13 +126,21 @@ public class TriageApprovalPersistence {
     public Views views(Collection<Long> eventIds) {
 
         if (eventIds.isEmpty()) {
-            return new Views(Map.of(), Map.of());
+            return new Views(Map.of(), Map.of(), Map.of());
         }
         Map<Long, StoredAction> actions = new HashMap<>();
-        for (TriageAction action : entityManager.createQuery("select action from TriageAction action "
-                + "where action.eventId in :ids", TriageAction.class).setParameter("ids", eventIds).getResultList()) {
+        Map<Long, TriageExecutionPersistence.View> executions = new HashMap<>();
+        for (Object[] row : entityManager.createQuery("select action, execution from TriageAction action "
+                + "left join TriageActionExecution execution on execution.actionId=action.id "
+                + "where action.eventId in :ids", Object[].class).setParameter("ids", eventIds).getResultList()) {
+            TriageAction action = (TriageAction) row[0];
             actions.put(action.eventId, new StoredAction(action.id, action.analysisId, action.analysisVersion,
                     action.snapshot, action.hash, action.executionStatus, action.version, action.retainUntil));
+            TriageActionExecution execution = (TriageActionExecution) row[1];
+            if (execution != null) {
+                executions.put(execution.eventId, new TriageExecutionPersistence.View(execution.id, execution.version,
+                        execution.status, execution.error, execution.issueNumber, execution.updatedAt, execution.runId));
+            }
         }
         Map<Long, StoredNotification> notifications = new HashMap<>();
         for (TriageNotification notification : entityManager.createQuery("select notification from TriageNotification "
@@ -142,7 +150,7 @@ public class TriageApprovalPersistence {
                     notification.target, notification.status, notification.retainUntil, notification.attemptCount,
                     notification.error, notification.sentAt, notification.nextAttempt, notification.version));
         }
-        return new Views(Map.copyOf(actions), Map.copyOf(notifications));
+        return new Views(Map.copyOf(actions), Map.copyOf(notifications), Map.copyOf(executions));
     }
 
     public record Candidate(long eventId, long analysisId, long analysisVersion,
@@ -160,6 +168,7 @@ public class TriageApprovalPersistence {
             int attemptCount, String errorCode, Instant sentAt, Instant nextAttemptAt, long version) {
     }
 
-    public record Views(Map<Long, StoredAction> actions, Map<Long, StoredNotification> notifications) {
+    public record Views(Map<Long, StoredAction> actions, Map<Long, StoredNotification> notifications,
+            Map<Long, TriageExecutionPersistence.View> executions) {
     }
 }

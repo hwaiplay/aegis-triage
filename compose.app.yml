@@ -12,6 +12,7 @@ services:
       AEGIS_APPROVAL_ENABLED: "false"
       AEGIS_NOTIFICATION_ENABLED: "false"
       AEGIS_DECISION_ENABLED: "false"
+      AEGIS_EXECUTION_ENABLED: "false"
     ports:
       - "127.0.0.1:18080:8080"
     networks:

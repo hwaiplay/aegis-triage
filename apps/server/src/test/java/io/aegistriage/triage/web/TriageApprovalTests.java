@@ -37,6 +37,66 @@ class TriageApprovalTests {
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Test
+    void newV2ProposalBindsTheRegistryButOriginalV1HashAndRejectionValidationRemainStable() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        var settings = GitHubIssuesTests.settings(false);
+        var binding = settings.binding();
+        when(registry.register("sample-tracker", binding.provider(), binding.destinationId(),
+                binding.registryRevision())).thenReturn(true);
+        when(registry.registered("sample-tracker", binding.provider(), binding.destinationId(),
+                binding.registryRevision())).thenReturn(true);
+        var bound = new TriageApprovalSnapshot(fingerprints, settings, registry);
+        var original = snapshots.prepare(candidate(1), "");
+        var fresh = bound.prepareNew(candidate(1), "");
+        assertThat(fresh.hash()).isNotEqualTo(original.hash());
+        var view = bound.safeView(fresh.snapshotJson(), fresh.hash(), "");
+        assertThat(view.path("snapshotVersion").asText()).isEqualTo("2");
+        assertThat(view.path("binding").path("destinationId").asText()).isEqualTo("sample/issues-test#123");
+        assertThat(bound.executable(view)).isTrue();
+        assertThat(bound.matches(candidate(1), fresh.snapshotJson(), fresh.hash(), "")).isTrue();
+        assertThat(bound.safeView(original.snapshotJson(), original.hash(), "")).isNotNull();
+        assertThat(bound.executable(bound.safeView(original.snapshotJson(), original.hash(), ""))).isFalse();
+        when(registry.registered("sample-tracker", binding.provider(), binding.destinationId(),
+                binding.registryRevision())).thenReturn(false);
+        assertThat(bound.executable(view)).isFalse();
+        assertThat(bound.matches(candidate(1), fresh.snapshotJson(), fresh.hash(), "")).isTrue();
+        assertThat(bound.prepare(candidate(1), "")).isEqualTo(original);
+    }
+
+    @Test
+    void remappedRegistryOrMentionPayloadCannotBecomeANewFixedV2Proposal() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        var settings = GitHubIssuesTests.settings(false);
+        var bound = new TriageApprovalSnapshot(fingerprints, settings, registry);
+        assertThatThrownBy(() -> bound.prepareNew(candidate(1), ""))
+                .isInstanceOf(TriageApprovalSnapshot.InvalidSnapshot.class);
+        when(registry.register(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        var valid = candidate(1);
+        var mention = new Candidate(1, 101, 1, valid.resultJson().replace("장애 검토", "hello @everyone"),
+                valid.contextJson(), valid.configJson());
+        assertThatThrownBy(() -> bound.prepareNew(mention, ""))
+                .isInstanceOf(TriageApprovalSnapshot.InvalidSnapshot.class);
+    }
+
+    @Test
+    void configuringANewExecutionTargetKeepsAnOlderAnalyzedTargetAsItsOriginalV1Proposal() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        var settings = new TriageExecutionSettings(false, "new-github-target", "sample/issues-test", 123, "",
+                Set.of(), 10, Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofSeconds(10));
+        var bound = new TriageApprovalSnapshot(fingerprints, settings, registry);
+        var original = snapshots.prepare(candidate(1), "");
+        var historical = bound.prepareNew(candidate(1), "");
+        assertThat(historical).isEqualTo(original);
+        assertThat(json.readTree(historical.snapshotJson()).has("snapshotVersion")).isFalse();
+        assertThat(bound.matches(candidate(1), historical.snapshotJson(), historical.hash(), "")).isTrue();
+        org.mockito.Mockito.verifyNoInteractions(registry);
+    }
+
+    @Test
     void freezesTheOriginalProposalWithoutAnAiKeyAndCanonicalizesMysqlKeyOrder() {
 
         var fixed = snapshots.prepare(candidate(1), "");

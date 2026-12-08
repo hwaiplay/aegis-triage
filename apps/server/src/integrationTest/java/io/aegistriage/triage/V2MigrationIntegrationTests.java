@@ -188,7 +188,7 @@ class V2MigrationIntegrationTests {
         assertThat(v5.migrate().migrationsExecuted).isZero();
         Map<String, Object> beforeV6 = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION");
         Flyway v6 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("6").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(v6.migrate().migrationsExecuted).isEqualTo(1);
         v6.validate();
         assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION")).isEqualTo(beforeV6);
@@ -201,6 +201,71 @@ class V2MigrationIntegrationTests {
                   AND TABLE_NAME <> 'flyway_schema_history'
                 """, Long.class)).isEqualTo(12);
         assertThat(v6.migrate().migrationsExecuted).isZero();
+
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_EVENT
+                    (TRIAGE_SOURCE_SN,SOURCE_EVENT_ID,EVENT_ID_ORIGIN_CD,EVENT_TYPE_CD,PAYLOAD_HASH_CN,
+                     PAYLOAD_HASH_VERSION_CD,OCCURRED_DT,SANITIZED_PAYLOAD_CN,TRUNCATED_YN,STATUS_CD,
+                     RETAIN_UNTIL_DT,VERSION_CNT,FRST_REGIST_DT,LAST_UPDT_DT)
+                SELECT TRIAGE_SOURCE_SN,'v6-approved','SOURCE','UNHANDLED_EXCEPTION',PAYLOAD_HASH_CN,
+                       PAYLOAD_HASH_VERSION_CD,OCCURRED_DT,SANITIZED_PAYLOAD_CN,'N','APPROVED',
+                       RETAIN_UNTIL_DT,3,FRST_REGIST_DT,LAST_UPDT_DT FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN=?
+                """, event);
+        long approvedEvent = jdbc.queryForObject("SELECT TRIAGE_EVENT_SN FROM CT_TRIAGE_EVENT "
+                + "WHERE SOURCE_EVENT_ID='v6-approved'", Long.class);
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_ANALYSIS_JOB
+                    (TRIAGE_EVENT_SN,STATUS_CD,RETAIN_UNTIL_DT,FRST_REGIST_DT,LAST_UPDT_DT)
+                VALUES (?,'COMPLETED',TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """, approvedEvent);
+        long approvedJob = jdbc.queryForObject("SELECT TRIAGE_ANALYSIS_JOB_SN FROM CT_TRIAGE_ANALYSIS_JOB "
+                + "WHERE TRIAGE_EVENT_SN=?", Long.class, approvedEvent);
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_ANALYSIS (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_JOB_SN,KIND_CD,RESULT_CN,
+                    PROVENANCE_CN,ANALYSIS_VERSION_CNT,RETAIN_UNTIL_DT,FRST_REGIST_DT)
+                VALUES (?,?,'AI','{}','{}',1,TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6))
+                """, approvedEvent, approvedJob);
+        long approvedAnalysis = jdbc.queryForObject("SELECT TRIAGE_ANALYSIS_SN FROM CT_TRIAGE_ANALYSIS "
+                + "WHERE TRIAGE_EVENT_SN=?", Long.class, approvedEvent);
+        String oldSnapshot = "{\"type\":\"CREATE_ISSUE\",\"targetRef\":\"legacy-target\","
+                + "\"parameters\":{\"title\":\"이전 제안\",\"description\":\"이전 고정본 보존\"}}";
+        jdbc.update("""
+                INSERT INTO CT_TRIAGE_ACTION (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_SN,ANALYSIS_VERSION_CNT,ACTION_TYPE_CD,
+                    ACTION_SNAPSHOT_CN,ACTION_HASH_CN,EXECUTION_STATUS_CD,VERSION_CNT,RETAIN_UNTIL_DT,
+                    FRST_REGIST_DT,LAST_UPDT_DT)
+                VALUES (?,?,1,'CREATE_ISSUE',?,SHA2(?,256),'WAITING',1,
+                    TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """, approvedEvent, approvedAnalysis, oldSnapshot, oldSnapshot);
+        long oldAction = jdbc.queryForObject("SELECT TRIAGE_ACTION_SN FROM CT_TRIAGE_ACTION", Long.class);
+        jdbc.update("""
+                INSERT INTO TH_TRIAGE_ACTION_DECISION (TRIAGE_EVENT_SN,TRIAGE_ANALYSIS_SN,ANALYSIS_VERSION_CNT,
+                    TRIAGE_ACTION_SN,ACTOR_ID,DECISION_CD,ACTION_HASH_CN,IDEMPOTENCY_KEY_HASH_CN,REQUEST_HASH_CN,
+                    REQUEST_HASH_VERSION_CD,REASON_CN,EVENT_VERSION_CNT,ACTION_VERSION_CNT,EXECUTION_STATUS_CD,
+                    RETAIN_UNTIL_DT,FRST_REGIST_DT)
+                VALUES (?,?,1,?,'legacy-operator','APPROVED',SHA2(?,256),REPEAT('a',64),REPEAT('b',64),
+                    'decision1_k1','이전 승인 보존',3,1,'WAITING',TIMESTAMPADD(DAY,30,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6))
+                """, approvedEvent, approvedAnalysis, oldAction, oldSnapshot);
+        Map<String, Object> legacyAction = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ACTION");
+        Map<String, Object> legacyDecision = jdbc.queryForMap("SELECT * FROM TH_TRIAGE_ACTION_DECISION");
+        Flyway v7 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v7.migrate().migrationsExecuted).isEqualTo(1);
+        v7.validate();
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION")).isEqualTo(beforeV6);
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ANALYSIS WHERE TRIAGE_ANALYSIS_SN=?", analysis))
+                .isEqualTo(previousAnalysis);
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ACTION")).isEqualTo(legacyAction);
+        assertThat(jdbc.queryForMap("SELECT * FROM TH_TRIAGE_ACTION_DECISION")).isEqualTo(legacyDecision);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ACTION_EXECUTION", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TM_TRIAGE_ACTION_TARGET", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT PERMIT_CNT FROM TB_TRIAGE_EXECUTION_GATE", Integer.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history ORDER BY installed_rank", String.class))
+                .containsExactly("1", "2", "3", "4", "5", "6", "7");
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA=DATABASE()
+                  AND TABLE_NAME <> 'flyway_schema_history'
+                """, Long.class)).isEqualTo(15);
+        assertThat(v7.migrate().migrationsExecuted).isZero();
 
 
     }

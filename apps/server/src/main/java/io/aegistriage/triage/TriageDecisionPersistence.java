@@ -159,6 +159,22 @@ public class TriageDecisionPersistence {
         decision.retainUntil = retain;
         decision.decidedAt = now;
         entityManager.persist(decision);
+        if (approved && "2".equals(tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(action.snapshot).path("snapshotVersion").asText())) {
+            TriageActionExecution execution = new TriageActionExecution();
+            execution.actionId = action.id;
+            execution.eventId = event.getId();
+            execution.analysisId = analysis.id;
+            execution.analysisVersion = analysis.analysisVersion;
+            execution.actionHash = action.hash;
+            execution.decisionId = decision.id;
+            execution.decision = "APPROVED";
+            execution.status = "WAITING";
+            execution.retainUntil = retain;
+            execution.createdAt = now;
+            execution.updatedAt = now;
+            entityManager.persist(execution);
+        }
         entityManager.persist(TriageEventState.decided(event, decision.id, authority.actorId(), now));
         entityManager.flush();
         return receipt(decision, false);

@@ -42,6 +42,33 @@ class TriageNotificationTests {
     private final TriageNotificationRenderer renderer = new TriageNotificationRenderer(snapshots, ai, settings);
 
     @Test
+    void v2FixedProposalRendersBeforeAndAfterExecutionWithoutChangingItsHashOrExposingBindingDetails() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        when(registry.register(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        var execution = GitHubIssuesTests.settings(false);
+        var bound = new TriageApprovalSnapshot(fingerprints, execution, registry);
+        Message before = claim(false, "정상 분석", "확인이 필요한 가설").message();
+        var candidate = new io.aegistriage.triage.TriageApprovalPersistence.Candidate(1, before.analysisId(),
+                before.analysisVersion(), before.resultJson(), before.contextJson(), before.configJson());
+        var fixed = bound.prepareNew(candidate, "");
+        var v2Renderer = new TriageNotificationRenderer(bound, ai, settings);
+        for (String status : List.of("PENDING_APPROVAL", "APPROVED")) {
+            Message message = new Message(before.kind(), before.service(), before.environment(), status,
+                    status.equals("APPROVED") ? 3 : 2, before.occurredAt(), before.occurrenceCount(),
+                    before.analysisId(), before.analysisVersion(), before.resultJson(), before.reasonCode(),
+                    before.contextJson(), before.configJson(), before.actionId(), status.equals("APPROVED") ? 3L : 0L,
+                    fixed.snapshotJson(), fixed.hash());
+            String payload = v2Renderer.render(new Claim(1, 1, "execution", 0, NOW.plusSeconds(30), 0, message));
+            assertThat(payload).contains(status, "고정 액션: 300", "HIGH", "0.75")
+                    .doesNotContain("synthetic-github-only-token", "sample/issues-test", "registryRevision", "binding");
+            assertThat(bound.safeView(fixed.snapshotJson(), fixed.hash(), "")).isNotNull();
+        }
+        assertThat(fixed.hash()).isEqualTo(TriageApiSettings.sha256(fixed.snapshotJson()));
+    }
+
+    @Test
     void normalMessageIncludesOnlyBoundedSafeSummaryAndIdentifiersInPlainText() {
 
         Claim claim = claim(false, "요약 <@U123> @channel https://untrusted.example/path user@example.com "

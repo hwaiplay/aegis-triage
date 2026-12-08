@@ -54,12 +54,11 @@ final class TriageNotificationRenderer {
             text.append("폴백 사유: ").append(safe(reason(message.reasonCode()), 64)).append('\n');
             text.append("승인 대상 액션: 없음 | 자동 후속 실행: 없음\n");
         } else {
-            var fixed = snapshots.prepare(new Candidate(claim.eventId(), message.analysisId(),
-                    message.analysisVersion(), message.resultJson(), message.contextJson(), message.configJson()),
-                    ai.apiKey());
             JsonNode action = snapshots.safeView(message.actionJson(), message.actionHash(), ai.apiKey());
             if (action == null || message.actionId() == null
-                    || !fixed.hash().equals(message.actionHash())) {
+                    || !snapshots.matches(new Candidate(claim.eventId(), message.analysisId(),
+                        message.analysisVersion(), message.resultJson(), message.contextJson(), message.configJson()),
+                        message.actionJson(), message.actionHash(), ai.apiKey())) {
                 throw new InvalidMessage();
             }
             JsonNode result = json.readTree(message.resultJson());

@@ -5,6 +5,8 @@ import io.aegistriage.triage.TriageApprovalPersistence.Proposal;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
+import io.aegistriage.triage.TriageExecutionPersistence;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.StreamReadConstraints;
@@ -28,10 +30,93 @@ final class TriageApprovalSnapshot {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(tools.jackson.databind.cfg.JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
     private final TriageEvidence evidence;
+    private final TriageExecutionSettings execution;
+    private final TriageExecutionPersistence registry;
 
     TriageApprovalSnapshot(FingerprintV1 fingerprints) {
 
+        this(fingerprints, null, null);
+    }
+
+    @Autowired
+    TriageApprovalSnapshot(FingerprintV1 fingerprints, TriageExecutionSettings execution,
+            TriageExecutionPersistence registry) {
+
         evidence = new TriageEvidence(fingerprints);
+        this.execution = execution;
+        this.registry = registry;
+    }
+
+    Proposal prepareNew(Candidate candidate, String knownKey) {
+
+        Proposal original = prepare(candidate, knownKey);
+        if (execution == null || !execution.configured()) {
+            return original;
+        }
+        JsonNode action = read(original.snapshotJson(), 16384);
+        var binding = execution.binding();
+        if (!execution.targetRef().equals(action.path("targetRef").stringValue())) {
+            return original;
+        }
+        if (!registry.register(execution.targetRef(), binding.provider(), binding.destinationId(),
+                    binding.registryRevision())) {
+            throw new InvalidSnapshot();
+        }
+        ObjectNode bound = (ObjectNode) action;
+        if (!GitHubIssues.safeText(bound.path("parameters").path("title").asText(), 256, execution.token())
+                || !GitHubIssues.safeText(bound.path("parameters").path("description").asText(),
+                    2048, execution.token())) {
+            throw new InvalidSnapshot();
+        }
+        bound.put("snapshotVersion", "2");
+        bound.putObject("binding").put("provider", binding.provider()).put("destinationId", binding.destinationId())
+                .put("registryRevision", binding.registryRevision());
+        String fixed = canonical(bound);
+        if (!new SensitiveDataMasker().mask(fixed, execution.token()).equals(fixed)) {
+            throw new InvalidSnapshot();
+        }
+        return new Proposal(fixed, TriageApiSettings.sha256(fixed));
+    }
+
+    boolean matches(Candidate candidate, String snapshot, String hash, String key) {
+
+        JsonNode action = safeView(snapshot, hash, key);
+        if (action == null) {
+            return false;
+        }
+        ObjectNode logical = ((ObjectNode) action).deepCopy();
+        logical.remove("snapshotVersion");
+        logical.remove("binding");
+        return prepare(candidate, key).hash().equals(TriageApiSettings.sha256(canonical(logical)));
+    }
+
+    boolean executable(JsonNode action) {
+
+        return executable(action, bindingRegistered());
+    }
+
+    boolean bindingRegistered() {
+
+        if (execution == null || !execution.configured()) {
+            return false;
+        }
+        var binding = execution.binding();
+        return registry.registered(execution.targetRef(), binding.provider(), binding.destinationId(),
+                binding.registryRevision());
+    }
+
+    boolean executable(JsonNode action, boolean registered) {
+
+        if (execution == null || !execution.configured() || action == null
+                || !"2".equals(action.path("snapshotVersion").asText())
+                || !execution.targetRef().equals(action.path("targetRef").asText())) {
+            return false;
+        }
+        var binding = execution.binding();
+        JsonNode stored = action.path("binding");
+        return binding.provider().equals(stored.path("provider").asText())
+                && binding.destinationId().equals(stored.path("destinationId").asText())
+                && binding.registryRevision().equals(stored.path("registryRevision").asText()) && registered;
     }
 
     Proposal prepare(Candidate candidate, String knownKey) {
@@ -75,6 +160,9 @@ final class TriageApprovalSnapshot {
             JsonNode parsed = read(snapshot, 16384);
             String canonical = canonical(parsed);
             JsonNode masked = new SensitiveDataMasker().maskTree(parsed, knownKey);
+            if (execution != null) {
+                masked = new SensitiveDataMasker().maskTree(masked, execution.token());
+            }
             return parsed.equals(masked) && TriageApiSettings.sha256(canonical).equals(hash) ? masked : null;
         } catch (RuntimeException exception) {
             return null;
@@ -83,7 +171,9 @@ final class TriageApprovalSnapshot {
 
     private String canonical(JsonNode action) {
 
-        if (!fields(action, Set.of("type", "targetRef", "parameters"))
+        boolean bound = action.has("snapshotVersion");
+        if (!(bound ? fields(action, Set.of("type", "targetRef", "parameters", "snapshotVersion", "binding"))
+                : fields(action, Set.of("type", "targetRef", "parameters")))
                 || !action.path("type").isTextual() || !action.path("type").stringValue().equals("CREATE_ISSUE")
                 || !action.path("targetRef").isTextual()
                 || !action.path("targetRef").stringValue().matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) {
@@ -98,6 +188,23 @@ final class TriageApprovalSnapshot {
                 .put("targetRef", action.get("targetRef").stringValue());
         fixed.putObject("parameters").put("title", parameters.get("title").stringValue())
                 .put("description", parameters.get("description").stringValue());
+        if (bound) {
+            JsonNode binding = action.get("binding");
+            if (!action.path("snapshotVersion").isTextual() || !"2".equals(action.path("snapshotVersion").asText())
+                    || !fields(binding, Set.of("provider", "destinationId", "registryRevision"))
+                    || !"github".equals(binding.path("provider").asText())
+                    || !binding.path("destinationId").isTextual()
+                    || !binding.path("destinationId").asText().matches(
+                        "[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}#[1-9][0-9]{0,18}")
+                    || !binding.path("registryRevision").isTextual()
+                    || !binding.path("registryRevision").asText().matches("[a-f0-9]{64}")) {
+                throw new InvalidSnapshot();
+            }
+            fixed.put("snapshotVersion", "2");
+            fixed.putObject("binding").put("provider", "github")
+                    .put("destinationId", binding.path("destinationId").asText())
+                    .put("registryRevision", binding.path("registryRevision").asText());
+        }
         return json.writeValueAsString(fixed);
     }
 
