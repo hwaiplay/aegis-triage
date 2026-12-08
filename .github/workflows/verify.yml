@@ -47,6 +47,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify deployment recovery boundaries
+        run: |
+          bash -n deploy/deploy-slack.sh
+          python3 deploy/test-deploy-slack.py
+
       - name: Record verification revision
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

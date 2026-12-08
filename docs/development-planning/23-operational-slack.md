@@ -2,6 +2,8 @@
 
 기준일: 2026년 12월 8일 KST. 사다리 운영 오류를 유료 AI 호출 없이 Slack으로 알리는 명시적 폴백 모드를 배포했습니다. 기존 합성 대기 대표 2개와 실제 사다리 수집기로 보낸 새 합성 대표 1개를 채널에서 확인했습니다. 같은 오류의 새 발생은 횟수만 집계하고 추가 알림을 만들지 않았으며, 이지스만 재시작한 뒤에도 완료 알림을 재발송하지 않았습니다. 검증용 합성 오류와 자연 발생한 운영 장애는 구분합니다.
 
+후속 재배포는 [24 배포 인계](24-deployment-sync.md)의 Slack 모드 고정 진입점과 불변 이미지/설정 복구를 사용합니다. 아래의 수동 명령과 CI 미통합 표기는 최초 활성화 단계의 기록이며 원격 CI 실행이나 신규 배포 증거로 확대하지 않습니다.
+
 ## 처리와 통제
 
 `사다리 오류 → 인증/마스킹/멱등성/600초 중복 판정 → RECEIVED 대표 작업 → AI_DISABLED 폴백 → Slack 알림`을 사용합니다. 분석 작업의 기존 선점·출처·보관 기한·실행 UUID/버전 fencing을 유지하고, 시도/비용 예약과 컨텍스트 토큰 계산·LLM 생성 전에 안전한 폴백을 확정합니다. 신규 대표는 `FALLBACK_COMPLETED`, 액션은 없음이며 분석 결과·상태 이력·알림 의도를 기존 트랜잭션에서 함께 저장합니다. 저장 실패를 성공으로 표시하지 않습니다.
@@ -31,8 +33,8 @@ Slack 전달은 [Task 4b](16-task-4b-slack.md)의 전역 동시 1개·최소 간
 Mac mini의 이지스 실행 루트에서 검증한 이미지 ID를 `.env.app`에 고정한 뒤 다음 형태로 적용합니다.
 
 ```sh
-docker compose --env-file .env.app -f compose.app.yml -f slack-alerts.compose.yml config --quiet
-docker compose --env-file .env.app -f compose.app.yml -f slack-alerts.compose.yml \
+docker compose --env-file .env.app -f compose.app.yml -f compose.slack-alerts.yml config --quiet
+docker compose --env-file .env.app -f compose.app.yml -f compose.slack-alerts.yml \
   up -d --no-build --pull never --wait --wait-timeout 120 app
 ```
 

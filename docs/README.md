@@ -10,6 +10,7 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [앱 실제 배포](development-planning/21-app-deployment.md): loopback 앱 적용·기능 4개 off·격리 양성 HTTP·앱 재시작·운영 DB/기존 서비스 보존과 실제 검증 상태
 - [사다리 운영 수집 연결](development-planning/22-sadari-live-intake.md): 전용 출처/키·129개 허용 라우트·비공개 HTTPS·기존 WAR 보존·수동 배포/복구와 실제 검증 범위
 - [운영 Slack 알림](development-planning/23-operational-slack.md): 유료 호출 없는 명시적 폴백·기존 백로그·전용 Slack override·실제 전달/복구 검증
+- [수집·Slack 배포 인계](development-planning/24-deployment-sync.md): 수집 비밀의 CI 전달·불변 이미지/설정 복구·잠금·Slack 모드 고정 수동 진입점과 검증 범위
 - [개발 문서](development-planning/README.md): 기술 스택, 코딩 규칙, 보안 경계, AI 개발 방법
 - [Task 2b 접수/조회 구현](development-planning/09-task-2b-intake.md): 인증 설정·마스킹/입력 한도·실제 HTTP/MySQL 검증
 - [Task 2c 지문/쿨다운 구현](development-planning/10-task-2c-fingerprint.md): fp1·V2·600초/횟수·그룹 보관·검증 결과

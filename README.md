@@ -481,7 +481,8 @@ flowchart LR
 | [앱 배포 준비](docs/development-planning/19-app-deployment.md) | Java 21 이미지·prod/TLS·전용 Compose·health·운영 DB 준비/시작/복구와 검증 범위 |
 | [운영 DB 1단계](docs/development-planning/20-production-database.md) | 운영 전용 MySQL·V1~V6·TLS·최소 권한·수동 백업/호스트 밖 복사/격리 복원의 준비와 실제 적용 상태 |
 | [앱 실제 배포](docs/development-planning/21-app-deployment.md) | 최종 ARM64 이미지·loopback 앱 적용·기능 4개 off·격리 양성 HTTP·앱만 재시작·기존 자원 보존과 실제 검증 상태 |
-| [사다리 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md) | 전용 키·동일 라우트·Tailnet HTTPS·기존 WAR 보존·수동 배포/복구·CI 미통합과 실제 검증 범위 |
+| [사다리 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md) | 전용 키·동일 라우트·Tailnet HTTPS·기존 WAR 보존·수동 배포/복구와 실제 검증 범위 |
+| [운영 Slack](docs/development-planning/23-operational-slack.md) / [배포 인계](docs/development-planning/24-deployment-sync.md) | 현재 무료 폴백·실제 Slack 전달 / 재배포 때 수집·알림 유지, 불변 이미지/설정 복구와 CI 적용 범위 |
 | [Task 2a](docs/development-planning/08-task-2a-persistence.md) / [2b](docs/development-planning/09-task-2b-intake.md) / [2c](docs/development-planning/10-task-2c-fingerprint.md) / [3a](docs/development-planning/11-task-3a-context.md) / [3b](docs/development-planning/13-task-3b-output.md) | 저장·입력·중복·분석 근거·출력/폴백의 설계와 검증 기록 |
 | [보안 정책](SECURITY.md) | 검토 범위·필수 보안 속성·운영 전 확인 |
 | [전체 문서 안내](docs/README.md) | 기획·개발·운영 문서 진입점 |
