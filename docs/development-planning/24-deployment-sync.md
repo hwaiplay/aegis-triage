@@ -1,6 +1,6 @@
 # 오류 수집·Slack 설정의 배포 인계
 
-기준일: 2026년 12월 8일 KST. 사다리의 기존 WAR 아티팩트 재사용 빌드 개선을 보존하면서 호스트 수집 설정을 전달하는 CI 파일과 이지스의 무료 폴백·Slack 설정을 유지하는 수동 배포 진입점을 추가했습니다. 같은 운영 이미지의 재배포·제한된 명령 실패 복구를 확인하고 호스트에 두 진입점을 설치했습니다. 애플리케이션 코드·DB 스키마·수집 범위·키와 유료 AI/승인/외부 실행 정책은 변경하지 않았습니다. 원격 CI 실행과 새 CI 이미지의 운영 검증은 아직 완료하지 않았습니다.
+기준일: 2026년 12월 8일 KST. 사다리의 기존 WAR 아티팩트 재사용 빌드 개선을 보존하면서 호스트 수집 설정을 전달하는 CI 파일과 이지스의 무료 폴백·Slack 설정을 유지하는 수동 배포 진입점을 추가했습니다. 같은 이미지의 재배포·제한된 명령 실패 복구를 먼저 확인한 뒤 두 저장소에 커밋·push했습니다. 이지스의 원격 검증 CI와 사다리의 실제 WAR 빌드·이미지 게시·운영 배포가 성공했으며, 독립 검증으로 아티팩트와 새 ARM64 실행 환경을 대조했습니다. 애플리케이션 소스·DB 스키마·수집 범위·키와 유료 AI/승인/외부 실행 정책은 변경하지 않았습니다. 단계별 증거와 미실행 범위는 아래에서 구분합니다.
 
 ## 배포 계약
 
@@ -61,7 +61,7 @@ Mac mini의 Bash 3.2.57·Python 3.9.6에서 두 테스트를 직접 실행해 **
 
 최초 Mac 네이티브 실행에서는 임시 경로 `/var`가 실제 `/private/var`를 가리켜 fixture가 운영 경로 검사를 통과하지 못했습니다. 두 fixture의 임시 루트만 `.resolve()`로 정규화하고 공백 경로에서도 같은 기대값으로 재실행했습니다. 운영 스크립트의 물리 경로 검사는 완화하지 않았습니다. 독립 검토에서는 새 워크플로 단계 삽입으로 체크아웃의 `with`가 `run` 단계에 붙은 문제도 발견했습니다. `persist-credentials: false`를 체크아웃 바로 아래로 복구한 뒤 두 워크플로의 30개 단계에서 `uses/run` 구분·`with` 위치·체크아웃 인증정보 비저장을 다시 확인했습니다. 독립 검증은 Bash 블록 16개와 공식 액션 입력도 대조했습니다. 이전 실패와 최종 성공 증거를 구분해 보관합니다.
 
-## 같은 이미지의 운영 재배포·복구 기록
+## CI 반영 전 같은 이미지의 운영 재배포·복구 기록
 
 독립 검증의 배포 전 gate는 아래 5개 런타임 파일의 fingerprint `6ad2d314f766a029d05be6dce9534c2a4ad2ef7223b2f29ae5eb9f26cdb5f208`와 기존 호환 이미지에 한정해 승인했습니다. 이후 진행 담당이 사다리·이지스 각각 정상 적용과 복구를 실행했습니다. 이 승인을 새 CI 빌드 이미지나 원격 CI 성공으로 확대하지 않습니다.
 
@@ -90,6 +90,25 @@ Mac mini의 Bash 3.2.57·Python 3.9.6에서 두 테스트를 직접 실행해 **
 
 마지막으로 호스트의 이지스 `deploy-slack.sh`와 사다리 `scripts/deploy-app.sh`를 검증본과 일치하게 설치했습니다. 백업 디렉터리 0700·파일 0600을 확인했으며 소유한 잠금·일회용 bundle·실패 주입 wrapper를 제거했습니다. 운영 앱·비밀·이전 복구 자원은 유지했습니다.
 
-진행 담당의 증거는 Git 제외 `build/verification/deployment-sync/`의 `native-tests.json/log`, `staged-files.json`, 네 `live-*-checks.json`, `production-final.json`, `installed-entrypoints.log`, `slack-after.json`입니다. 독립 자료는 `build/verification/deployment-sync-review/`의 `compose-qa.json`, `workflow-checks.json`, `predeploy-gate.json` 등에 남깁니다. 배포 후 독립 검증자는 읽기 전용 검사 12개로 전체 13개 데이터/DDL·같은 이미지/JAR/WAR·기존 HTTP·인증/관리 경계·전용 키/비밀·환경/격리·기능 플래그·완료 알림·다른 서비스·진입점/백업/잠금 정리를 재확인했습니다. `post-live-checks.json`의 `APPROVE`는 같은 이미지의 운영 적용/복구와 그 후속 조건에 한정하며 원격 CI와 새 CI 이미지는 여전히 검증 대기입니다.
+진행 담당의 증거는 Git 제외 `build/verification/deployment-sync/`의 `native-tests.json/log`, `staged-files.json`, 네 `live-*-checks.json`, `production-final.json`, `installed-entrypoints.log`, `slack-after.json`입니다. 독립 자료는 `build/verification/deployment-sync-review/`의 `compose-qa.json`, `workflow-checks.json`, `predeploy-gate.json` 등에 남깁니다. 배포 후 독립 검증자는 읽기 전용 검사 12개로 전체 13개 데이터/DDL·같은 이미지/JAR/WAR·기존 HTTP·인증/관리 경계·전용 키/비밀·환경/격리·기능 플래그·완료 알림·다른 서비스·진입점/백업/잠금 정리를 재확인했습니다. `post-live-checks.json`의 `APPROVE`는 같은 이미지의 운영 적용/복구와 그 후속 조건에 한정합니다. 이 시점에 대기했던 원격 CI·새 CI 이미지 검증은 다음 실행 기록에서 별도로 확정합니다.
 
-GitHub 원격 CI·GHCR 게시·master push와 새 CI 이미지의 운영 검증은 아직 수행 결과로 확정하지 않았습니다. 새 유료 AI·외부 실행·공개 ingress·전체 화면·장기 가용성 검증도 포함하지 않습니다.
+## 실제 원격 CI와 새 사다리 이미지 검증
+
+아래 소스 커밋을 원격에 push한 뒤 실제 실행·로그·다운로드한 아티팩트를 별도 관찰자가 확인했습니다. 워크플로 파일의 정적 검사나 앞선 수동 재배포 결과를 원격 실행으로 대신하지 않습니다.
+
+| 저장소·실제 실행 | 확정한 결과 |
+| --- | --- |
+| 이지스 `main`·`1ce8b12010d7c3327a6053d867c36604e5b486cc`·[검증 실행 #10](https://github.com/hwaiplay/aegis-triage/actions/runs/47986039303) | 배포 대역 9개 시나리오·기본 테스트 144개/20 suite·실제 MySQL 통합 90개/7 suite·build/migrate/validate 성공. 실패/오류/건너뜀 0. 검증 아티팩트 ID `16134283157`를 내려받아 XML/실행 SHA 대조 |
+| 사다리 `master`·`03288be304c8dca48744f54ecd18e1c984aa971f`·[CI/CD 실행 #49](https://github.com/hwaiplay/sadari/actions/runs/47986045912) | 배포 대역 13개 시나리오·프런트엔드와 `bootWar -x test` 빌드·WAR 전달·두 아키텍처 이미지 게시·운영 배포 모두 성공. `-x test`이므로 전체 Java 애플리케이션 회귀 테스트 통과로 보고하지 않음 |
+
+사다리의 검증 WAR 아티팩트 ID는 `16133749487`이며 게시 작업이 같은 ID를 내려받고 `digest-mismatch: error`로 확인했습니다. 다운로드한 ZIP digest `dd4282dcbff81844466ead6af6787c590adfd6d2e560cc4a0373f7dae6618d20`과 그 안의 **WAR 파일** SHA-256 `7db078bbaa29038f45b630a44bacb7f9a16e7ce9636a3244b3e05c72b4b13ae4`는 서로 다른 대상을 식별합니다. WAR 크기는 122,606,600바이트입니다. `ci-runtime`은 이 같은 WAR를 linux/amd64·linux/arm64 이미지에 복사했고 Docker 안에서 npm/Gradle을 다시 실행하지 않았습니다.
+
+실제 사다리 ARM64 컨테이너는 revision `03288be304c8dca48744f54ecd18e1c984aa971f`, image ID `sha256:8e2f863d1cdc1cec9dc6d5fdf45f2bc2d817e08bf65dcb36ca398f12eaff3b14`로 실행 중이며 GHCR index digest도 같은 값으로 기록됐습니다. 컨테이너 `cbaa7b001bcd7f54e3a7110e6772cdd6f1aac41d568e3e9f77cc605c0f54770b`의 WAR hash는 위 CI 아티팩트와 같고 재시작 횟수는 확인 시점 0입니다. 루트 HTTP 응답 본문도 검증 WAR의 정적 index와 바이트가 같았습니다. 앞선 수동 배포의 `b63a...` 이미지는 이 새 CI 배포로 대체됐습니다. 두 아키텍처 게시는 확인했지만 실제 실행 검증은 ARM64에 한정합니다.
+
+기존 Dockerfile의 가변 `eclipse-temurin:17-jre`가 이번 빌드에서 Java **17.0.21.1, 2026-11-17** 패치로 해석됐습니다. 이전 실행 이미지와 JRE 패치·기반 이미지가 달라졌으므로 전체 환경 hash가 원문 그대로 같거나 런타임 의존성 변경이 없었다고 기록하지 않습니다. 이미지 참조와 `JAVA_VERSION`만 정규화한 업무 환경 hash, 포트·마운트·격리 설정을 대조해 보존을 확인했습니다. 애플리케이션 Java 소스·DB 스키마 변경과 기반 이미지 패치 변경을 구분합니다.
+
+이지스는 검증 전용 CI만 실행했으며 이미지 게시/CD는 추가하지 않았습니다. 운영 이지스 image ID `5ee5c34e...`와 JAR SHA-256 `7b27c34a...`는 앞선 운영 Slack 배포본을 유지했습니다. 유료 AI·승인/결정·외부 실행은 계속 꺼져 있고 무료 폴백·Slack 모드를 유지합니다.
+
+새 CI 배포 뒤 진행 담당과 독립 검증자는 운영 DB 13개 데이터/DDL 항목·기존 완료 알림 3개·AI 시도/액션/결정/사용량 0·대상 외 서비스 4개·출처/키/라우트·보호 파일·격리·기존 HTTP·인증/관리 경계를 재확인했습니다. 독립 후속 읽기 검사 11개는 `APPROVE`입니다. 원격 실행/아티팩트 관찰의 `APPROVE`와 실제 새 ARM64 런타임의 `APPROVE`는 별도 판정입니다.
+
+실행·아티팩트 증거는 `build/verification/deployment-sync-ci/result.json`, `aegis-test-counts.json`, `sadari-artifact-hashes.json`과 내려받은 WAR에, 독립 운영 판정은 `build/verification/deployment-sync-review/post-ci-checks.json`에 남깁니다. 이 새 CI 이미지에서 추가 웹훅/canary·Slack 전송을 수행하지 않았습니다. 기존 알림 3건은 앞선 실제 전달 증거이며 새 이미지의 종단 전송 검사로 세지 않습니다. 전체 사용자 화면·AMD64 런타임·장기 가용성/재해복구·새 유료 AI·외부 실행은 미실행입니다.
