@@ -26,5 +26,6 @@
 | [22 사다리 운영 수집 연결](22-sadari-live-intake.md) | 전용 출처/키·동일 라우트·Tailnet HTTPS·기존 WAR 보존/수동 override·실제 검증과 복구/CI 한계 |
 | [23 무료 폴백과 운영 Slack](23-operational-slack.md) | 명시적 무료 폴백·유료 AI와 상호 배제·예약/외부 호출 0·기존 백로그·Slack 활성화/전달/복구 검증 |
 | [24 오류 수집·Slack 배포 인계](24-deployment-sync.md) | 호스트 수집 비밀의 CI 전달·불변 이미지/설정 복구·잠금·Slack 모드 고정 진입점과 검증 범위 |
+| [25 제한 운영 AI·정상 Slack](25-operational-ai.md) | 고정 모델/비용·별도 키·승인 대기 구성·명시 모드 전환/복구의 준비와 실제 적용 범위 |
 
 세부 규칙은 [rules](02-coding-rules.md#영역별-규칙)에 있습니다. 제품 요구사항이 확정되면 별도 문서로 연결하며 이 문서가 제품 동작을 임의로 정하지 않습니다.

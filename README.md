@@ -12,9 +12,9 @@
 
 첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 사다리 운영 수집의 실제 연결 범위는 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 외부 실행·공개 경로는 후속 범위입니다.
 
-사다리 익명 HTTP 장애 송신 코드의 기본 비활성을 유지하고, 운영 앱에서는 전용 출처/키와 비공개 Tailnet HTTPS로 수집을 활성화했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 동일 허용 라우트·기존 화면 보존·수동 배포와 합성 접수/재전송/중복·독립 검증, CI 미통합 한계는 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)에 기록합니다.
+사다리 익명 HTTP 장애 송신 코드의 기본 비활성을 유지하고, 운영 앱에서는 전용 출처/키와 비공개 Tailnet HTTPS로 수집을 활성화했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 동일 허용 라우트·기존 화면 보존·최초 수동 배포·합성 접수/재전송/중복은 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md), 이후 수집 설정의 CI 인계와 실제 검증은 [배포 인계](docs/development-planning/24-deployment-sync.md)를 따릅니다.
 
-Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **무료 폴백과 Slack 알림을 활성화**했으며 실제 AI·승인 대기·결정 기능은 꺼져 있습니다. 실제 전달과 재시작/복구 검증은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따르며 공개 경로는 활성화하지 않았습니다.
+Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **제한 AI 분석·고정 제안의 승인 대기 구성·Slack 알림을 활성화**했습니다. 사람의 승인/반려 결정·외부 실행·공개 경로는 비활성입니다. 실제 수집기의 가상 예외로 정상 AI 알림 1건과 중복/재시작 무추가 발송을 확인한 범위는 [25 운영 AI](docs/development-planning/25-operational-ai.md), 이전 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
@@ -335,6 +335,8 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 기본 모델은 `gpt-6-luna`, 월 USD 10·일 USD 1·일 생성 시도 예약 100회입니다. 모델 변경 시 `AEGIS_AI_INPUT_USD_PER_MILLION`·`AEGIS_AI_OUTPUT_USD_PER_MILLION`을 모두 명시해야 합니다. 비용·시간·한도 환경 변수 전체와 활성화 시 기존 대기 작업 처리, V3 적용/권한은 [Task 3c 실행 계약](docs/development-planning/14-task-3c-analysis.md)을 확인합니다. 원시 키를 명령 인자·문서·로그에 넣지 않습니다.
 
 무료 오류 알림 모드는 실제 AI 설정과 별도로 `AEGIS_AI_ENABLED=false`, `AEGIS_AI_FALLBACK_ONLY=true`를 선택하고, Slack 전송에는 `AEGIS_NOTIFICATION_ENABLED=true`와 비밀 환경의 `AEGIS_SLACK_WEBHOOK_URL`이 필요합니다. API 키·액션 대상·유료 호출은 필요 없으며 승인/결정은 off로 유지합니다. 운영 override·백로그·발송 상태 확인과 중단은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
+
+현재 운영의 제한 AI·승인 대기 구성·정상 Slack 적용/검증은 [25 운영 AI](docs/development-planning/25-operational-ai.md)를 따릅니다. 고정 모델·월 USD 10/일 USD 0.01·일 생성 예약 10회와 별도 키 파일, 명시적 `ai`/`fallback` 배포·이전 모드 복구를 사용합니다. 위 애플리케이션 기본값과 운영 선택을 구분하며, 승인 결정과 외부 실행은 비활성입니다.
 
 ### 4. 실제 MySQL 통합 테스트
 

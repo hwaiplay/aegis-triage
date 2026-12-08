@@ -21,7 +21,7 @@ Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-t
 | --- | --- |
 | Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
 | Task 2: 완료 | 2a 저장 기반·2b 인증/정제 접수·2c fp1/V2/600초 집계 검증 완료 |
-| Task 3: 구현·대역/DB 검증 완료 | 3a 근거/컨텍스트·3b 출력/폴백 판정·3c 실제 HTTP 어댑터/영속 확정. 기본 88개·MySQL 53개·build 통과, 실제 유료 호출/진단 품질은 미검증. 세부 범위는 각 구현 기록 기준 |
+| Task 3: 구현·대역/DB 검증 완료 | 3a 근거/컨텍스트·3b 출력/폴백 판정·3c 실제 HTTP 어댑터/영속 확정. 기본 88개·MySQL 53개·build는 최초 검증 기록이며, 후속 합성 실호출·제한 운영 검증은 [3c 기록](docs/development-planning/14-task-3c-analysis.md)과 [25 운영 AI](docs/development-planning/25-operational-ai.md)를 따름. 다양한 실제 장애의 일반 진단 품질은 미검증 |
 | Task 4: 4a/4b 구현 | 고정 승인 대기·알림 의도와 별도 Slack 전달. 실제 검증 범위는 15/16 기록 |
 | Task 5: 5a 구현·5b/5c 예정 | 5a 결정 API·감사/WAITING은 17 기록, 외부 실행은 미구현 |
 

@@ -217,3 +217,61 @@ double로 바꾸는 검사가 기존 형식 오류를 마스킹 오류로 바꾸
 - [JSON mode와 구조화 출력의 차이](https://developers.openai.com/api/docs/guides/structured-outputs)
 - [프롬프트 캐시와 쓰기 요금](https://developers.openai.com/api/docs/guides/prompt-caching)
 - [제공자 데이터 보관](https://developers.openai.com/api/docs/guides/your-data)
+
+## 2026-12-08 격리 실제 호출 점검
+
+아래는 첫 시도의 당시 결과입니다. 이후 정상 AI 결과를 확인한 범위는 [후속 격리 재검증](#2026-12-08-후속-격리-재검증)을 따릅니다.
+
+전용 키의 모델 조회와 실제 토큰 계산까지 확인했지만, 첫 생성 요청이 HTTP `429`로 거절되어
+`RATE_LIMITED` 폴백으로 종료했습니다. **실제 AI 정상 결과 저장·진단 품질은 미검증이며 운영 AI 활성화는 보류합니다.**
+키 인증을 포함한 `GET /v1/models/gpt-6-luna`는 200과 모델 ID 일치를 확인했으며 이 조회는 생성 호출이 아닙니다.
+정상 결과가 없는 상태를 실제 AI 준비 완료로 판정하지 않습니다.
+
+기준 HEAD는 `1ffb420d522beee9901bf4a546d42e9324a4a4a4`입니다. 제품 코드·스키마 변경 없이
+운영과 동일한 image ID `sha256:5ee5c34e9730d7038277c5e410bb476d87ed2dcfba51c33b951220db75f96f15`와
+JAR SHA-256 `7b27c34a35dc07546ff0311c941fc3a9f7594614bcc605477889f9470a8cfd10`을 별도 TLS/MySQL에 연결했습니다.
+실행 helper SHA-256은 `bba5b7b59f1fe3a9f1d8eaf4543aba172ceecb7433714d49e553f7f5e71dba8e`입니다.
+격리 앱만 AI=true·fallback-only=false로 실행하고 Slack·승인 대기·승인 결정은 모두 껐습니다.
+검증 입력은 합성 대표 1개·같은 오류의 새 발생 1개·근거 부족 대표 1개로 제한했습니다.
+
+| 실제 검사 | 결과·한계 |
+| --- | --- |
+| 무과금 단위 재검증 | Java 21에서 `:apps:server:test --tests '*TriageAiSettingsTests' --tests '*OpenAiResponsesTests' --tests '*TriageAnalysisWorkerTests' --rerun-tasks`, exit 0. 설정 6·HTTP 어댑터 10·워커 12, 총 28개 실패/오류/건너뜀 0. 이번 JUnit 시각과 소스·테스트·설정 107파일 해시 전후 일치 확인. 전체 테스트·build·전체 MySQL 통합 재실행을 뜻하지 않음 |
+| 격리 DB·실효 설정 | 기존 V1~V6 migrate/validate exit 0, 업무 12테이블·Flyway 이력 1테이블. 저장된 설정 snapshot에서 모델·입력/출력 단가 USD 0.10/0.50·일 생성 예약 상한 3회·월/일 시험 예산 USD 0.00276480 확인. 운영 월 USD 10 기본값을 이 시험 예산으로 변경하지 않음 |
+| 실제 제공자 호출 | 토큰 계산을 통과한 뒤 생성 전송 1회, HTTP 429를 추가 생성·보정 없이 `FALLBACK_COMPLETED`/`RATE_LIMITED`로 원자 저장. 생성 재시도 0회, 반환 모델·생성 응답 ID·토큰 사용량 미확인 |
+| 중복·근거 부족 | 새 발생 ID의 같은 오류는 200·`DUPLICATED`·횟수 2, 분석 예약/생성 추가 없음. 근거 부족 대표는 `CONTEXT_UNAVAILABLE` 폴백, 생성 전송 없음. 근거 검사 전에 예약하므로 이 건의 예약 횟수는 1회로 집계 |
+| 비용 원장 | 생성 건은 `UNKNOWN`·생성 시작 Y·사용량 NULL·USD 0.00092160 예약 유지. 근거 부족 건은 `CONFIRMED`·생성 시작 N·실비 0. 일/월 각각 예약 횟수 2·잔여 예약 USD 0.00092160·확인 지출 0이며, 일/월 집계를 서로 더하지 않음. 확인 지출 0을 제공자 최종 청구 0으로 단정하지 않음 |
+| 기능·노출 경계 | 고정 이미지/JAR·실효 플래그·접수·중복·근거 부족·비용 설정/상한·상태/버전/6개 이력·액션/결정/알림 전송 0·안전 저장/조회·재시작 후 추가 분석 없음·로그 비밀 비노출을 포함한 13개 검사 통과, 실행 exit 0. 이벤트·분석 컨텍스트/설정·분석 결과/출처 정보는 메모리에서 비밀값 잔존을 검사하고 원시 입력·키·제공자 오류 본문은 증거에 복사하지 않음 |
+| 임시 자원 정리 | 소유 label과 실제 경로를 확인해 격리 앱/DB·네트워크·원격 임시 디렉터리와 SSH 터널을 정리. 컨테이너·네트워크·디렉터리 부재 확인. 운영과 사용자 키 파일은 보존 |
+
+최초 격리 시도는 V1의 `PROJECT_CD='SADARI'`·`ENVIRONMENT_CD='prod'` 제약과 합성 fixture가 맞지 않아
+출처 INSERT에서 종료됐습니다. Flyway 적용/검증은 성공했지만 앱 시작·토큰 계산·생성은 실행하지 않았습니다.
+제품 제약을 바꾸지 않고 전용 격리 DB의 합성 출처 `AIQA`·서비스 `ai-qa`에 SADARI/prod 범위를 맞춰 재실행했습니다.
+실패 자원 정리와 첫 증거는 `run-01/`에 분리 보존하며 이 실패를 제공자 재시도나 제품 결함으로 세지 않습니다.
+
+운영 설정 변경·사다리 배포·운영 데이터 쓰기·Slack 전송은 이 점검에서 수행하지 않았습니다.
+운영은 AI=false·fallback-only=true·Slack=true·승인 대기/결정=false 기준을 유지합니다.
+사후 독립 검증 15항목은 exit 0이며, 기존 6서비스·운영 13테이블 데이터/DDL·호스트 설정/플래그가
+전후 동일하고 소유 임시 자원 부재를 직접 확인했습니다. 승인은 폴백·비용 방어 검증에 한정하며
+실제 AI 준비 판정은 대기입니다. 근거는 `live-post-review.json`, `production-after-ai-independent.json`입니다.
+실행 증거는 Git 제외 `build/verification/ai-live-readiness/`의 `model-access.json`, `unit-result.json`,
+`source-manifest.json`과 첫 429 실행을 보존한 `run-02/live-migrate.log`, `run-02/live-state.json`,
+`run-02/live-post-review.json` 및 같은 보존 디렉터리의 사전/사후 기준선에 보관합니다.
+
+429의 세부 원인은 확정하지 않았습니다. [공식 오류 안내](https://developers.openai.com/api/docs/guides/error-codes)는
+크레딧 부족·요청 속도·조직/프로젝트/키의 지출 또는 사용량 제한을 구분하지만, 현재 어댑터는 제공자 오류 원문을
+수집하지 않고 안전한 `RATE_LIMITED`로 통합합니다. 계정의 해당 제한을 확인한 뒤 별도 소량 검증으로
+정상 AI 결과·근거 일치·사용량 정산을 확인해야 하며, 그 전에는 유료 운영 모드를 켜지 않습니다.
+
+## 2026-12-08 후속 격리 재검증
+
+사용자가 API 크레딧을 확인한 뒤 같은 HEAD·이미지·JAR·helper로 별도 격리 검증을 재개해 **정상 AI 분석 1건의 저장·안전 조회를 확인**했습니다. 제품 코드·스키마·운영 설정은 변경하지 않았습니다.
+
+- 생성 예약 상한 3회·월/일 시험 예산 USD 0.00276480을 유지했습니다. 실제 `gpt-6-luna` 생성 1회·보정 0회, 반환 모델 일치·제공자 요청/응답 ID 존재와 `ANALYZED`·분석 종류 AI·이벤트/결과 버전 1·상태 이력을 확인했습니다.
+- 입력 1224·출력 163토큰으로 계산한 USD 0.00020390을 `CONFIRMED` 정산했습니다. 근거 부족 건은 생성 없이 실비 0이며, 일/월 각각 예약 횟수 2·잔여 예약 0·확인 지출 USD 0.00020390입니다. 일/월 값을 합산하지 않으며 제공자 최종 청구 대조는 미실행입니다.
+- 같은 오류의 새 발생은 200·`DUPLICATED`·그룹 횟수 2, 근거 부족 건은 `CONTEXT_UNAVAILABLE` 폴백이었습니다. 중복·재시작에 추가 분석/생성이 없고, 비밀 비노출·비용·상태/이력·임시 자원 정리 등을 포함한 helper 13개 검사가 모두 통과했습니다. 격리 환경의 승인 대기/결정·Slack은 off, 액션·결정·알림 전송은 0입니다.
+- 영어 합성 응답 1건에서 연결 거부→연결 풀 고갈이라는 가설과 원인 0/1·프레임 0/1 근거가 일치하고, 연결 거부의 더 깊은 이유는 미확정이라고 표현했습니다. HIGH·confidence 0.87은 모델 반환값이며 정확도 측정·신뢰도 교정 결과가 아닙니다. `CREATE_ISSUE`/`operator-review`는 권고 데이터이며 외부 이슈를 생성하지 않았습니다.
+- 독립 사후 20개 검사 모두 통과·exit 0, 단일 합성 출력 품질 PASS입니다. 기존 6서비스·운영 13테이블 DDL/데이터·보호 설정/플래그·사다리 읽기 응답·알림 이력이 새 사전 기준선과 동일하고, 소스/테스트/설정 107파일·helper 불변 및 QA 컨테이너/네트워크/디렉터리 부재를 직접 확인했습니다. 판정은 `APPROVE_SINGLE_SYNTHETIC_LIVE_AI_QA_ONLY`입니다.
+- 두 격리 실행의 생성 요청은 누적 2회(첫 429 1회·후속 정상 1회)입니다. 이번 잔여 예약 0은 `run-02/`에 보존한 이전 `UNKNOWN` 예약 USD 0.00092160의 해제·환급 근거가 아닙니다. 최초 fixture 오류는 `run-01/`에 보존했습니다. 정상 AI와 운영 Slack을 함께 켠 흐름·실제 운영 장애·다양한 사례·장기 품질은 미검증이고, 전체 테스트·build·전체 MySQL 통합은 다시 실행하지 않았습니다.
+
+운영은 AI=false·fallback-only=true·Slack=true·승인 대기/결정=false로 유지하며 사다리의 무료 폴백 알림을 계속합니다. 후속 증거는 Git 제외 `build/verification/ai-live-readiness/`의 `live-state.json`, `live-migrate.log`, `retry-post-review.json`, `production-before-ai-retry.json`, `production-after-ai-retry-independent.json`과 설정 대조 기록입니다.
