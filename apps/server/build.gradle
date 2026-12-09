@@ -22,9 +22,16 @@ sourceSets {
     resources.srcDir 'src/main/resources'
   }
   integrationTest {
-    compileClasspath += sourceSets.main.output
-    runtimeClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.main.output + sourceSets.database.output.classesDirs
+    runtimeClasspath += sourceSets.main.output + sourceSets.database.output.classesDirs + files('src/database/resources')
   }
+}
+
+tasks.register('retentionAudit', JavaExec) {
+  description = 'Reports bounded retention-review candidates in a server-enforced read-only snapshot; never deletes.'
+  group = 'database'
+  classpath = sourceSets.database.runtimeClasspath
+  mainClass = 'io.aegistriage.database.RetentionAudit'
 }
 
 configurations {

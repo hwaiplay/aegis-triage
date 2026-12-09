@@ -18,6 +18,8 @@ Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프�
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
+30일 보관 만료의 검토 대상과 진행/UNKNOWN·감사 참조 등의 보류 사유는 독립 읽기 전용 [Task 6a 보관 점검](docs/development-planning/29-retention-audit.md)으로 확인합니다. 보고서는 삭제 승인이 아니며 실제 삭제·자동 정리는 아직 후속 범위입니다. 앱을 시작하거나 AI·Slack·GitHub를 호출하지 않습니다.
+
 age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·그 파일의 V7 격리 복원과 양쪽 예약 등록/초기 실행을 실제 검증했습니다. [28 자동 백업](docs/development-planning/28-automatic-backups.md)의 증거와 아직 관찰하지 않은 다음 24시간 주기를 구분합니다. PC 로그인/가동 조건으로 수신이 지연될 수 있고 개인키는 Windows PC 한 곳에만 있으며 자동 삭제는 없습니다.
 
 유료 AI 없이 오류를 알릴 때는 명시적인 무료 폴백 모드를 사용합니다. `AEGIS_AI_FALLBACK_ONLY=true`는 API 키·비용 예약·외부 AI 호출 없이 수동 점검 안내와 Slack 전송 의도를 저장하며, 실제 AI 모드와 동시에 켤 수 없습니다. 실제 사다리 수집기의 새 합성 오류로 Slack 도착을 확인했고, 같은 지문의 추가 발생과 이지스 재시작에는 알림을 추가 발송하지 않았습니다. 운영 활성화·기존 대기 작업·전용 Slack 채널 검증과 복구는 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.

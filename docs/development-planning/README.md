@@ -30,5 +30,6 @@
 | [26 Task 5b·5c GitHub 실행](26-task-5bc-execution.md) | 새 v2 불변 결속·V7·승인 원자 인계·단일 허가/상한·UNKNOWN·권한과 구현 당시 검증 범위 |
 | [27 운영 GitHub 연결](27-operational-github.md) | V7·bind/issues·전용 키 격리·합성 접수/중복/Slack·사람의 승인 후 실제 이슈 1건·재전송/재시작 무추가 |
 | [28 암호화 자동 백업·격리 복원](28-automatic-backups.md) | 실제 백업/호스트 밖 수신·V7 복원·양쪽 예약 등록/초기 실행·다음 24시간 미관찰·용량 한도와 자동 삭제 없음 |
+| [29 Task 6a 보관 만료 점검](29-retention-audit.md) | 독립 읽기 전용 SELECT·그룹/레거시 기한·진행/UNKNOWN/참조 보류·부분 보고서. 삭제/예약 없음 |
 
 세부 규칙은 [rules](02-coding-rules.md#영역별-규칙)에 있습니다. 제품 요구사항이 확정되면 별도 문서로 연결하며 이 문서가 제품 동작을 임의로 정하지 않습니다.
