@@ -6,7 +6,7 @@
 
 운영 DB 전용 Compose·TLS 개인키 권한·V1~V6 최소 권한·수동 백업/격리 복원은 [20 운영 DB 1단계](docs/development-planning/20-production-database.md), 후속 기능 4개 off의 loopback 앱 실제 적용·검증은 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. 사다리 운영 수집의 전용 키·라우트·Tailnet HTTPS·수동 배포 경계와 실제 검증은 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 기존 개발/테스트 V2·공개 경로·외부 실행과 구분합니다.
 
-위 초기 기록 이후 운영 issues·사람의 승인 후 합성 이슈 1건 생성과 재전송/재시작 무추가는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. age 암호화 백업 1개·전용 SSH 호스트 밖 수신·V7 격리 복원·양쪽 예약 등록/초기 실행의 실제 검증은 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다. 다음 24시간 주기는 아직 관찰하지 않았고 PC 로그인/가동 조건의 수신 지연·개인키 단일 Windows PC 보관·전체 재해복구 미완료 한계가 있습니다. 기존/새 백업의 자동 삭제는 도입하지 않습니다. 이후 V8·guard-aware 앱·전용 TLS 정리 계정/JAR floor·V8 백업의 호스트 밖 두 격리 복원과 매시간 정리의 실제 launchd 최초 0건은 [30 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 삭제와 다음 자연 주기는 미관찰이며 과거 V7 백업/기록은 보존합니다.
+위 초기 기록 이후 운영 issues·사람의 승인 후 합성 이슈 1건 생성과 재전송/재시작 무추가는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. age 암호화 백업 1개·전용 SSH 호스트 밖 수신·V7 격리 복원·양쪽 예약 등록/초기 실행의 실제 검증은 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다. 다음 24시간 주기는 아직 관찰하지 않았고 PC 로그인/가동 조건의 수신 지연·개인키 단일 Windows PC 보관·전체 재해복구 미완료 한계가 있습니다. 기존/새 백업의 자동 삭제는 도입하지 않습니다. 이후 V8·guard-aware 앱·전용 TLS 정리 계정/JAR floor·V8 백업의 호스트 밖 두 격리 복원과 매시간 정리의 실제 launchd 최초 0건은 [30 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 이후 정기 정리의 최근 정상 상태는 [30 후속 관찰](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 삭제와 다음 새 백업 생성/새 파일 자동 수신은 미관찰이며 과거 V7 백업/기록은 보존합니다.
 
 aegis-triage 저장소의 보안 검토 범위와 필수 속성입니다. 이 문서는 실행·외부 접근·공개·데이터 변경을 허가하지 않습니다. 통제의 구현 상태는 실제 소스와 설정으로 확인합니다.
 

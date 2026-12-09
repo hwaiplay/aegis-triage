@@ -1,6 +1,6 @@
 # 문서 안내
 
-aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 핵심 근거 보존·접수/DB 연결·조회 비노출·재시작을 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약을 추가했으며 모델 호출·분석 결과 저장·비용 가드는 Task 3c 기록을 따릅니다. Task 4a의 고정 제안·승인 대기 구성도 별도로 연결하며 Slack 전달은 Task 4b 기록을 따르고 사람의 결정은 Task 5a 기록을 따르고 새 v2 고정 제안의 GitHub 실행은 Task 5b·5c 기록을 따르며 기본 off입니다. 운영 issues와 승인한 합성 이슈 1건 생성·재전송/재시작 무추가 검증은 [운영 GitHub](development-planning/27-operational-github.md), 현재 V8·guard-aware 앱과 보관 정리 운영 상태는 [30 기록](development-planning/30-retention-cleanup.md)을 따릅니다.
+aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 구현/운영의 최신 요약은 [README 현재 상태](../README.md#현재-구현과-운영), 실제 운영 적용·백업/복원·후속 관찰은 [30 기록](development-planning/30-retention-cleanup.md)을 따릅니다. 각 Task의 당시 스키마·기본 off·테스트 수는 해당 변경의 역사 기록으로 보존합니다.
 
 - [SPEC](../SPEC.md): 기능·상태 전이·데이터/API 초안·구현 태스크
 - [POLICY](../POLICY.md): 인증·중복/비용·마스킹·폴백·승인 게이트

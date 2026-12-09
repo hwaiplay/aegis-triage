@@ -1,6 +1,5 @@
 package io.aegistriage.triage.web;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -16,12 +15,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.json.JsonFactory;
@@ -231,8 +227,9 @@ final class OpenAiResponses implements AutoCloseable {
                 .header("Authorization", "Bearer " + settings.apiKey())
                 .header("Content-Type", "application/json").header("Accept", "application/json")
                 .header("X-Client-Request-Id", clientRequestId)
-                .POST(new OncePublisher(JSON.writeValueAsBytes(payload))).build();
-        CompletableFuture<HttpResponse<byte[]>> future = client.sendAsync(request, response -> new BoundedBody());
+                .POST(HttpBodies.once(JSON.writeValueAsBytes(payload))).build();
+        CompletableFuture<HttpResponse<byte[]>> future = client.sendAsync(request,
+                response -> HttpBodies.bounded(MAX_ENVELOPE_BYTES));
         try {
             long wait = nanos - (System.nanoTime() - started);
             if (wait <= 0) {
@@ -353,91 +350,6 @@ final class OpenAiResponses implements AutoCloseable {
         TriageAnalysisDecision.ProviderFailure reason() {
 
             return reason;
-        }
-    }
-
-    private static final class OncePublisher implements HttpRequest.BodyPublisher {
-
-        private final HttpRequest.BodyPublisher delegate;
-        private final AtomicBoolean subscribed = new AtomicBoolean();
-
-        private OncePublisher(byte[] content) {
-
-            delegate = HttpRequest.BodyPublishers.ofByteArray(content);
-        }
-
-        @Override
-        public long contentLength() {
-
-            return delegate.contentLength();
-        }
-
-        @Override
-        public void subscribe(Flow.Subscriber<? super ByteBuffer> subscriber) {
-
-            if (subscribed.compareAndSet(false, true)) {
-                delegate.subscribe(subscriber);
-            } else {
-                subscriber.onSubscribe(new Flow.Subscription() {
-
-                    @Override
-                    public void request(long count) {
-                    }
-
-                    @Override
-                    public void cancel() {
-                    }
-                });
-                subscriber.onError(new IllegalStateException("Repeated AI request body transmission blocked"));
-            }
-        }
-    }
-
-    private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
-
-        private final CompletableFuture<byte[]> body = new CompletableFuture<>();
-        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        private Flow.Subscription subscription;
-
-        @Override
-        public CompletionStage<byte[]> getBody() {
-
-            return body;
-        }
-
-        @Override
-        public void onSubscribe(Flow.Subscription value) {
-
-            subscription = value;
-            value.request(1);
-        }
-
-        @Override
-        public void onNext(List<ByteBuffer> buffers) {
-
-            for (ByteBuffer buffer : buffers) {
-                if (buffer.remaining() > MAX_ENVELOPE_BYTES - bytes.size()) {
-                    subscription.cancel();
-                    body.completeExceptionally(new IOException("AI response exceeded its byte limit"));
-                    return;
-                }
-                byte[] part = new byte[buffer.remaining()];
-                buffer.get(part);
-                bytes.writeBytes(part);
-            }
-            subscription.request(1);
-        }
-
-        @Override
-        public void onError(Throwable failure) {
-
-            body.completeExceptionally(new IOException("AI response body was not completed"));
-        }
-
-        @Override
-        public void onComplete() {
-
-            body.complete(bytes.toByteArray());
         }
     }
 }

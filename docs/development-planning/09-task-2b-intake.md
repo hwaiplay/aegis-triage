@@ -103,6 +103,6 @@ Task 2c의 지문·600초 쿨다운·발생 횟수, Task 3~5의 LLM·폴백·Sla
 
 사다리의 기본 비활성 생산자 추가와 DB 없는 실제 수신 파서 계약 테스트는 [수집기 기록](18-sadari-collector.md)을 따릅니다. 아래의 최초 Task 2b 검증과 운영 출처/키 등록·실제 연결/배포를 구분합니다.
 
-위 테스트 수·3개 테이블/39개 컬럼·NULL 그룹 응답은 해당 Task 완료 당시 기록입니다. [Task 2c 구현](10-task-2c-fingerprint.md)에서 V1을 유지한 채 V2 지문 그룹을 추가했고 현재는 4개 업무 테이블·51개 컬럼입니다. fp1·600초·200/202/409·그룹 횟수/보관·동시성/재시작 검증과 기본 26개·MySQL 32개·build 결과는 2c 기록을 따릅니다. 새 발생의 동일 지문은 200/DUPLICATED이며 기존 HMAC 재전송/충돌 계약은 유지합니다.
+위 테스트 수·3개 테이블/39개 컬럼·NULL 그룹 응답은 해당 Task 완료 당시 기록입니다. [Task 2c 구현](10-task-2c-fingerprint.md)에서 V1을 유지한 채 V2 지문 그룹을 추가했고 Task 2c 당시에는 4개 업무 테이블·51개 컬럼이었습니다. 이후 현재 스키마/환경별 적용은 [README](../../README.md#현재-구현과-운영)를 따릅니다. fp1·600초·200/202/409·그룹 횟수/보관·동시성/재시작 검증과 기본 26개·MySQL 32개·build 결과는 2c 기록을 따릅니다. 새 발생의 동일 지문은 200/DUPLICATED이며 기존 HMAC 재전송/충돌 계약은 유지합니다.
 
-integrationTest의 현재 필수 변수는 기존 5개에 AEGIS_TEST_UPGRADE_DB_URL을 더한 6개입니다. 승격 DB는 주 테스트 DB와 다른 빈 일회용 aegis_triage_test_<소문자/숫자> 스키마로 준비하며 같은 테스트 마이그레이션 계정에 접근 권한이 필요합니다. 반복 실행 전 새 빈 승격 스키마를 준비하고 작업 소유 자원만 정리합니다. 기본 build에는 integrationTest가 포함되지 않습니다.
+Task 2c 당시 integrationTest의 필수 변수는 6개였습니다. 현재는 [build.gradle](../../apps/server/build.gradle)의 8개를 준비하며 정리 전용 AEGIS_TEST_CLEANUP_DB_USERNAME/PASSWORD와 [격리 권한](../../.github/mysql/retention-grants.sql)을 포함합니다. 승격 DB는 주 테스트 DB와 다른 빈 일회용 aegis_triage_test_<소문자/숫자> 스키마로 준비하며 같은 테스트 마이그레이션 계정에 접근 권한이 필요합니다. 반복 실행 전 새 빈 승격 스키마를 준비하고 작업 소유 자원만 정리합니다. 기본 build에는 integrationTest가 포함되지 않습니다.

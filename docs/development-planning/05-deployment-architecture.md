@@ -13,7 +13,7 @@
 
 동일한 구조를 쓴다는 것은 사다리의 컨테이너·DB·사용자·키·볼륨·포트·배포 디렉터리를 그대로 쓰는 의미가 아닙니다. 같은 물리 호스트를 배정하더라도 aegis-triage 전용 자원과 권한으로 분리합니다. 개발/테스트 DB의 Mac mini 배정·13306 loopback 포트·MySQL 8.4.11 다이제스트와 제한은 확인했습니다. 앱은 loopback 18080에 배포했으며, 운영 MySQL/TLS/수동 백업은 20 기록의 범위에서 확인했으며 공개 도메인·키 전달/회전·공개 네트워크 접근은 도입 전에 검증합니다. 웹훅 API Key와 조회 인증은 Task 2b, 사람의 결정 권한은 Task 5a에서 구현했습니다.
 
-기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 설치·구현 상태는 [기술 스택](01-tech-stack.md)을 따릅니다. apps/server는 local/db 분리·Task 2a 영속성·Task 2b 인증/마스킹/접수·조회·전송 멱등성·Task 2c fp1/V2/600초 중복 집계를 완료했고 이후 Task 3a 근거 보존을 추가했습니다. Task 2c 당시 기본 테스트 26개·실제 MySQL 통합 테스트 32개·build 결과는 [Task 2c 기록](10-task-2c-fingerprint.md), 현재 범위는 기술 스택과 [Task 3c 기록](14-task-3c-analysis.md)을 따릅니다. Task 3c는 OpenAI 호출·비용/시도 예약·결과 확정을 연결하며 기본 비활성입니다. 고정 승인 대기 인계는 기본 비활성인 [Task 4a](15-task-4a-approval.md)를 따릅니다. Slack Incoming Webhook 전달의 V5·기본 비활성·격리/실연결 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다. 사람의 결정은 [Task 5a](17-task-5a-decisions.md)를 따릅니다. 사다리 송신 코드와 앱 Docker/prod 준비는 [수집기](18-sadari-collector.md)·[배포 준비](19-app-deployment.md)를 따릅니다. 실제 외부 실행·이미지 게시/CD는 미구현/미검증이며 loopback 앱 최초 적용은 21 기록, 사다리 운영 수집 연결은 [22 기록](22-sadari-live-intake.md)의 범위를 따릅니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
+기능 요구사항은 [SPEC](../../SPEC.md), 안전·비용·승인 정책은 [POLICY](../../POLICY.md), 환경·프로필·빌드는 [기술 스택](01-tech-stack.md)을 따릅니다. 접수부터 승인 후 GitHub 실행·보관 정리까지의 현재 구현/운영 요약은 [README 현재 상태](../../README.md#현재-구현과-운영), 실제 운영 증거는 [30 기록](30-retention-cleanup.md)을 기준으로 합니다. 이지스 자체 이미지 게시/CD·공개 수신 경로는 아직 미구성입니다. 검증 CI의 작성·실행 상태는 [검증 가이드](12-ai-verification.md)를 따릅니다.
 
 ## 사다리에서 확인한 기준
 
@@ -60,8 +60,8 @@ flowchart LR
 | --- | --- | --- |
 | Mac mini | 앱·전용 DB·배포 실행기를 한 호스트에서 운영 | DB 배정·가용 자원 확인, 앱 실제 적용/검증은 [21 기록](21-app-deployment.md), 실행기는 미등록 |
 | Docker Desktop·Compose | 앱과 인프라 수명주기 분리 | 실제 Compose v5.5.1로 전용 개발/테스트 DB 구성. 앱 Compose 준비와 실행 검증 범위는 [19 기록](19-app-deployment.md) |
-| 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | Task 5a까지의 구현/검증은 각 기록 기준. Java 21 이미지·prod/TLS·내부 health, 기능 4개 off의 loopback 운영 앱 배포. 실제 검증은 [21 기록](21-app-deployment.md) |
-| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 8.4.11·V2는 4개/51컬럼. 별도 운영 V6는 12개/165컬럼·최소 권한/TLS·수동 백업/격리 복원 확인, [20 검증 범위](20-production-database.md). Flyway 관리 테이블은 별도 |
+| 애플리케이션 | Java 21·Spring Boot 4.1.1 실행 JAR, apps/server | Task 2~6 구현과 현재 활성화는 [README](../../README.md#현재-구현과-운영). 기능 off의 최초 loopback 배포는 [21 기록](21-app-deployment.md) |
+| MySQL | 전용 스키마·DML 계정·마이그레이션 계정·영속 볼륨 | 개발/테스트 V2·4개/51컬럼과 운영 V8을 구분. 초기 운영 V6/TLS/격리 복원은 [20 기록](20-production-database.md), 현재 V8 권한/백업/정리는 [30 기록](30-retention-cleanup.md) |
 | Redis | 캐시·쿨다운 보조 수단 등이 필요해질 때 전용 인스턴스 검토 | 의존성/연동 미도입, 도입 시점 미정 |
 | Cloudflare Tunnel | 공개 HTTPS 웹훅을 호스트 loopback으로 전달 | 도메인·터널·경로 미구성 |
 | Tailscale Serve | Tailnet 안의 운영 접근 | 수집용 HTTPS 8443·웹훅 prefix와 하위 경로의 별도 인증·기존 TCP 전달 보존/실제 검증은 [22 기록](22-sadari-live-intake.md). 공개 Funnel 미사용 |

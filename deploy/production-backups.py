@@ -393,6 +393,7 @@ def normalize_ddl(ddl):
 
 
 def restore(config, root, name, expectation):
+  global DEADLINE
   docker = config["docker"]
   require(isinstance(docker, str) and docker.startswith("/") and "\n" not in docker, "DOCKER_PATH")
   age = age_tool(config)
@@ -441,12 +442,16 @@ def restore(config, root, name, expectation):
 
       ready = False
       for attempt in range(60):
+        require(DEADLINE is None or time.monotonic() < DEADLINE, "TIMEOUT")
         try:
           mysql("SELECT 1")
           ready = True
           break
-        except BackupError:
+        except BackupError as error:
+          if str(error) != "PROCESS_FAILED":
+            raise
           if attempt < 59:
+            require(DEADLINE is None or DEADLINE - time.monotonic() >= 1, "TIMEOUT")
             time.sleep(1)
       require(ready, "RESTORE_NOT_READY")
       mysql(content=sql)
@@ -471,7 +476,6 @@ def restore(config, root, name, expectation):
     finally:
       if created:
         # 전체 작업 제한이 지나도 자신이 만든 격리 컨테이너의 제거는 별도 제한 내 시도
-        global DEADLINE
         previous_deadline = DEADLINE
         DEADLINE = time.monotonic() + 30
         try:

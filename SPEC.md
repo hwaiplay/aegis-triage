@@ -5,7 +5,7 @@
 Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-task-4b-slack.md)을 따릅니다. Incoming Webhook·고정 발송 본문·V5 gate·전역 동시 1/결과 정산 뒤 1초·총 3회 이내 429 재시도·UNKNOWN 자동 재발송 금지를 적용합니다. 기본 비활성이고 자체/독립 검증 및 실제 연결 여부는 기록에서 구분합니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따르고 새 v2 승인 제안의 기본 비활성 GitHub 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따르며 운영 issues 적용은 [27 기록](docs/development-planning/27-operational-github.md), 현재 V8/보관 정리는 [30 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다.
 
 작성일: 2026년 12월 5일
-문서 상태: 요구사항과 구현 계획. Task 2a의 DB·JPA 저장 검증은 완료했고 결과는 구현/운영 기록을 따릅니다. Task 2b의 인증·정제 접수/조회도 구현했으며 검증 범위는 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 fp1·V2·600초 집계도 [구현 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 순수 컨텍스트/근거 보존 계약은 [구현 기록](docs/development-planning/11-task-3a-context.md) 범위에서 검증했습니다. 핵심 근거 보존의 접수/DB 연결·조회 비노출·재시작까지 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약은 [구현 기록](docs/development-planning/13-task-3b-output.md)을 따릅니다. 실제 분석 호출·결과 저장·비용 예약은 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)의 구현/검증 범위를 따릅니다. 고정 제안/승인 대기 인계는 [Task 4a 기록](docs/development-planning/15-task-4a-approval.md)을 따릅니다. Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 API 구현·검증은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다.
+문서 상태: 기능·상태·API·데이터 모델·태스크 계약. 현재 구현/운영 요약은 [README 현재 상태](README.md#현재-구현과-운영)를 따르며 검증 완료 여부는 각 Task의 실제 실행 기록으로 판단합니다.
 
 ## 1. 목적과 현재 범위
 
@@ -21,7 +21,7 @@ Task 4b의 현재 구현은 [Slack 전달 기록](docs/development-planning/16-t
 
 | 구분 | 현재 상태 또는 범위 |
 | --- | --- |
-| Task 1: 현재 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
+| Task 1: 초기 기준선 | 프로젝트 골격·실행 프로필·DB 없는 시작 테스트 1개 |
 | Task 2: 완료 | 2a 저장 기반·2b 인증/정제 접수·2c fp1/V2/600초 집계 검증 완료 |
 | Task 3: 구현·대역/DB 검증 완료 | 3a 근거/컨텍스트·3b 출력/폴백 판정·3c 실제 HTTP 어댑터/영속 확정. 기본 88개·MySQL 53개·build는 최초 검증 기록이며, 후속 합성 실호출·제한 운영 검증은 [3c 기록](docs/development-planning/14-task-3c-analysis.md)과 [25 운영 AI](docs/development-planning/25-operational-ai.md)를 따름. 다양한 실제 장애의 일반 진단 품질은 미검증 |
 | Task 4: 4a/4b 구현 | 고정 승인 대기·알림 의도와 별도 Slack 전달. 실제 검증 범위는 15/16 기록 |
@@ -297,7 +297,7 @@ POST 접수의 Location은 /api/v1/triage/events/{eventId}를 가리킵니다. 2
 - 진단 문자열의 “자”는 Unicode 코드 포인트입니다. 타입/형식/식별 길이는 거절하고 마스킹한 진단 문자열만 절단합니다. 시간 범위 밖 직전 로그도 제외/잘림으로 표시합니다. 정제 JSON 바이트 예산은 MySQL의 구분 공백까지 보수적으로 고려합니다.
 - 단건 GET은 마스킹된 payload·식별자/상태/버전/시각/truncated를 반환합니다. Task 2c 연결 이벤트의 occurrenceCount는 현재 그룹 총계, duplicateOfEventId는 중복일 때 대표 ID입니다. 기존 그룹 없는 V1 행은 두 값이 NULL일 수 있습니다. 분석 전 analysis는 NULL이고 Task 3c 완료 뒤에는 정제 결과를 제공합니다. 저장된 고정 제안이 있으면 action을 반환하고 없으면 NULL입니다. notification은 저장된 정상 승인 대기/폴백의 논리 PENDING 의도를 반환하며 없으면 NULL입니다. 현재 차단 사유·훼손된 고정본의 비노출과 정확한 필드는 [Task 4a](docs/development-planning/15-task-4a-approval.md)를 따르며 실제 Slack 전송과 구분합니다.
 - 목록은 ID 내림차순, size 기본 20/최대 100, beforeEventId 양수 커서이며 items·nextCursor·hasNext를 반환합니다. 마지막 페이지의 nextCursor는 NULL입니다. 미허용/중복 쿼리 파라미터는 400입니다.
-- 실행 환경 변수·버전 있는 HMAC 재전송/회전·본문 스트리밍 상한·안전한 ProblemDetail·실제 검증 근거는 [Task 2b 구현 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 지문/600초 집계는 [2c 기록](docs/development-planning/10-task-2c-fingerprint.md)을 따릅니다. Task 3c의 분석 연결은 별도 기록을 따르며 Task 4a 저장 인계는 [4a 기록](docs/development-planning/15-task-4a-approval.md)을 따르며 Slack 전송·승인/실행은 연결하지 않았습니다.
+- 실행 환경 변수·버전 있는 HMAC 재전송/회전·본문 스트리밍 상한·안전한 ProblemDetail은 [Task 2b](docs/development-planning/09-task-2b-intake.md), fp1/600초 집계는 [Task 2c](docs/development-planning/10-task-2c-fingerprint.md)를 따릅니다. 이후 분석·Slack·승인/실행의 구현과 활성화는 [README 현재 상태](README.md#현재-구현과-운영)에서 구분합니다.
 
 #### 민감정보 마스킹 대상 예시
 
@@ -385,9 +385,11 @@ Task 2c의 활성 구간은 서버 UTC T0 기준 [T0,T0+600초)이며 599.999999
 
 필수 필드는 schemaVersion·summary·severity·rootCause·evidence·suggestedAction·confidence이며 정확한 타입·허용값·길이·배열/응답 크기 상한을 버전 있는 JSON 스키마로 검증합니다. v1은 severity=LOW/MEDIUM/HIGH/CRITICAL, confidence=0~1의 유한한 JSON 숫자입니다. confidence는 모델의 추정값이며 자동 승인 근거로 사용하지 않습니다. suggestedAction이 안전하게 정해지지 않으면 값을 꾸며내지 않고 수동 검토 폴백으로 처리합니다. recommendations는 길이·개수가 제한된 선택 필드입니다. Task 3b의 확정 계약과 구현/검증 상태는 [출력 검증 기록](docs/development-planning/13-task-3b-output.md), 정책은 [POLICY.md](POLICY.md)를 따릅니다.
 
-Task 3b의 논리 액션은 CREATE_ISSUE 한 종류로 한정하며 parameters는 title·description만 허용합니다. targetRef는 호출자가 서버에서 구성한 허용 목록과 대조하고 빈 목록은 전체 거부합니다. 이는 특정 이슈 제공자·실제 운영 대상·API의 채택이 아닙니다. 실제 제공자·자격 증명·실행 어댑터는 Task 5b에서 선택·연결하며, 제공자 연동이 없다는 이유로 입력을 무검증 통과시키지 않습니다.
+Task 3b의 논리 액션은 CREATE_ISSUE 한 종류로 한정하며 parameters는 title·description만 허용합니다. targetRef는 호출자가 서버에서 구성한 허용 목록과 대조하고 빈 목록은 전체 거부합니다. 이 논리 검증 자체가 외부 실행 권한을 부여하지 않으며 실제 GitHub 제공자·자격 증명·실행 어댑터는 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따릅니다. 제공자 연동 여부와 무관하게 입력 검증은 유지합니다.
 
-targetRef는 영구 불변인 제공자/provider와 목적지/destinationId의 결속 식별자로 사용합니다. 기존 ref의 재매핑·폐기 식별자 재사용은 금지하고 목적지가 바뀌면 후속 계약의 새 제안에 새 ref와 새 명시적 승인이 필요합니다. registryRevision 변경도 같은 ref를 다른 목적지로 바꾸는 수단이 될 수 없습니다. 후속 Task 5b 도입 시 서버가 정규 binding(provider, destinationId, registryRevision)을 추가해 새 버전의 액션 스냅샷·해시·결정에 결속하고 실행 직전에 다시 검증해야 합니다. 현재 v1 LLM/API/해시 규약에 provider 필드를 추가한 것은 아닙니다. 현재 v1 액션/WAITING에는 이 binding을 소급 추가하지 않으며 자동 실행하지 않습니다. 이미 APPROVED인 사건을 되돌리지 않고, 새 제안·승인 계약을 후속 단계에 마련하기 전에는 기존 WAITING의 외부 실행을 차단합니다. 이 기준을 구현한 새 v2 결속·등록 마스터·승인 실행 의도/복구는 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따릅니다. 기존 v1은 그대로 보존하며 운영에는 자동 적용하지 않습니다.
+신규 AI 응답은 마스킹·스키마 검증 뒤 title/description의 잔존 `@`와 LF·TAB 이외 ISO 제어 문자를 `ACTION_NOT_ALLOWED`로 거절하고 보정 호출 없이 폴백합니다. 저장된 과거 v1 응답은 당시 검증 계약을 유지합니다. 그중 텍스트만 새 v2 실행 기준에 맞지 않는 정상 분석은 원문 v1 고정본·`PENDING_APPROVAL`·기존 `APPROVAL_REQUEST` 알림으로 수동 검토에 인계합니다. 조회의 `ACTION_REVIEW_ONLY`, 새 승인 409·반려 허용·실행 의도 0·Slack 수동 검토 표시를 함께 적용하며 변조/마스킹 변경·알려진 비밀·대상 재매핑은 호환 인계를 허용하지 않습니다. 원래 분석/제안을 고쳐 쓰거나 기존 완료 결정의 replay 계약을 바꾸지 않습니다. 이 교정은 새 상위 상태나 DB 마이그레이션을 추가하지 않으며 운영 적용 여부는 [README 현재 상태](README.md#현재-구현과-운영)와 구분합니다.
+
+targetRef는 영구 불변인 provider/destinationId의 결속 식별자입니다. 기존 ref 재매핑·폐기 식별자 재사용은 금지하고 목적지가 바뀌면 새 ref·새 제안·새 명시적 승인이 필요합니다. 서버의 v2 binding/해시·등록 마스터·승인 후 실행/복구는 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따릅니다. LLM v1 규약에 실행 권한을 추가하거나 기존 v1 스냅샷·WAITING 감사에 binding/실행 의도를 소급 주입하지 않습니다. 상세 정책은 [POLICY](POLICY.md#논리-대상의-불변-결속), 제품 기본 off와 실제 운영 활성화는 [README](README.md#현재-구현과-운영)를 따릅니다.
 
 
 v1 evidence는 stackFrameIndexes 외에 causeIndexes와 httpLocation을 선택 참조로 허용합니다. 프레임·원인은 3a의 실제 전달 배열 인덱스, 가이드는 전달한 guideId·revision·sectionId 조합, HTTP 위치는 전달한 method·route와 정확히 대조합니다. 근거 객체마다 참조 종류 하나 이상이 필요하며 미전달 근거·임의 필드·액션·대상은 거절합니다. 이는 프레임 없는 원인 메시지와 예외 없는 HTTP 오류를 3a 계약 안에서 검증하는 구체화이며 LLM 호출·상태 전이를 추가하는 API 변경은 아닙니다.
@@ -694,4 +696,4 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 
 V8의 최소 `TB_TRIAGE_REPLAY_GUARD`는 EVENT/DECISION 도메인 분리 SHA-256·출처 FK·원래 이벤트 숫자 ID·생성 시각만 보존합니다. 살아 있는 사건/결정은 기존 HMAC replay 계약을 먼저 처리합니다. 내용 삭제 후 같은 출처/발생 ID는 본문/시각을 바꿔도 404, 과거 운영자/결정 키를 새 사건/다른 출처에 적용하면 409입니다. 새 발생 ID/결정 키만 새 요청이 될 수 있습니다. SOURCE/TARGET/예산/게이트/guard/Flyway/백업은 삭제하지 않습니다. 보관 예외와 배포/복원/롤백 하한은 POLICY·30 기록을 따릅니다.
 
-현재 운영 DB/앱은 V8·issues입니다. guard-aware 이미지·최소 권한·V8 암호화 백업/PC 수신/두 격리 복원·scan 0건·미만료 단건 SKIPPED/무변경을 확인했습니다. 매시간 예약과 수동/실제 launchd 최초 실행 각 0건을 확인했으며 실제 만료 내용 삭제/다음 자연 주기는 미관찰입니다. 상세한 실제 범위는 [30 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 저장소의 기본 off 예시와 운영자의 명시적 활성화를 구분합니다.
+현재 운영 DB/앱은 V8·issues입니다. guard-aware 이미지·최소 권한·V8 암호화 백업/PC 수신/두 격리 복원·scan 0건·미만료 단건 SKIPPED/무변경을 확인했습니다. 매시간 예약과 수동/실제 launchd 최초 실행 각 0건을 확인했습니다. 이후 정기 정리의 최근 정상 상태는 [30 후속 관찰](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 내용 삭제와 다음 새 백업 생성/새 파일 자동 수신은 미관찰입니다. 저장소의 기본 off 예시와 운영자의 명시적 활성화를 구분합니다.

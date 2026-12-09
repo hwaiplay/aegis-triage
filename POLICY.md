@@ -4,7 +4,7 @@
 
 2026년 12월 9일 정한 운영 백업 기준입니다. Mac 실행 중 매시간 검사하여 마지막 성공 후 23시간이 지나면 새 백업 1개를 만들고 시작 시 확인합니다. 전용 age 1.4.0 공개 수신자로 암호화하고 개인키는 Windows 운영자 PC에만 둡니다. Windows의 전용 읽기 SSH 키는 고정 암호문 목록/다운로드만 허용하며 로그인 중 매시간·로그인 시 누락분을 가져옵니다. PC 중단/로그아웃/연결 단절 시 호스트 밖 복사가 지연되므로 복구 지점은 마지막 실제 수신·검증된 백업입니다.
 
-작업은 300초·각 SQL/암호문 256 MiB·전용 암호문 루트 1 GiB로 제한하고 초과·시계 역행·권한/키/암호화/전송 실패는 중단합니다. 기존 수동/새 암호화 백업에 자동 삭제를 도입하지 않습니다. 용량 부족 시 운영자가 별도 보관/삭제 정책을 확정한 뒤 정확한 파일을 처리하며 업무 30일 보관을 백업 삭제 주기로 사용하지 않습니다.
+작업 기한은 300초·각 SQL/암호문 256 MiB·전용 암호문 루트 1 GiB로 제한하고 초과·시계 역행·권한/키/암호화/전송 실패는 중단합니다. 시간 초과·인터럽트를 준비 미완료로 재시도하지 않으며 실패 뒤 소유 격리 복원 컨테이너의 제거 시도만 별도 30초로 제한합니다. 기존 수동/새 암호화 백업에 자동 삭제를 도입하지 않습니다. 용량 부족 시 운영자가 별도 보관/삭제 정책을 확정한 뒤 정확한 파일을 처리하며 업무 30일 보관을 백업 삭제 주기로 사용하지 않습니다.
 
 복원은 실제 호스트 밖 암호문의 전체 인증 복호화 후 새 소유 label·network none·포트/운영 볼륨/운영 비밀 없는 고정 MySQL 8.4.11 격리 컨테이너에서만 검증합니다. V7/V8 각각의 전체 스키마/제약·한글 DDL·Flyway 체크섬과 같은 파일을 두 번 복원한 데이터 일치를 확인하며 운영 복원·앱 중단을 포함하지 않습니다. SQL에 없는 계정/비밀/호스트 설정과 개인키 복구는 별도 과제입니다. 구현·실제 적용·독립 검증은 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다.
 
@@ -17,7 +17,7 @@ Task 4b 구현의 현재 경계는 [Slack 전달 기록](docs/development-planni
 
 이지스 트리아지는 오류 이벤트를 정제·분석하고 사람의 승인을 거친 후속 액션만 실행하는 백엔드 서버를 목표로 합니다. 이 문서는 그 과정의 인증 경계, 중복 과금 방지, 민감정보 보호, 장애 처리와 승인 기준을 정합니다.
 
-현재 구현은 프로젝트 골격·실행 프로필·Task 2a 저장·Task 2b 수신 경계·Task 2c 지문 집계입니다. Task 2a의 시작 1·변환 2·MySQL 영속성 6개에 Task 2b의 마스킹/파싱/설정 및 실제 HTTP 테스트를 추가했습니다. Task 2a Entity/Repository 3개씩과 Mac mini MySQL의 db 프로필 연결·매핑·저장/조회·롤백·UTC·권한을 검증했고 수동 V1은 Flyway에 편입했습니다. 실행·검증은 [Task 2a 구현 기록](docs/development-planning/08-task-2a-persistence.md), 물리 자원은 [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)을 따릅니다. Task 2b에서 웹훅 인증·입력 제한·마스킹·접수/조회·전송 멱등성도 구현했습니다. 검증 범위와 실행 설정은 [Task 2b 기록](docs/development-planning/09-task-2b-intake.md)을 따릅니다. Task 2c의 지문 fp1·V2·600초 중복/횟수·보관·롤백은 [Task 2c 기록](docs/development-planning/10-task-2c-fingerprint.md) 범위에서 검증했습니다. Task 3a의 핵심 근거 보존을 접수/DB에 연결하고 조회 비노출·용량 부족 표시·기존 계약/재시작을 검증했습니다. Task 3b에 v1 출력·전달 근거·논리 액션/대상 검증과 보정/폴백 순수 판정을 구현했으며 [구현 기록](docs/development-planning/13-task-3b-output.md)의 검증 범위를 따릅니다. 실제 컨텍스트 분석 작업·LLM·분석 결과 저장·비용 예약의 변경과 검증 상태는 [Task 3c 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. Slack 전달의 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따르며 사람의 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따르며 새 v2 GitHub 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)의 기본 off 구현/검증 범위를 따르며 현재 운영에는 미적용입니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능 도입 시 지켜야 할 기준입니다.
+접수·중복 집계·분석·알림·사람의 결정과 승인 후 실행 및 보관 정리의 구현은 각 Task 기록을 따릅니다. 제품의 기능 기본값과 실제 운영 활성화는 [README 현재 상태](README.md#현재-구현과-운영)에서 구분하고, 운영 실행 증거는 [30 기록](docs/development-planning/30-retention-cleanup.md)을 기준으로 합니다. 아래의 “반드시”, “금지”, “적용”은 해당 기능이 지켜야 할 정책이며 문서 작성만으로 검증 완료를 뜻하지 않습니다.
 
 - 현재 환경: Java 21, Spring Boot 4.1.1·Spring MVC, Gradle Wrapper 9.8.1, 서버 apps/server, 기본 패키지 io.aegistriage.
 - 기본 local은 DB 없이 127.0.0.1:8080에서 실행합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD가 필수이며 local과 함께 활성화하지 않습니다. Task 2b에서 동시 활성화 시 시작을 거부하고 테스트했습니다. DB 없는 실행을 업무 인증·필수 저장의 우회 수단으로 쓰지 않습니다.
@@ -168,6 +168,8 @@ LLM 출력은 버전 있는 지정 JSON 스키마의 검증을 통과해야 합�
 
 confidence는 모델의 추정값이며 검증된 확률·실행 권한이 아닙니다. severity·confidence가 높아도 자동 승인하지 않습니다. 근거가 없거나 허용된 액션을 안전하게 제안할 수 없으면 필드를 꾸며내지 않고 폴백합니다. 검증된 suggestedAction도 승인 전에는 제안 데이터입니다.
 
+신규 AI 응답은 마스킹과 스키마 검증 후에도 액션 title/description에 `@` 또는 LF·TAB 이외의 ISO 제어 문자가 남으면 `ACTION_NOT_ALLOWED`로 즉시 폴백합니다. 형식 보정 호출로 이 제한을 우회하지 않습니다. 과거 저장 응답의 v1 검증은 당시 계약을 유지하고, 새 제한을 이유로 원래 분석이나 제안을 수정하지 않습니다.
+
 ### 재시도와 폴백 한도
 
 | 발생 조건 | 허용 처리 |
@@ -227,7 +229,9 @@ Task 4a는 저장한 정상 분석의 제안만 다시 검증해 고정 액션·
 
 ### 논리 대상의 불변 결속
 
-targetRef는 영구 불변인 provider+destinationId 결속 식별자입니다. 같은 ref를 다른 목적지로 재매핑하거나 폐기한 식별자를 재사용하지 않습니다. 목적지 변경은 후속 계약의 새 제안에 새 ref·새 고정본·새 명시적 승인을 요구하며 registryRevision 변경으로 재매핑을 허용하지 않습니다. 후속 Task 5b 도입 시 서버가 정규 binding(provider, destinationId, registryRevision)을 추가해 새 버전 액션 스냅샷/해시/결정에 결속하고 실행 직전에 동일 결속·현재 권한을 검증해야 합니다. 현재 v1 LLM/API/해시 규약에 provider 필드를 추가한 것은 아닙니다. 기존 v1 액션과 APPROVED/WAITING 감사는 보존하고 실행 대상에서 제외하며 binding을 소급 주입하거나 자동 실행하지 않습니다. 기존 APPROVED는 되돌릴 수 없으며 새 제안·승인 계약을 후속 단계에서 마련하기 전에는 기존 WAITING의 외부 실행을 차단합니다. 새 v2 불변 binding·등록 마스터·승인 실행 인계는 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)의 구현을 따릅니다. 기존 v1의 소급 실행 금지는 유지하며 현재 운영에는 미적용입니다.
+targetRef는 영구 불변인 provider+destinationId 결속 식별자입니다. 같은 ref를 다른 목적지로 재매핑하거나 폐기한 식별자를 재사용하지 않습니다. 목적지 변경은 새 ref·새 고정 제안·새 명시적 승인을 요구하며 registryRevision 변경으로 재매핑을 허용하지 않습니다. 서버가 새 v2 스냅샷/해시/결정에 binding(provider, destinationId, registryRevision)을 결속하고 실행 직전에 같은 결속과 현재 권한을 검사합니다. LLM의 v1 논리 액션 규약에 목적지 권한을 추가하는 것은 아닙니다. 기존 v1 스냅샷·APPROVED/WAITING·감사는 보존하고 v2 결속이나 실행 의도를 소급 주입하지 않습니다. 새 v2 구현은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md), 제품 기본 off와 운영 issues 활성화의 구분은 [README 현재 상태](README.md#현재-구현과-운영)를 따릅니다.
+
+기존 정상 저장 분석의 액션 텍스트에 위 문자가 남아 새 v2 실행 조건만 만족하지 못하는 경우는 원문 v1 고정본으로 `PENDING_APPROVAL`과 기존 `APPROVAL_REQUEST` 알림을 원자 저장해 수동 검토로 인계할 수 있습니다. 이 v1 검토 전용 제안은 조회에서 `ACTION_REVIEW_ONLY`로 표시하고 새 승인은 409로 차단하되 권한 있는 반려는 허용합니다. Slack에도 수동 검토 전용·승인/외부 실행 불가를 표시하며 실행 의도는 만들지 않습니다. 원래 저장 검증·근거·마스킹·알려진 비밀·고정 해시·불변 목적지 검사를 완화하지 않으므로 변조·민감정보/알려진 키·대상 재매핑은 이 호환 인계로 우회할 수 없습니다. 정상 v1의 기존 결정 계약과 이미 완료된 결정 replay는 유지합니다.
 
 ### 승인과 실행 조건
 
@@ -285,4 +289,4 @@ Task 5a는 기존 운영자 Bearer에 기본 비활성 결정 역할과 SADARI/p
 
 기본 preview인 독립 JDBC 명령은 명시적 단건 apply만 허용합니다. 기한/상태/진행·UNKNOWN/게이트/대표/FK/guard를 잠금 후 서버 UTC로 재검증하고 100이벤트·5,000행 상한 안에서 원자 삭제합니다. SOURCE/TARGET/예산/게이트/guard/Flyway/백업은 보존합니다. commit 결과 불명확은 재확인 필요로 보고하며 자동 재시도하지 않습니다. 앱 계정 DELETE 확대·쿨다운 만료 시 삭제·진행 예약 환급·구버전 앱으로 삭제 후 rollback은 허용하지 않습니다.
 
-V8·guard-aware 이미지/권한·V8 암호화 백업 및 호스트 밖 격리 복원·수동 검증 뒤만 운영 정리를 활성화합니다. 운영 V8·guard-aware 이미지/최소 권한·호스트 밖 두 격리 복원·수동 무삭제 검증을 확인했습니다. 운영은 매시간 예약과 수동/실제 launchd 최초 실행 각 0건까지 확인했으며 실제 만료 내용 삭제/다음 자연 주기는 미관찰입니다. 30 기록을 따르고 저장소의 예시는 기본 off를 유지합니다. backup의 명시적 수동 `--force`는 23시간 대기만 우회하고 시간 역행/용량/암호화/잠금/덮어쓰기 방지를 유지합니다. 예약 백업은 기존 간격과 no-force를 유지합니다.
+V8·guard-aware 이미지/권한·V8 암호화 백업 및 호스트 밖 격리 복원·수동 검증 뒤만 운영 정리를 활성화합니다. 운영 V8·guard-aware 이미지/최소 권한·호스트 밖 두 격리 복원·수동 무삭제 검증을 확인했습니다. 운영은 매시간 예약과 수동/실제 launchd 최초 실행 각 0건을 확인했습니다. 이후 정기 정리의 최근 정상 상태는 [30 후속 관찰](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 내용 삭제와 다음 새 백업 생성/새 파일 자동 수신은 미관찰이며 저장소의 예시는 기본 off를 유지합니다. backup의 명시적 수동 `--force`는 23시간 대기만 우회하고 시간 역행/용량/암호화/잠금/덮어쓰기 방지를 유지합니다. 예약 백업은 기존 간격과 no-force를 유지합니다.

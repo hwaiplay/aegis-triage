@@ -83,6 +83,8 @@ class TriageExecutionIntegrationTests {
     @Autowired private TriageDecisionSettings decisionSettings;
     @Autowired private TriageExecutionSettings executionSettings;
     @Autowired private TriageExecutionPersistence executions;
+    @Autowired private io.aegistriage.triage.TriageNotificationPersistence notifications;
+    @Autowired private TriageNotificationRenderer notificationRenderer;
     @Autowired private TriageAiSettings ai;
     @Autowired private FingerprintV1 fingerprints;
     @Autowired private PlatformTransactionManager manager;
@@ -125,6 +127,8 @@ class TriageExecutionIntegrationTests {
                 required("AEGIS_TEST_MIGRATION_USERNAME"), required("AEGIS_TEST_MIGRATION_PASSWORD")));
         admin.update("UPDATE TB_TRIAGE_EXECUTION_GATE SET ACTIVE_EXECUTION_SN=NULL,LEASE_UNTIL_DT=NULL,"
                 + "NEXT_PERMIT_DT=NULL,UTC_DAY_DT=NULL,PERMIT_CNT=0");
+        admin.update("UPDATE TB_TRIAGE_NOTIFICATION_GATE SET NEXT_ALLOWED_DT='1970-01-01 00:00:00' "
+                + "WHERE TRIAGE_NOTIFICATION_SN IS NULL");
         sourceId = new TransactionTemplate(manager).execute(tx -> sources.save(
                 TriageSource.register(SOURCE, "sadari-api", TriageApiSettings.sha256(KEY), now)).getId());
     }
@@ -220,6 +224,96 @@ class TriageExecutionIntegrationTests {
         assertThat(current.retainUntil()).isEqualTo(now.plus(Duration.ofDays(30)));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?",
                 Long.class, event)).isEqualTo(4);
+    }
+
+    @Test
+    void legacyUnsafeActionIsNotifiedOnceAsReviewOnlyAndCanBeRejectedButNeverApproved() throws Exception {
+
+        long event = analyzed("legacy-review", RESULT.replace("정제 오류 확인", "Inspect @oncall"));
+        Candidate original = candidate(event);
+        var fixed = snapshots.prepare(original, "");
+        var worker = new TriageApprovalWorker(approvals, snapshots, ai, clock);
+        assertThat(worker.runBatch()).isEqualTo(1);
+        assertThat(worker.runBatch()).isZero();
+        assertThat(new TriageApprovalWorker(approvals, snapshots, ai, clock).runBatch()).isZero();
+        assertThat(approvals.prepare(original, snapshots.prepareNew(original, ""))).isTrue();
+        var view = events.find(event);
+        assertThat(view.status()).isEqualTo(TriageStatus.PENDING_APPROVAL);
+        assertThat(view.version()).isEqualTo(2);
+        assertThat(view.action().blockReason()).isEqualTo("ACTION_REVIEW_ONLY");
+        assertThat(view.action().proposal().has("snapshotVersion")).isFalse();
+        assertThat(view.action().proposal().at("/parameters/title").asText()).isEqualTo("Inspect @oncall");
+        assertThat(view.action().actionHash()).isEqualTo(fixed.hash());
+        assertThat(candidate(event)).isEqualTo(original);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ACTION WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(3);
+        now = now.plusSeconds(2);
+        var claim = notifications.claim(view.notification().notificationId(), Duration.ofSeconds(30));
+        assertThat(claim).isNotNull();
+        assertThat(notificationRenderer.render(claim)).contains("ACTION_REVIEW_ONLY", "승인·외부 실행 불가", "반려 가능")
+                .doesNotContain("@oncall");
+        String body = decisionBody(event);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            var get = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
+                    + "/api/v1/triage/events/" + event)).header("Authorization", "Bearer " + OPERATOR).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(get.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(get.body()).at("/action/blockReason").asText()).isEqualTo("ACTION_REVIEW_ONLY");
+            assertThat(httpDecision(client, event, "approvals", "review-approve", body).statusCode()).isEqualTo(409);
+            assertThat(events.find(event).status()).isEqualTo(TriageStatus.PENDING_APPROVAL);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_ACTION_DECISION WHERE TRIAGE_EVENT_SN=?",
+                    Long.class, event)).isZero();
+            var rejected = httpDecision(client, event, "rejections", "review-reject", body);
+            assertThat(rejected.statusCode()).isEqualTo(200);
+            var replay = httpDecision(client, event, "rejections", "review-reject", body);
+            assertThat(replay.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(replay.body()).path("decisionId"))
+                    .isEqualTo(json.readTree(rejected.body()).path("decisionId"));
+        }
+        assertThat(events.find(event).status()).isEqualTo(TriageStatus.REJECTED);
+        assertThat(events.find(event).action().actionHash()).isEqualTo(fixed.hash());
+        assertThat(events.find(event).action().proposal().at("/parameters/title").asText())
+                .isEqualTo("Inspect @oncall");
+        assertThat(candidate(event)).isEqualTo(original);
+        assertThat(executions.view(event)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_ACTION_EXECUTION WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_ACTION_DECISION WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(1);
+    }
+
+    @Test
+    void completedLegacyMentionApprovalStillReplaysItsOriginalReceiptWithoutNewPermission() throws Exception {
+
+        long event = analyzed("legacy-approved-review", RESULT.replace("정제 오류 확인", "Inspect @oncall"));
+        Candidate original = candidate(event);
+        assertThat(approvals.prepare(original, snapshots.prepare(original, ""))).isTrue();
+        String body = decisionBody(event);
+        var command = decisionPayloads.parse(body.getBytes(StandardCharsets.UTF_8), "old-approved-key", event,
+                true, OPERATOR);
+        // 변경 전 허용되던 v1 결정을 준비하고 새 정책의 완료 재전송 호환성을 확인
+        var prior = decisionStore.decide(command, decisionSettings.authority(), review -> true);
+        assertThat(prior.status()).isEqualTo("APPROVED");
+        var replay = decisions.decide(command);
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.decisionId()).isEqualTo(prior.decisionId());
+        assertThat(replay.version()).isEqualTo(prior.version());
+        assertThat(replay.executionStatus()).isEqualTo("WAITING");
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            var response = httpDecision(client, event, "approvals", "old-approved-key", body);
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(response.body()).path("decisionId").longValue()).isEqualTo(prior.decisionId());
+        }
+        assertThat(executions.view(event)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_ACTION_DECISION WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?",
+                Long.class, event)).isEqualTo(4);
+        assertThat(candidate(event)).isEqualTo(original);
     }
 
     @Test
@@ -522,6 +616,15 @@ class TriageExecutionIntegrationTests {
 
     private long pending(String occurrence, boolean bound) {
 
+        long event = analyzed(occurrence, RESULT);
+        Candidate candidate = candidate(event);
+        var proposal = bound ? snapshots.prepareNew(candidate, "") : snapshots.prepare(candidate, "");
+        assertThat(approvals.prepare(candidate, proposal)).isTrue();
+        return event;
+    }
+
+    private long analyzed(String occurrence, String result) {
+
         now = now.plusSeconds(600);
         var input = json.createObjectNode().put("source", SOURCE).put("service", "sadari-api")
                 .put("environment", "prod").put("sourceEventId", occurrence).put("occurredAt", now.toString())
@@ -541,11 +644,18 @@ class TriageExecutionIntegrationTests {
                 new TriageAnalysisContext.Limits()).select(stored, false, List.of(), text -> 100, 0);
         admin.update("UPDATE CT_TRIAGE_ANALYSIS_JOB SET CONTEXT_CN=? WHERE TRIAGE_EVENT_SN=?",
                 context.contextJson(), event);
-        assertThat(analyses.finish(work, new TriageAnalysisPersistence.Resolution(false, null, RESULT))).isTrue();
-        Candidate candidate = candidate(event);
-        var proposal = bound ? snapshots.prepareNew(candidate, "") : snapshots.prepare(candidate, "");
-        assertThat(approvals.prepare(candidate, proposal)).isTrue();
+        assertThat(analyses.finish(work, new TriageAnalysisPersistence.Resolution(false, null, result))).isTrue();
         return event;
+    }
+
+    private HttpResponse<String> httpDecision(HttpClient client, long event, String operation, String key,
+            String body) throws Exception {
+
+        return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
+                + "/api/v1/triage/events/" + event + "/" + operation))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + OPERATOR)
+                .header("Idempotency-Key", key).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private Candidate candidate(long event) {

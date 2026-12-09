@@ -88,7 +88,7 @@ DB 유일키/교착 충돌 처리에 원문 오류나 비밀을 노출하지 않
 자동 정리 배치는 추가하지 않습니다.
 
 [V6 SQL](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)은
-V1~V5를 보존하고 `TH_TRIAGE_ACTION_DECISION` 17컬럼을 추가합니다. 현재 스키마는 12개 업무 테이블·165컬럼입니다.
+V1~V5를 보존하고 `TH_TRIAGE_ACTION_DECISION` 17컬럼을 추가합니다. V6 당시 스키마는 12개 업무 테이블·165컬럼입니다.
 actor+키 해시·이벤트별 유일성, 결정/사건/분석/고정 액션 해시의 복합 FK와 상태 이력의 결정/사건/버전 FK를 적용합니다.
 액션 CHECK는 이 단계의 `NOT_REQUESTED/WAITING`과 버전만 최소 확장합니다.
 MySQL DDL 전체는 자동 롤백되지 않으므로 실패 시 부분 적용과 이력을 확인하고 repair/skip을 임의 실행하지 않습니다.

@@ -1,7 +1,5 @@
 package io.aegistriage.triage.web;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,12 +14,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 final class SlackIncomingWebhook implements AutoCloseable {
 
@@ -81,8 +76,8 @@ final class SlackIncomingWebhook implements AutoCloseable {
         try {
             HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(timeout)
                     .header("Content-Type", "application/json")
-                    .POST(new OncePublisher(payloadJson.getBytes(StandardCharsets.UTF_8))).build();
-            future = client.sendAsync(request, response -> new BoundedBody());
+                    .POST(HttpBodies.once(payloadJson.getBytes(StandardCharsets.UTF_8))).build();
+            future = client.sendAsync(request, response -> HttpBodies.bounded(MAX_BYTES));
             long wait = timeout.toNanos() - (System.nanoTime() - started);
             if (wait <= 0) {
                 throw new TimeoutException();
@@ -144,90 +139,5 @@ final class SlackIncomingWebhook implements AutoCloseable {
     }
 
     record Delivery(Kind kind, String reasonCode, Duration retryAfter) {
-    }
-
-    private static final class OncePublisher implements HttpRequest.BodyPublisher {
-
-        private final HttpRequest.BodyPublisher delegate;
-        private final AtomicBoolean subscribed = new AtomicBoolean();
-
-        private OncePublisher(byte[] content) {
-
-            delegate = HttpRequest.BodyPublishers.ofByteArray(content);
-        }
-
-        @Override
-        public long contentLength() {
-
-            return delegate.contentLength();
-        }
-
-        @Override
-        public void subscribe(Flow.Subscriber<? super ByteBuffer> subscriber) {
-
-            if (subscribed.compareAndSet(false, true)) {
-                delegate.subscribe(subscriber);
-            } else {
-                subscriber.onSubscribe(new Flow.Subscription() {
-
-                    @Override
-                    public void request(long count) {
-                    }
-
-                    @Override
-                    public void cancel() {
-                    }
-                });
-                subscriber.onError(new IllegalStateException("Repeated webhook transmission blocked"));
-            }
-        }
-    }
-
-    private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
-
-        private final CompletableFuture<byte[]> body = new CompletableFuture<>();
-        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        private Flow.Subscription subscription;
-
-        @Override
-        public CompletionStage<byte[]> getBody() {
-
-            return body;
-        }
-
-        @Override
-        public void onSubscribe(Flow.Subscription value) {
-
-            subscription = value;
-            value.request(1);
-        }
-
-        @Override
-        public void onNext(List<ByteBuffer> buffers) {
-
-            for (ByteBuffer buffer : buffers) {
-                if (buffer.remaining() > MAX_BYTES - bytes.size()) {
-                    subscription.cancel();
-                    body.completeExceptionally(new IOException("Webhook response exceeded its byte limit"));
-                    return;
-                }
-                byte[] part = new byte[buffer.remaining()];
-                buffer.get(part);
-                bytes.writeBytes(part);
-            }
-            subscription.request(1);
-        }
-
-        @Override
-        public void onError(Throwable throwable) {
-
-            body.completeExceptionally(new IOException("Webhook response failed"));
-        }
-
-        @Override
-        public void onComplete() {
-
-            body.complete(bytes.toByteArray());
-        }
     }
 }

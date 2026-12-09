@@ -1,6 +1,6 @@
 # Task 4a 승인 대기 구성
 
-이 문서의 10개/128컬럼·PENDING 의도·102/62 검증은 Task 4a 당시 기록입니다. 현재 V5 Slack 발송 상태·기본 비활성·11개/148컬럼과 실제 검증 범위는 [Task 4b](16-task-4b-slack.md)를 따릅니다.
+이 문서의 10개/128컬럼·PENDING 의도·102/62 검증은 Task 4a 당시 기록입니다. 이후 Task 4b의 V5 Slack 발송·11개/148컬럼과 당시 기본 비활성 검증은 [4b 기록](16-task-4b-slack.md), 현재 운영 활성화와 V8 상태는 [README 현재 상태](../../README.md#현재-구현과-운영)를 따릅니다.
 
 Task 3c가 저장한 정상 `ANALYZED` 분석을 고정 제안과 `PENDING_APPROVAL`로 인계합니다.
 사람의 승인 결정이나 외부 쓰기 허가는 발급하지 않습니다. LLM 호출·Slack 전송·승인/반려 API·외부 실행·배포는 없습니다.
@@ -20,6 +20,8 @@ Task 3c가 저장한 정상 `ANALYZED` 분석을 고정 제안과 `PENDING_APPRO
 저장 제안이 달라지면 안전하지 않은 분석으로 보고 인계를 중단합니다. 정상 제안은 고정된 필드 순서의
 JSON을 UTF-8 SHA-256으로 해시합니다. MySQL이 JSON 키/공백을 재정렬해도 조회 시 같은 정규 형식으로
 해시를 검증합니다. 원래 분석 결과·provenance·analysisVersion은 변경하지 않습니다.
+
+신규 AI 응답의 잔존 `@`/비허용 제어 문자는 3b에서 즉시 폴백하지만, 과거 정상 저장 응답은 당시 v1 검증으로 읽습니다. 이 과거 제안의 텍스트만 새 v2 실행 기준에 맞지 않으면 원래 v1 스냅샷/해시로 기존 `PENDING_APPROVAL`·`APPROVAL_REQUEST` 인계를 유지합니다. 새 결속을 소급 추가하지 않고 공통 검토 전용 판정으로 조회 `ACTION_REVIEW_ONLY`·새 승인 409·반려 허용·Slack 수동 검토 표시·실행 의도 0을 맞춥니다. 민감정보/알려진 키·해시/근거 훼손·동일 ref 목적지 재매핑은 호환 인계의 사유가 아닙니다.
 
 ## 원자성·재시도·보관
 
@@ -64,7 +66,7 @@ analysisId/analysisVersion, proposal, actionHash, executionStatus, blockReason, 
 ## V4와 운영 경계
 
 [V4 SQL](../../apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql)은 기존
-V1~V3를 보존하고 `CT_TRIAGE_ACTION` 1개·12컬럼을 추가합니다. 현재 업무 테이블은 10개·128컬럼입니다.
+V1~V3를 보존하고 `CT_TRIAGE_ACTION` 1개·12컬럼을 추가합니다. V4 당시 업무 테이블은 10개·128컬럼입니다.
 분석의 사건/버전 유일키와 액션의 복합 FK로 다른 사건/버전 연결을 거절합니다. 알림에도 사건 복합 FK를
 추가하고 기존 FALLBACK CHECK를 APPROVAL_REQUEST까지 확장합니다. 원래 단일 분석 FK는 유지하며
 추가 복합 FK/인덱스의 `_EVENT` 접미사는 같은 부모를 참조하는 사건 범위 제약을 구분합니다.

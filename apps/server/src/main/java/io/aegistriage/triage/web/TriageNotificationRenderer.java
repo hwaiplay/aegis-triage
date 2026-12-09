@@ -69,9 +69,13 @@ final class TriageNotificationRenderer {
             text.append("원인 추정: ").append(safe(result.path("rootCause").stringValue(), 700)).append('\n');
             text.append("고정 액션: ").append(message.actionId()).append(" / 버전 ")
                     .append(message.actionVersion()).append(" | 제안: CREATE_ISSUE\n");
-            text.append("알림 준비 시점 대상 허용: ")
-                    .append(ai.snapshot().targets().contains(action.path("targetRef").stringValue())
-                        ? "예 (승인 권한·상태는 별도 확인)" : "아니오 (TARGET_NOT_ALLOWED)").append('\n');
+            if (snapshots.reviewOnly(action)) {
+                text.append("수동 검토 전용 (ACTION_REVIEW_ONLY) | 승인·외부 실행 불가, 반려 가능\n");
+            } else {
+                text.append("알림 준비 시점 대상 허용: ")
+                        .append(ai.snapshot().targets().contains(action.path("targetRef").stringValue())
+                            ? "예 (승인 권한·상태는 별도 확인)" : "아니오 (TARGET_NOT_ALLOWED)").append('\n');
+            }
         }
         text.append("발생 횟수: 총 ").append(message.occurrenceCount()).append("회 (전송 준비 시점)\n");
         text.append("이벤트: ").append(claim.eventId()).append(" / 버전 ").append(message.eventVersion()).append('\n');

@@ -42,6 +42,26 @@ class TriageNotificationTests {
     private final TriageNotificationRenderer renderer = new TriageNotificationRenderer(snapshots, ai, settings);
 
     @Test
+    void legacyReviewOnlyProposalSendsAnExplicitNonExecutableNotification() {
+
+        Message before = claim(false, "정상 분석", "확인이 필요한 가설").message();
+        var result = json.readTree(before.resultJson());
+        ((tools.jackson.databind.node.ObjectNode) result.at("/suggestedAction/parameters"))
+                .put("title", "Inspect @oncall");
+        String stored = json.writeValueAsString(result);
+        var candidate = new io.aegistriage.triage.TriageApprovalPersistence.Candidate(1, before.analysisId(),
+                before.analysisVersion(), stored, before.contextJson(), before.configJson());
+        var fixed = snapshots.prepare(candidate, "");
+        Message message = new Message(before.kind(), before.service(), before.environment(), "PENDING_APPROVAL",
+                2, before.occurredAt(), before.occurrenceCount(), before.analysisId(), before.analysisVersion(),
+                stored, before.reasonCode(), before.contextJson(), before.configJson(), before.actionId(),
+                before.actionVersion(), fixed.snapshotJson(), fixed.hash());
+        String rendered = renderer.render(new Claim(1, 1, "execution", 0, NOW.plusSeconds(30), 0, message));
+        assertThat(rendered).contains("ACTION_REVIEW_ONLY", "수동 검토 전용", "승인·외부 실행 불가", "반려 가능")
+                .doesNotContain("알림 준비 시점 대상 허용: 예", "@oncall");
+    }
+
+    @Test
     void v2FixedProposalRendersBeforeAndAfterExecutionWithoutChangingItsHashOrExposingBindingDetails() {
 
         var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);

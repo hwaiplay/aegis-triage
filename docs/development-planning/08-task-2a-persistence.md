@@ -2,7 +2,7 @@
 
 확인일: 2026년 12월 6일. 출처·이벤트·상태 이력의 Entity/Repository와 실제 MySQL 저장 기반을 구현·검증했습니다. 웹훅 인증·마스킹·지문 중복·분석·승인 API는 Task 2b 이후 범위입니다.
 
-이 문서의 3개 테이블·V1 결과는 당시 기록입니다. 현재 관리 명령은 저장소의 V1~V7까지 적용하며 [Task 5b·5c](26-task-5bc-execution.md)의 새 3개 테이블/최소 권한과 운영 V6 미적용 경계를 함께 확인합니다. 아래 V6까지의 당시 검증은  [Task 3c](14-task-3c-analysis.md)·[Task 4a](15-task-4a-approval.md)·[Task 4b](16-task-4b-slack.md)·[Task 5a](17-task-5a-decisions.md)의 분석/비용·고정 액션·발송 최소 권한과 12개 스키마·검증 환경을 함께 확인합니다. 서버의 자동 DDL/Flyway 실행은 여전히 없고 기존 Mac mini 영구 DB의 적용 버전은 [운영 기록](07-mac-mini-database.md)을 따릅니다.
+이 문서의 3개 테이블·V1 및 아래 V6까지의 검증은 각 Task 당시 기록입니다. 현재 관리 명령은 저장소의 V1~V8을 적용하며 서버의 자동 DDL/Flyway 실행은 없습니다. 환경별 적용 버전과 기능 활성화는 [README 현재 상태](../../README.md#현재-구현과-운영), 실제 운영 V8·최소 권한·백업/복원·정리는 [30 기록](30-retention-cleanup.md)을 따릅니다. 기존 Mac mini 개발/테스트 DB의 V2 기록은 [DB 운영 기록](07-mac-mini-database.md)에 보존합니다.
 
 ## 구현 범위
 
@@ -105,6 +105,6 @@ flyway_schema_history는 공식 이름과 컬럼을 유지하는 프레임워크
 
 ## Task 2c 이후 적용 사항
 
-위 테스트 수·3개 테이블/39개 컬럼·NULL 그룹 응답은 해당 Task 완료 당시 기록입니다. [Task 2c 구현](10-task-2c-fingerprint.md)에서 V1을 유지한 채 V2 지문 그룹을 추가했고 현재는 4개 업무 테이블·51개 컬럼입니다. fp1·600초·200/202/409·그룹 횟수/보관·동시성/재시작 검증과 기본 26개·MySQL 32개·build 결과는 2c 기록을 따릅니다. 새 발생의 동일 지문은 200/DUPLICATED이며 기존 HMAC 재전송/충돌 계약은 유지합니다.
+위 테스트 수·3개 테이블/39개 컬럼·NULL 그룹 응답은 해당 Task 완료 당시 기록입니다. [Task 2c 구현](10-task-2c-fingerprint.md)에서 V1을 유지한 채 V2 지문 그룹을 추가했고 Task 2c 당시에는 4개 업무 테이블·51개 컬럼이었습니다. 이후 현재 스키마/환경별 적용은 [README](../../README.md#현재-구현과-운영)를 따릅니다. fp1·600초·200/202/409·그룹 횟수/보관·동시성/재시작 검증과 기본 26개·MySQL 32개·build 결과는 2c 기록을 따릅니다. 새 발생의 동일 지문은 200/DUPLICATED이며 기존 HMAC 재전송/충돌 계약은 유지합니다.
 
-integrationTest의 현재 필수 변수는 기존 5개에 AEGIS_TEST_UPGRADE_DB_URL을 더한 6개입니다. 승격 DB는 주 테스트 DB와 다른 빈 일회용 aegis_triage_test_<소문자/숫자> 스키마로 준비하며 같은 테스트 마이그레이션 계정에 접근 권한이 필요합니다. 반복 실행 전 새 빈 승격 스키마를 준비하고 작업 소유 자원만 정리합니다. 기본 build에는 integrationTest가 포함되지 않습니다.
+Task 2c 당시 integrationTest의 필수 변수는 6개였습니다. 현재는 [build.gradle](../../apps/server/build.gradle)의 8개를 준비하며 정리 전용 AEGIS_TEST_CLEANUP_DB_USERNAME/PASSWORD와 [격리 권한](../../.github/mysql/retention-grants.sql)을 포함합니다. 승격 DB는 주 테스트 DB와 다른 빈 일회용 aegis_triage_test_<소문자/숫자> 스키마로 준비하며 같은 테스트 마이그레이션 계정에 접근 권한이 필요합니다. 반복 실행 전 새 빈 승격 스키마를 준비하고 작업 소유 자원만 정리합니다. 기본 build에는 integrationTest가 포함되지 않습니다.

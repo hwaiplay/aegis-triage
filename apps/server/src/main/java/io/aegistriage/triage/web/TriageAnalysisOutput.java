@@ -61,16 +61,16 @@ final class TriageAnalysisOutput {
     /** 반환값은 검증 결과이며 ANALYZED 저장이나 외부 액션의 승인이 아님. */
     Validation validate(byte[] response, TriageAnalysisContext.Selection selection) {
 
-        return validate(response, context(selection));
+        return validate(response, context(selection), true);
     }
 
     /** 이미 저장한 분석의 구조·근거 재검증. 새 호출/토큰 계산 권한을 만들지 않음. */
     Validation validateStored(byte[] response, String storedContext) {
 
-        return validate(response, context(storedContext));
+        return validate(response, context(storedContext), false);
     }
 
-    private Validation validate(byte[] response, JsonNode context) {
+    private Validation validate(byte[] response, JsonNode context, boolean newAnalysis) {
 
         if (context == null) {
             return failed(Reason.CONTEXT_UNAVAILABLE);
@@ -118,6 +118,11 @@ final class TriageAnalysisOutput {
         if (!OUTPUT_SCHEMA.validate(sanitized, OutputFormat.BOOLEAN)
                 || !nonblank(sanitized) || !finiteConfidence(sanitized.get("confidence"))) {
             return failed(Reason.FORMAT_INVALID);
+        }
+        JsonNode parameters = sanitized.at("/suggestedAction/parameters");
+        if (newAnalysis && (!TriageActionText.safeCharacters(text(parameters, "title"))
+                || !TriageActionText.safeCharacters(text(parameters, "description")))) {
+            return failed(Reason.ACTION_NOT_ALLOWED);
         }
         return new Validation(analysis(sanitized), null);
     }

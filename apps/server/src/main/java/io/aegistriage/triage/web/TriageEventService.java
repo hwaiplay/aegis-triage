@@ -240,6 +240,8 @@ class TriageEventService {
             blocked = "EVENT_EXPIRED";
         } else if (!aiSettings.snapshot().targets().contains(fixed.path("targetRef").stringValue())) {
             blocked = "TARGET_NOT_ALLOWED";
+        } else if (snapshots.reviewOnly(fixed)) {
+            blocked = "ACTION_REVIEW_ONLY";
         } else if (fixed.has("snapshotVersion") && !snapshots.executable(fixed, bindingRegistered)) {
             blocked = "TARGET_BINDING_REVOKED";
         }

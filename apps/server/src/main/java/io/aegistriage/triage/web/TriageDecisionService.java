@@ -44,7 +44,7 @@ final class TriageDecisionService {
                     return action != null && snapshots.matches(new Candidate(review.eventId(), review.analysisId(),
                             review.analysisVersion(), review.resultJson(), review.contextJson(), review.configJson()),
                             review.actionJson(), review.actionHash(), ai.apiKey())
-                            && (!review.approved() || ai.snapshot().targets().contains(
+                            && (!review.approved() || !snapshots.reviewOnly(action) && ai.snapshot().targets().contains(
                                 action.path("targetRef").stringValue()) && (!bound || snapshots.executable(action)));
                 } catch (TriageApprovalSnapshot.InvalidSnapshot exception) {
                     return false;

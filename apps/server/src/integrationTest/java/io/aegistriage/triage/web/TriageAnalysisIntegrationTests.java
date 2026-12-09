@@ -347,6 +347,34 @@ class TriageAnalysisIntegrationTests {
     }
 
     @Test
+    void newUnsafeActionTextFallsBackOnceWithANotificationInsteadOfCreatingAnUnusableAnalysis() {
+
+        for (String title : List.of("Inspect @oncall", "Inspect\u0001details")) {
+            now = now.plusSeconds(600);
+            long event = receive("unsafe-" + title.hashCode(), "connection unavailable").eventId();
+            ObjectNode result = (ObjectNode) json.readTree(VALID);
+            ((ObjectNode) result.at("/suggestedAction/parameters")).put("title", title);
+            when(provider.generate(anyString(), any(), anyBoolean(), anyString(), any()))
+                    .thenReturn(generation(json.writeValueAsString(result)));
+            assertThat(worker(provider).runOne()).isTrue();
+            var view = events.find(event);
+            assertThat(view.status()).isEqualTo(TriageStatus.FALLBACK_COMPLETED);
+            assertThat(view.analysis().kind()).isEqualTo("FALLBACK");
+            assertThat(view.analysis().fallbackReasonCode()).isEqualTo("ACTION_NOT_ALLOWED");
+            assertThat(view.action()).isNull();
+            assertThat(view.notification().kind()).isEqualTo("FALLBACK");
+            assertThat(view.notification().status()).isEqualTo("PENDING");
+            assertThat(jdbc.queryForObject("SELECT ATTEMPT_CNT FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?",
+                    Integer.class, event)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_NOTIFICATION WHERE TRIAGE_EVENT_SN=?",
+                    Long.class, event)).isEqualTo(1);
+            assertThat(worker(provider).runOne()).isFalse();
+        }
+        verify(provider, times(2)).generate(anyString(), any(), anyBoolean(), anyString(), any());
+        verify(provider, never()).generate(anyString(), any(), org.mockito.ArgumentMatchers.eq(true), anyString(), any());
+    }
+
+    @Test
     void formatCorrectionGetsTwoDurableReservationsAndRepeatedFailureGetsOneFallbackIntent() {
 
         long event = receive("format", "connection unavailable").eventId();

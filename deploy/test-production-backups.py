@@ -24,6 +24,7 @@ ENCRYPTED = b"age-encryption.org/v1\n" + b"SYNTHETIC_CIPHERTEXT" * 10
 
 class BackupTests(unittest.TestCase):
   def setUp(self):
+    B.DEADLINE = None
     test_root = Path(__file__).resolve().parent.parent / "build/verification"
     test_root.mkdir(parents=True, exist_ok=True)
     self.temporary = tempfile.TemporaryDirectory(prefix="aegis backup 한글 ", dir=test_root)
@@ -32,7 +33,6 @@ class BackupTests(unittest.TestCase):
       B.protect_windows(self.root)
     else:
       self.root.chmod(0o700)
-    B.DEADLINE = None
 
   def tearDown(self):
     self.temporary.cleanup()
@@ -247,7 +247,25 @@ class BackupTests(unittest.TestCase):
   def test_restore_v8_preserves_v7_checks_and_verifies_guard_schema(self):
     self._restore_two_isolated_snapshots(8)
 
-  def _restore_two_isolated_snapshots(self, version):
+  def test_restore_readiness_timeout_stops_before_retry_or_import_and_cleans_owned_container(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="TIMEOUT")
+
+  def test_restore_readiness_interrupt_stops_before_retry_or_import_and_cleans_owned_container(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="INTERRUPTED")
+
+  def test_restore_readiness_output_limit_stops_before_retry_or_import_and_cleans_owned_container(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="OUTPUT_LIMIT")
+
+  def test_restore_readiness_io_failure_stops_before_retry_or_import_and_cleans_owned_container(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="PROCESS_IO")
+
+  def test_restore_startup_failure_can_retry_then_restore_and_clean_both_containers(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="PROCESS_FAILED")
+
+  def test_restore_expired_deadline_stops_before_retry_sleep_and_cleans_owned_container(self):
+    self._restore_two_isolated_snapshots(8, readiness_error="PROCESS_FAILED", expire_before_retry=True)
+
+  def _restore_two_isolated_snapshots(self, version, readiness_error=None, expire_before_retry=False):
     self.pair()
     identity = self.root / "synthetic-identity"
     B.write_private(identity, b"synthetic identity")
@@ -265,9 +283,13 @@ class BackupTests(unittest.TestCase):
     original = B.run
     created = []
     removed = []
+    ready_attempts = []
+    imports = []
+    pending_error = readiness_error
     fail_import = False
 
     def command(arguments, data=None, **kwargs):
+      nonlocal pending_error
       if arguments[0] == "synthetic-age":
         return b"-- synthetic SQL"
       if arguments[0] != "synthetic-ssh":
@@ -290,12 +312,19 @@ class BackupTests(unittest.TestCase):
         return b"[]"
       self.assertEqual(remote[:3], ["docker", "exec", "-i"])
       if "--execute" not in remote:
+        imports.append(remote[3])
         if fail_import:
           raise B.BackupError("IMPORT_FAILED")
         self.assertEqual(data, b"-- synthetic SQL")
         return b""
       query = remote[-1]
       if query == "SELECT 1":
+        ready_attempts.append(remote[3])
+        if pending_error:
+          error, pending_error = pending_error, None
+          if expire_before_retry:
+            B.DEADLINE = time.monotonic()
+          raise B.BackupError(error)
         return b"1"
       if "information_schema.TABLES" in query:
         return "\n".join(sorted(tables)).encode()
@@ -311,10 +340,23 @@ class BackupTests(unittest.TestCase):
       return b"1"
 
     with patch.object(B, "age_tool", return_value="synthetic-age"), patch.object(B, "run", side_effect=command), \
-         patch.object(B, "ssh_arguments", return_value=["synthetic-ssh"]):
+         patch.object(B, "ssh_arguments", return_value=["synthetic-ssh"]), patch.object(B.time, "sleep") as sleep:
+      if expire_before_retry or readiness_error not in (None, "PROCESS_FAILED"):
+        expected = "TIMEOUT" if expire_before_retry else readiness_error
+        with self.assertRaisesRegex(B.BackupError, "^" + expected + "$"):
+          B.restore({"identity_file": str(identity), "docker": "/synthetic/docker"}, self.root, NAME, expectation)
+        self.assertEqual(len(ready_attempts), 1)
+        self.assertEqual(imports, [])
+        sleep.assert_not_called()
+        self.assertEqual(len(created), 1)
+        self.assertEqual(created, removed)
+        return
       B.restore({"identity_file": str(identity), "docker": "/synthetic/docker"}, self.root, NAME, expectation)
       self.assertEqual(len(created), 2)
       self.assertEqual(created, removed)
+      self.assertEqual(len(imports), 2)
+      self.assertEqual(len(ready_attempts), 3 if readiness_error else 2)
+      self.assertEqual(sleep.call_count, 1 if readiness_error else 0)
       fail_import = True
       with self.assertRaisesRegex(B.BackupError, "IMPORT_FAILED"):
         B.restore({"identity_file": str(identity), "docker": "/synthetic/docker"}, self.root, NAME, expectation)

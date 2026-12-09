@@ -1,13 +1,13 @@
 # Task 2a 전용 DB 최소 설계
 
 설계일: 2026년 12월 6일
-상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. Task 3c는 V1/V2를 보존한 V3로 분석 작업·시도·예산·최종 결과·폴백 알림 의도 5개를 추가합니다. 초기 전체 모델 9개에서 시도/예산을 분리해 V3 당시 전체 계획은 11개였습니다. V5 발송 gate로 전체 계획은 12개이며 현재 V6까지 12개/165컬럼이며 불변 결정 감사는 [Task 5a](17-task-5a-decisions.md)를 따릅니다. V3의 정확한 컬럼·제약·검증 환경은 [Task 3c](14-task-3c-analysis.md)와 SQL을 따릅니다. [Task 4a](15-task-4a-approval.md)·V4의 액션/사건 범위 제약이 기존 초안을 갱신합니다. 현재 발송 스키마/권한은 [Task 4b](16-task-4b-slack.md)를 따릅니다. 기존 Mac mini 영구 개발/테스트 DB에 V3~V6를 적용했다는 뜻은 아닙니다. 이전 물리 적용 기록은 [DB 운영 기록](07-mac-mini-database.md)을 따릅니다.
+상태: Task 2a~2c의 V1/V2 기준선은 Mac mini 개발/테스트 DB의 4개 테이블·51개 컬럼입니다. 아래 초기 모델·V3~V6 확장 설계와 검증 환경은 당시 기록입니다. 현재 전체 스키마/제약은 실제 V1~V8 마이그레이션 SQL과 [26 실행 기록](26-task-5bc-execution.md)·[30 보관 정리](30-retention-cleanup.md), 환경별 적용/운영 활성화는 [README 현재 상태](../../README.md#현재-구현과-운영)를 기준으로 확인합니다. 이후 기능이 영구 개발/테스트 DB에도 적용됐다고 가정하지 않습니다.
 
 ## 범위와 기준
 
 첫 실수집 대상은 사다리 운영만입니다. 이지스의 개발/테스트 DB는 서로 분리하고 합성 이벤트·가상 키를 사용합니다. 사다리 운영 DB·계정·원본 로그를 복사하거나 연결하지 않습니다. [SPEC](../../SPEC.md)의 7개 이벤트 상태와 [POLICY](../../POLICY.md)의 확정 기준선·입력 상한·30일 기산점을 따릅니다.
 
-서버는 apps/server, 기본 패키지는 io.aegistriage입니다. MySQL 8.x·InnoDB·utf8mb4, UTC DATETIME(6), OSIV 비활성·ddl-auto=validate를 유지합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받으며 local과 함께 활성화하지 않습니다. 이 문서가 현재의 DB 없는 시작 테스트 1개를 DB 테스트로 바꾸지 않습니다.
+서버는 apps/server, 기본 패키지는 io.aegistriage입니다. MySQL 8.x·InnoDB·utf8mb4, UTC DATETIME(6), OSIV 비활성·ddl-auto=validate를 유지합니다. db는 AEGIS_DB_URL·AEGIS_DB_USERNAME·AEGIS_DB_PASSWORD를 필수로 받으며 local과 함께 활성화하지 않습니다. 이 문서의 설계가 Task 1 당시 DB 없는 시작 테스트 1개를 DB 검증 완료로 바꾸지 않습니다.
 
 아래는 7개 상태·최종 분석·승인 감사를 수용하는 단계별 모델입니다. Task 3c에서 확정한 실제 형식은 아래 5·6·9~11절의 V3 기준을 우선하며, 4a 실제 형식은 V4/구현 기록을 우선하고 4b/5 컬럼은 후속 설계입니다. **Task 2a 구현 범위는 출처·접수·상태 이력 3개이고**, 그룹/분석/승인/알림은 각 Task에서 순차 도입합니다. 나중에 필요한 스키마를 설계했다는 이유로 모든 테이블을 먼저 만들지 않습니다.
 
@@ -206,7 +206,7 @@ V2는 SOURCE_PAIR 및 (출처,버전,해시,시작) 유일키, (출처,버전,�
 
 ## 키·인덱스·참조 제약
 
-아래 표는 초기 설계 이력이며 적용된 키/인덱스/FK의 단일 기준은 실제 V1~V6 SQL입니다. 실행 요청·lease 선점 인덱스는 Task 5c 미구현 범위로, 표에 있다는 이유로 현재 존재한다고 해석하지 않습니다. 현재 V6 결정은 `UK_TH_TRIAGE_ACTION_DECISION_ACTOR_KEY(ACTOR_ID, IDEMPOTENCY_KEY_HASH_CN)`로 출처 전체의 actor+키를 유일하게 하고 `UK_TH_TRIAGE_ACTION_DECISION_EVENT(TRIAGE_EVENT_SN)`로 사건당 1건을 보장합니다. 상태 이력은 `(TRIAGE_ACTION_DECISION_SN, TRIAGE_EVENT_SN, EVENT_VERSION_CNT)` 복합 FK로 결정의 같은 사건/버전을 참조합니다. 정확한 현재 제약은 [V6 SQL](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)과 [Task 5a](17-task-5a-decisions.md)를 따릅니다.
+아래 표는 초기 설계 이력이며 적용된 키/인덱스/FK의 단일 기준은 실제 V1~V6 SQL입니다. 초기 표의 실행 요청·lease 선점 인덱스는 당시 후속 설계였으며 실제 V7 실행 인덱스/제약은 [26 기록](26-task-5bc-execution.md)과 SQL을 따릅니다. 현재 V6 결정은 `UK_TH_TRIAGE_ACTION_DECISION_ACTOR_KEY(ACTOR_ID, IDEMPOTENCY_KEY_HASH_CN)`로 출처 전체의 actor+키를 유일하게 하고 `UK_TH_TRIAGE_ACTION_DECISION_EVENT(TRIAGE_EVENT_SN)`로 사건당 1건을 보장합니다. 상태 이력은 `(TRIAGE_ACTION_DECISION_SN, TRIAGE_EVENT_SN, EVENT_VERSION_CNT)` 복합 FK로 결정의 같은 사건/버전을 참조합니다. 정확한 현재 제약은 [V6 SQL](../../apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql)과 [Task 5a](17-task-5a-decisions.md)를 따릅니다.
 
 모든 테이블의 DDL에 PK_<실제 테이블명>으로 해당 _SN PK를 선언합니다. MySQL의 실제 PK 메타데이터 이름은 PRIMARY이며 중복 인덱스를 생성하지 않습니다. 아래는 추가 인덱스/제약의 설계 이름입니다. 컬럼 순서는 인덱스 순서이며 모든 조합은 전체 컬럼을 참조합니다.
 
@@ -309,9 +309,9 @@ MVP는 사다리 운영 한 출처이므로 출처 행 1개 직렬화를 선택�
 
 보관 기간의 기산점은 POLICY의 사건 묶음 마지막 업무 기록입니다. CT_TRIAGE_EVENT.RETAIN_UNTIL_DT는 새 발생/분석 확정/승인 대기 구성/결정/확인된 실행 결과 시각+30일의 최댓값, 그룹의 RETAIN_UNTIL_DT는 소속 이벤트 하한의 최댓값입니다. 연결 이벤트/이력의 조회·재전송·정리는 그룹 하한을 우선하고 DTO retainUntil도 그룹 기한을 반환합니다. 다른 중복 때문에 기존 대표/이력의 자체 하한·상태·버전을 일괄 수정하지 않습니다. 기존 그룹 없는 V1 행은 자체 하한을 유지합니다. 신규 의미 있는 업무 기록과 하한 갱신을 같은 트랜잭션으로 저장합니다. 단순 조회·전송 재요청·Slack 재시도·연동 해제로 하한을 늘리지 않습니다. 600초 EXPIRES_DT와 혼용하지 않습니다.
 
-사건/그룹 기한이 지나면 신규 결정·실행 허가·LLM 선점을 차단합니다. 진행 중 제어 버전을 무효화하고 늦은 응답을 거절하며, 원격 실행 결과를 이미 확인한 경우만 감사 기록으로 반영합니다. 만료 뒤 새 업무를 시작해 보관을 무한 연장하지 않습니다. 정리 주기·배치 크기·실제 백업/복원/운영 실행 권한은 도입 전에 정하고 현재 스케줄러가 있다고 가정하지 않습니다.
+사건/그룹 기한이 지나면 신규 결정·실행 허가·LLM 선점을 차단합니다. 늦은 응답은 실행 버전으로 거절하며, 원격 실행 결과를 이미 확인한 경우만 감사 기록으로 반영합니다. 만료 뒤 새 업무를 시작해 보관을 무한 연장하지 않습니다. 초기 DB 설계 당시 정리기/운영 백업은 후속 범위였으며 실제 V8·정리 크기/권한·백업/복원·예약 적용은 [30 기록](30-retention-cleanup.md)을 따릅니다.
 
-후속 정리기는 만료 작업의 실행 버전을 무효화하고 GLOBAL의 해당 작업 참조를 해제한 뒤 알림 → 상태 이력 → 결정 감사 → 액션 → 분석 → 생성 시도 → 분석 작업 → 이벤트의 그룹 FK 해제 → 그룹 삭제 → 이벤트 삭제 순서를 따릅니다. V6 결정 감사의 실제 테스트 정리도 부모 FK 하한을 지키는 이 순서를 따릅니다. 기간별 예산은 현재 기간 통제를 보존하고 참조가 없는 별도 운영 정리 계약 전에는 함께 삭제하지 않습니다. 만료된 사건 묶음만 전용 정리 권한으로 제한 트랜잭션에서 수행합니다. 순환 FK 해제는 정리 트랜잭션 안에서만 허용하고 완료/실패 시 전체 정합성을 확인합니다. 출처 마스터는 해제 상태로 보존합니다. FK 비활성화·전역 삭제·볼륨 삭제를 사용하지 않습니다.
+V6까지의 테스트 정리 순서를 운영 삭제 지침으로 재사용하지 않습니다. 실제 운영 정리는 잠금 아래 보관 기한/자식/대표/FK/guard를 재검증하고 진행·UNKNOWN·게이트 참조가 있으면 보류합니다. 참조를 강제로 해제하거나 기간 예산·전역 게이트·출처·guard를 삭제하지 않습니다. 제한 대상의 실행 버전 무효화·원자 삭제 순서와 재사용 차단은 [30 보관 정리](30-retention-cleanup.md)의 단일 구현 기준을 따르며 FK 비활성화·전역 삭제·볼륨 삭제는 금지합니다.
 
 MySQL DDL의 전체 롤백을 가정하지 않습니다. 적용 전 빈 격리 DB와 기존 버전에서의 변경을 각각 확인하고, 부분 적용 실패 시 마이그레이션을 중단합니다. 사다리 운영 데이터로 복구 테스트를 하지 않습니다. 런타임·스키마 변경·만료 정리 계정의 권한을 분리하고 DB 밖 비밀 관리·로그 마스킹·예외 코드 기준을 유지합니다.
 

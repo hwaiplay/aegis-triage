@@ -65,20 +65,67 @@ class TriageApprovalTests {
     }
 
     @Test
-    void remappedRegistryOrMentionPayloadCannotBecomeANewFixedV2Proposal() {
+    void remappedRegistryCannotBecomeANewFixedProposalEvenForReviewOnlyText() {
 
         var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
         var settings = GitHubIssuesTests.settings(false);
         var bound = new TriageApprovalSnapshot(fingerprints, settings, registry);
         assertThatThrownBy(() -> bound.prepareNew(candidate(1), ""))
                 .isInstanceOf(TriageApprovalSnapshot.InvalidSnapshot.class);
-        when(registry.register(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
         var valid = candidate(1);
         var mention = new Candidate(1, 101, 1, valid.resultJson().replace("장애 검토", "hello @everyone"),
                 valid.contextJson(), valid.configJson());
         assertThatThrownBy(() -> bound.prepareNew(mention, ""))
                 .isInstanceOf(TriageApprovalSnapshot.InvalidSnapshot.class);
+    }
+
+    @Test
+    void legacyMentionAndControlTextKeepTheirExactV1ProposalForManualReviewOnly() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        var settings = GitHubIssuesTests.settings(false);
+        var bound = new TriageApprovalSnapshot(fingerprints, settings, registry);
+        when(registry.register(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        var valid = candidate(1);
+        for (String text : List.of("hello @oncall", "inspect\u0001details")) {
+            ObjectNode result = (ObjectNode) json.readTree(valid.resultJson());
+            ((ObjectNode) result.at("/suggestedAction/parameters")).put("title", text);
+            var legacy = new Candidate(1, 101, 1, json.writeValueAsString(result),
+                    valid.contextJson(), valid.configJson());
+            var original = snapshots.prepare(legacy, "");
+            var fixed = bound.prepareNew(legacy, "");
+            assertThat(fixed).isEqualTo(original);
+            var view = bound.safeView(fixed.snapshotJson(), fixed.hash(), "");
+            assertThat(view.has("snapshotVersion")).isFalse();
+            assertThat(bound.reviewOnly(view)).isTrue();
+            assertThat(bound.executable(view)).isFalse();
+            assertThat(bound.matches(legacy, fixed.snapshotJson(), fixed.hash(), "")).isTrue();
+            assertThat(new TriageApprovalSnapshot(fingerprints).reviewOnly(view)).isTrue();
+        }
+        var secret = new Candidate(1, 101, 1,
+                valid.resultJson().replace("장애 검토", "@oncall " + settings.token()),
+                valid.contextJson(), valid.configJson());
+        assertThatThrownBy(() -> bound.prepareNew(secret, ""))
+                .isInstanceOf(TriageApprovalSnapshot.InvalidSnapshot.class);
+    }
+
+    @Test
+    void reviewOnlyLegacyAnalysisIsHandedOffInsteadOfBeingDeferredForever() {
+
+        var registry = mock(io.aegistriage.triage.TriageExecutionPersistence.class);
+        when(registry.register(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        var bound = new TriageApprovalSnapshot(fingerprints, GitHubIssuesTests.settings(false), registry);
+        var valid = candidate(1);
+        var legacy = new Candidate(1, 101, 1, valid.resultJson().replace("장애 검토", "hello @oncall"),
+                valid.contextJson(), valid.configJson());
+        var persistence = mock(TriageApprovalPersistence.class);
+        when(persistence.candidates(0)).thenReturn(List.of(legacy));
+        when(persistence.prepare(any(), any())).thenReturn(true);
+        var worker = new TriageApprovalWorker(persistence, bound, disabledSettings(), Clock.fixed(NOW, ZoneOffset.UTC));
+        assertThat(worker.runBatch()).isEqualTo(1);
+        verify(persistence).prepare(legacy, snapshots.prepare(legacy, ""));
     }
 
     @Test

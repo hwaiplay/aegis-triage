@@ -33,6 +33,25 @@ class TriageAnalysisOutputTests {
     private final TriageAnalysisOutput output = new TriageAnalysisOutput(evidence, Set.of("sample-tracker"));
 
     @Test
+    void newActionsRejectMentionsAndControlCharactersButStoredLegacyAnalysesRemainReadable() {
+
+        var selection = select(input());
+        for (String field : List.of("title", "description")) {
+            for (String value : List.of("Inspect @oncall", "Inspect\u0001details")) {
+                ObjectNode result = valid();
+                ((ObjectNode) result.at("/suggestedAction/parameters")).put(field, value);
+                assertThat(output.validate(bytes(result), selection).reason()).isEqualTo(Reason.ACTION_NOT_ALLOWED);
+                assertThat(output.validateStored(bytes(result), selection.contextJson()).valid()).isTrue();
+            }
+        }
+        ObjectNode email = valid();
+        ((ObjectNode) email.at("/suggestedAction/parameters")).put("title", "Contact user@example.com");
+        var masked = output.validate(bytes(email), selection);
+        assertThat(masked.valid()).isTrue();
+        assertThat(masked.analysis().suggestedAction().parameters().title()).isEqualTo("Contact ***");
+    }
+
+    @Test
     void validatesAllDeliveredEvidenceAndReturnsImmutableTypedData() {
 
         ObjectNode json = valid();

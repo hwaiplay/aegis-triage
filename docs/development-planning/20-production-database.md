@@ -66,7 +66,7 @@ bash deploy/backup-prod-db.sh
 
 백업은 같은 컨테이너의 `mysqldump`로 VERIFY_IDENTITY TCP를 사용합니다. `--single-transaction --quick --no-tablespaces --set-gtid-purged=OFF --skip-triggers --skip-lock-tables --skip-routines --skip-events --default-character-set=utf8mb4 --hex-blob`을 고정합니다. 파이프 압축을 두지 않아 dump 실패가 다른 명령 성공으로 가려지지 않습니다. 일관된 백업을 위해 dump 중 스키마 DDL을 실행하지 않습니다.
 
-이 백업 계약은 **현재 V1~V6의 기본 테이블 12개와 Flyway 이력**에 한정합니다. 현재 view/trigger/routine/event가 없음을 관리 권한으로 별도 확인합니다. SELECT 전용 백업 계정의 제한된 메타데이터 가시성으로 이 부재를 자동 증명한다고 주장하지 않습니다. 그런 객체를 추가하기 전에 백업 옵션·권한·복원 검증도 함께 바꿉니다. DB 사용자/비밀/인증서/호스트 설정은 이 SQL dump에 포함되지 않으므로 별도 복구 수단이 필요합니다.
+이 백업 계약은 **1단계 적용 당시 V1~V6의 기본 테이블 12개와 Flyway 이력**에 한정합니다. 현재 view/trigger/routine/event가 없음을 관리 권한으로 별도 확인합니다. SELECT 전용 백업 계정의 제한된 메타데이터 가시성으로 이 부재를 자동 증명한다고 주장하지 않습니다. 그런 객체를 추가하기 전에 백업 옵션·권한·복원 검증도 함께 바꿉니다. DB 사용자/비밀/인증서/호스트 설정은 이 SQL dump에 포함되지 않으므로 별도 복구 수단이 필요합니다.
 
 dump는 **평문이며 마스킹된 업무 내용·분석·감사도 포함할 수 있는 제한 데이터**입니다. 이번 절차는 암호화 백업이나 재해복구 완료를 뜻하지 않습니다. 호스트 밖 운영자 전용 디렉터리로 복사한 뒤 ACL과 SHA-256을 확인하고 그 복사본으로 격리 복원합니다. 보관 주기/기간·암호화/키 복구·RPO/RTO는 별도 확정 전입니다. 업무 30일 보관을 백업 자동 삭제 주기로 전용하지 않습니다.
 

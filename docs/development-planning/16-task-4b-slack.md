@@ -42,6 +42,8 @@ Task 3c/4a가 커밋한 알림 의도만 Slack Incoming Webhook으로 전달합�
 원래 저장 분석/고정 액션을 재검증하며 과거 제안을 현재 설정에 맞춰 덮어쓰지 않습니다.
 폴백은 정적인 수동 점검 안내와 원인 코드만 사용하고 추정 심각도/신뢰도·승인 액션을 만들지 않습니다.
 
+과거 정상 v1 제안의 잔존 `@`/비허용 제어 문자 때문에 검토 전용으로 인계한 경우는 기존 `APPROVAL_REQUEST` 알림에 `ACTION_REVIEW_ONLY`·수동 검토 전용·승인/외부 실행 불가·반려 가능을 표시합니다. 새 알림 종류나 승인 버튼을 만들지 않으며 원래 분석·고정 제안은 바꾸지 않습니다. 신규 AI 응답 단계에서 거절한 제안은 기존 `FALLBACK` 알림 경로와 구분합니다.
+
 Block Kit `plain_text` 한 구역(최대 2900 코드포인트), 전체 UTF-8 JSON 16KiB를 상한으로 둡니다.
 발송 전 알려진 AI 키/자기 Webhook URL과 일반 비밀·PII를 재마스킹하고 Unicode를 깨뜨리지 않게 자릅니다.
 일반 Slack Webhook URL 패턴도 공통 마스커가 저장 전에 가립니다. 멘션 기호와 임의 외부 주소를 무력화하고
@@ -85,7 +87,7 @@ DB/서버/스케줄러 없이 고정된 `[aegis-triage] Slack 연결 테스트` 
 ## V5·권한·검증 범위
 
 [V5](../../apps/server/src/main/resources/db/migration/V5__add_durable_slack_delivery.sql)는 V1~V4를 보존하고
-알림 발송/고정 본문 11컬럼과 `TB_TRIAGE_NOTIFICATION_GATE` 9컬럼을 추가합니다. 현재 11개 업무 테이블·148컬럼이며
+알림 발송/고정 본문 11컬럼과 `TB_TRIAGE_NOTIFICATION_GATE` 9컬럼을 추가합니다. V5 당시 11개 업무 테이블·148컬럼이며
 향후 결정 감사까지 전체 계획은 12개입니다. 고정 gate는 migration에서 생성하고 런타임 INSERT는 허용하지 않습니다.
 알림은 기존 SELECT/INSERT에 발송 가변 12컬럼 UPDATE만 추가하고 gate는 SELECT/UPDATE만 허용합니다.
 원래 분석/액션 UPDATE, DELETE, DDL 권한은 추가하지 않습니다.

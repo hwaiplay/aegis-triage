@@ -63,6 +63,13 @@ final class TriageApprovalSnapshot {
             throw new InvalidSnapshot();
         }
         ObjectNode bound = (ObjectNode) action;
+        if (!new SensitiveDataMasker().mask(original.snapshotJson(), execution.token())
+                .equals(original.snapshotJson())) {
+            throw new InvalidSnapshot();
+        }
+        if (reviewOnly(action)) {
+            return original;
+        }
         if (!GitHubIssues.safeText(bound.path("parameters").path("title").asText(), 256, execution.token())
                 || !GitHubIssues.safeText(bound.path("parameters").path("description").asText(),
                     2048, execution.token())) {
@@ -76,6 +83,13 @@ final class TriageApprovalSnapshot {
             throw new InvalidSnapshot();
         }
         return new Proposal(fixed, TriageApiSettings.sha256(fixed));
+    }
+
+    boolean reviewOnly(JsonNode action) {
+
+        return action != null && !action.has("snapshotVersion")
+                && (!TriageActionText.safeCharacters(action.path("parameters").path("title").asText())
+                    || !TriageActionText.safeCharacters(action.path("parameters").path("description").asText()));
     }
 
     boolean matches(Candidate candidate, String snapshot, String hash, String key) {
