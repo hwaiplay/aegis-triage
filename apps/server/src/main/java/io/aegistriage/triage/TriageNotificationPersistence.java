@@ -276,7 +276,6 @@ public class TriageNotificationPersistence {
         if (event == null) {
             return null;
         }
-        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         entityManager.detach(found);
         TriageNotification notification = entityManager.find(TriageNotification.class, id,
                 LockModeType.PESSIMISTIC_WRITE);

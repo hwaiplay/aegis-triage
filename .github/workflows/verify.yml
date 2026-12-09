@@ -58,6 +58,7 @@ jobs:
           python3 -c "import py_compile; py_compile.compile('deploy/production-backups.py', cfile='build/verification/production-backups.pyc', doraise=True)"
           python3 deploy/test-production-backups.py
           python3 -B deploy/test-retention-cleanup.py
+          python3 -B deploy/test-docker-context.py
 
       - name: Record verification revision
         env:

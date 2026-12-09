@@ -79,7 +79,6 @@ public class TriageDecisionPersistence {
         if (event == null) {
             throw new Failure(Kind.NOT_FOUND);
         }
-        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Instant retain = group == null ? event.getRetainUntil() : group.getRetainUntil();
         if (!retain.isAfter(now)) {

@@ -219,7 +219,6 @@ public class TriageExecutionPersistence {
         if (event == null) {
             return null;
         }
-        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         entityManager.find(TriageAnalysis.class, analysisId, LockModeType.PESSIMISTIC_READ);
         List<TriageAction> actions = entityManager.createQuery("select action from TriageAction action "
                 + "where action.eventId=:event", TriageAction.class).setParameter("event", eventId)

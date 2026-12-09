@@ -76,7 +76,6 @@ public class TriageAnalysisPersistence {
                 if (current == null) {
                     continue;
                 }
-                entityManager.refresh(current, LockModeType.PESSIMISTIC_WRITE);
                 TriageFingerprint group = current.getFingerprintId() == null ? null
                         : entityManager.find(TriageFingerprint.class, current.getFingerprintId());
                 Instant retain = group == null ? current.getRetainUntil() : group.getRetainUntil();
@@ -420,7 +419,6 @@ public class TriageAnalysisPersistence {
         if (event == null) {
             return null;
         }
-        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         TriageAnalysisJob job = entityManager.find(TriageAnalysisJob.class, jobId, LockModeType.PESSIMISTIC_WRITE);
         return new Locked(source, group, event, job);
     }

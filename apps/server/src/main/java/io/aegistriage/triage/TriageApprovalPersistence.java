@@ -64,7 +64,6 @@ public class TriageApprovalPersistence {
             if (event == null) {
                 return false;
             }
-            entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
             Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
             TriageAnalysis analysis = entityManager.find(TriageAnalysis.class, candidate.analysisId());
             if (event.getStatus() == TriageStatus.PENDING_APPROVAL) {

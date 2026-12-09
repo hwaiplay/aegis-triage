@@ -12,8 +12,8 @@ Java 21 실행 이미지와 운영 프로필·앱 Compose를 준비했습니다.
 
 | 파일/대상 | 계약 |
 | --- | --- |
-| [Dockerfile](../../Dockerfile) | 검증한 `apps/server/build/libs/server-0.0.1-SNAPSHOT.jar` 하나만 복사. 이미지 안에서 Gradle 재빌드 없음 |
-| [.dockerignore](../../.dockerignore) | 전체 제외 후 Dockerfile·위 JAR·health 스크립트만 허용. 소스·work·secrets·환경 파일·plain JAR 제외 |
+| [Dockerfile](../../Dockerfile) | 검증한 앱 JAR와 Task 6b의 `build/maintenance/maintenance.jar`·변경하지 않은 `mysql-driver.jar`를 복사하도록 소스를 준비. 이미지 안에서 Gradle 재빌드 없음. [6b 적용/검증 경계](30-retention-cleanup.md) 확인 |
+| [.dockerignore](../../.dockerignore) | 전체 제외 후 Dockerfile·앱 JAR·위 관리/JDBC JAR 정확히 2개·health 스크립트의 정확한 파일 경로만 예외로 지정. 디렉터리 예외 없음. 다른 build 산출물·소스·work·secrets·환경 파일·plain JAR 제외 |
 | 기반 이미지 | `eclipse-temurin:21-jre-noble@sha256:d8c4be3c3bfbb003cf84ce7ad32dd73533cee8f21bd8a0a1f9a38eaddcdfd443`. 공식 manifest의 linux/arm64·linux/amd64 확인. 이 앱 이미지의 두 플랫폼 게시를 완료했다는 뜻은 아님 |
 | [compose.app.yml](../../compose.app.yml) | 별도 프로젝트 `aegis-triage-app`, 외부 운영 네트워크 `aegis-triage-prod-infra`, `127.0.0.1:18080 → 8080` |
 | 실행 권한/자원 | UID/GID 10001, read-only rootfs, capabilities 전체 제거, no-new-privileges, init, 임시 `/tmp` 64 MiB, 메모리 640 MiB·CPU 1·PID 128, Tomcat 스레드 최대 32·최소 2, 로그 10 MiB × 3 |
