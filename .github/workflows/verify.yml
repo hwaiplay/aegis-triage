@@ -51,6 +51,10 @@ jobs:
         run: |
           bash -n deploy/deploy-slack.sh
           python3 deploy/test-deploy-slack.py
+          bash -n deploy/backup-prod-db.sh
+          bash deploy/test-backup-prod-db.sh
+          python3 -c "import py_compile; py_compile.compile('deploy/production-backups.py', cfile='build/verification/production-backups.pyc', doraise=True)"
+          python3 deploy/test-production-backups.py
 
       - name: Record verification revision
         env:

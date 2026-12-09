@@ -1,6 +1,14 @@
 # aegis-triage 운영 정책
 
-Task 4b 구현의 현재 경계는 [Slack 전달 기록](docs/development-planning/16-task-4b-slack.md)을 따릅니다. AI/승인 대기와 독립인 기본 비활성 워커이며 실제 연결·독립 검증 여부를 구분합니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md), 새 v2 GitHub 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따릅니다. 실행은 기본 off·운영 미적용입니다.
+## 운영 DB 자동 백업과 복원
+
+2026년 12월 9일 정한 운영 백업 기준입니다. Mac 실행 중 매시간 검사하여 마지막 성공 후 23시간이 지나면 새 백업 1개를 만들고 시작 시 확인합니다. 전용 age 1.4.0 공개 수신자로 암호화하고 개인키는 Windows 운영자 PC에만 둡니다. Windows의 전용 읽기 SSH 키는 고정 암호문 목록/다운로드만 허용하며 로그인 중 매시간·로그인 시 누락분을 가져옵니다. PC 중단/로그아웃/연결 단절 시 호스트 밖 복사가 지연되므로 복구 지점은 마지막 실제 수신·검증된 백업입니다.
+
+작업은 300초·각 SQL/암호문 256 MiB·전용 암호문 루트 1 GiB로 제한하고 초과·시계 역행·권한/키/암호화/전송 실패는 중단합니다. 기존 수동/새 암호화 백업에 자동 삭제를 도입하지 않습니다. 용량 부족 시 운영자가 별도 보관/삭제 정책을 확정한 뒤 정확한 파일을 처리하며 업무 30일 보관을 백업 삭제 주기로 사용하지 않습니다.
+
+복원은 실제 호스트 밖 암호문의 전체 인증 복호화 후 새 소유 label·network none·포트/운영 볼륨/운영 비밀 없는 고정 MySQL 8.4.11 격리 컨테이너에서만 검증합니다. V7의 전체 스키마/제약·한글 DDL·Flyway 체크섬과 같은 파일을 두 번 복원한 데이터 일치를 확인하며 운영 복원·앱 중단을 포함하지 않습니다. SQL에 없는 계정/비밀/호스트 설정과 개인키 복구는 별도 과제입니다. 구현·실제 적용·독립 검증은 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다.
+
+Task 4b 구현의 현재 경계는 [Slack 전달 기록](docs/development-planning/16-task-4b-slack.md)을 따릅니다. AI/승인 대기와 독립인 기본 비활성 워커이며 실제 연결·독립 검증 여부를 구분합니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md), 새 v2 GitHub 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)를 따릅니다. 실행의 제품 기본값은 off이며 현재 V7/issues 운영과 사람의 승인 후 합성 이슈 1건 생성 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 
 작성일: 2026년 12월 5일
 문서 상태: 안전·비용·통제를 위한 기능 도입 시 필수 정책. 구현·설치·연동·운영 검증 완료를 뜻하지 않습니다.

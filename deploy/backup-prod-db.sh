@@ -2,10 +2,14 @@
 set -euo pipefail
 umask 077
 
-if [ "$#" -ne 0 ]; then
-  echo 'Usage: bash deploy/backup-prod-db.sh' >&2
+stream=false
+if [ "$#" -eq 1 ] && [ "$1" = --stdout ]; then
+  stream=true
+elif [ "$#" -ne 0 ]; then
+  echo 'Usage: bash deploy/backup-prod-db.sh [--stdout]' >&2
   exit 1
 fi
+if [ "$stream" = false ]; then
 home_root=$(cd -- "$HOME" && pwd -P)
 backup_base="$home_root/aegis-triage-backups"
 backup_root="$backup_base/production"
@@ -21,6 +25,7 @@ if [ "$(cd -- "$backup_root" && pwd -P)" != "$backup_root" ]; then
   echo 'Backup directory resolved outside the dedicated root.' >&2
   exit 1
 fi
+fi
 
 container=aegis-triage-mysql-prod
 identity=$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}|{{ index .Config.Labels "com.docker.compose.service" }}|{{ .State.Running }}' "$container")
@@ -29,17 +34,24 @@ if [ "$identity" != 'aegis-triage-prod-infra|mysql|true' ]; then
   exit 1
 fi
 
-partial=$(mktemp "$backup_root/.aegis-prod-XXXXXX")
-trap 'rm -f -- "$partial"' EXIT
-trap 'exit 1' HUP INT TERM
-# shortcut: V1~V6 기본 테이블만 백업, view/trigger/routine/event 도입 전 백업·권한·복원 계약 변경
+dump() {
+# shortcut: V1~V7 기본 테이블만 백업, view/trigger/routine/event 도입 전 백업·권한·복원 계약 변경
 docker exec "$container" mysqldump \
   --defaults-extra-file=/run/secrets/mysql-backup-client.cnf \
   --host=127.0.0.1 --protocol=TCP --user=aegis_prod_backup \
   --ssl-mode=VERIFY_IDENTITY --ssl-ca=/run/aegis-tls/ca.pem \
   --single-transaction --quick --no-tablespaces --set-gtid-purged=OFF \
   --skip-triggers --skip-lock-tables --skip-routines --skip-events \
-  --default-character-set=utf8mb4 --hex-blob aegis_triage_prod > "$partial"
+  --default-character-set=utf8mb4 --hex-blob aegis_triage_prod
+}
+if [ "$stream" = true ]; then
+  dump
+  exit
+fi
+partial=$(mktemp "$backup_root/.aegis-prod-XXXXXX")
+trap 'rm -f -- "$partial"' EXIT
+trap 'exit 1' HUP INT TERM
+dump > "$partial"
 if [ ! -s "$partial" ]; then
   echo 'MySQL returned an empty backup.' >&2
   exit 1
