@@ -21,12 +21,14 @@
 | 구분 | 확인한 상태와 범위 |
 | --- | --- |
 | 저장소 구현 | Task 2 접수/조회·전송 멱등성·600초 지문 집계, Task 3 근거/출력 검증·AI 호출/비용 예약, Task 4 제안 구성/Slack, Task 5 사람의 결정/승인 후 GitHub 실행, Task 6 보관 점검/제한 정리 |
-| 현재 운영 | V8·`issues`·검증 소스 `0e94943`의 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
+| 현재 운영 | V8·`issues`·검증 소스 `3cd88de`의 교정 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
 | 실제 연동 검증 | 사다리 수집기의 합성 오류로 AI/Slack 도착과 중복·재시작 무추가를 확인한 범위는 [25 기록](docs/development-planning/25-operational-ai.md), 새 고정 제안에 사람의 명시적 승인 후 합성 이슈 1건 생성·재전송 무추가는 [27 기록](docs/development-planning/27-operational-github.md) |
-| 보관·백업 후속 관찰 | 매시간 정리 누적 runs=6·최근 종료 0/SUCCESS·후보 0건. Mac 백업 NOT_DUE·PC 수신 CURRENT/copied=0, 암호문/manifest 3쌍의 Mac/PC 일치와 같은 V8 파일의 두 격리 복원 확인. 수동 미만료 apply는 SKIPPED/무변경 |
+| 보관·백업 후속 관찰 | 교정 배포 전 정기 정리 누적 runs=7·최근 종료 0/SUCCESS·후보 0건. 교정본의 예약 재등록 뒤 정리 runs=0으로 새 주기는 미관찰. Mac 백업 RunAtLoad 종료 0/NOT_DUE·PC 수신 CURRENT/copied=0, 기존 암호문/manifest 3쌍과 같은 V8 파일의 두 격리 복원 증거 보존 |
 | 남은 운영 검증 | 실제 만료 내용 삭제와 23시간 대기 후 새 백업 생성·새 파일 자동 수신은 미관찰. PC 로그인/가동에 따른 수신 지연·개인키 단일 PC 보관·전체 재해복구 미완료 한계 유지 |
 
-제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 운영에 배치한 고정 이미지/도구와 이후 저장소의 교정 코드는 구분하며, 이번 제안 텍스트/격리 복원 중단 처리 교정은 운영에 아직 배포하지 않았습니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
+제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 제안 텍스트 검증과 격리 복원 중단 처리 교정을 운영 앱 및 Mac/PC 고정 도구에 반영했습니다. [Verify #24](https://github.com/hwaiplay/aegis-triage/actions/runs/48347579519) 성공 후 배포했으며, 실제 교체·보존·후속 점검은 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
+
+배포 후 독립 읽기 전용 점검에서 무인증 조회 `401`·운영자 조회 `200`·업무 포트의 관리 경로 `404`, 미처리/진행/UNKNOWN 등 12개 작업 점검 수 모두 0을 확인했습니다. 이번 배포 검증을 위한 새 유료 AI·Slack·GitHub 호출은 하지 않았습니다.
 
 ## 프로젝트가 해결하는 문제
 

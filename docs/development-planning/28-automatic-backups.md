@@ -104,7 +104,7 @@ restrict,command="/usr/bin/python3 -I /ABSOLUTE/VERIFIED/production-backups.py s
 
 `backup-status.json`, `pull-status.json`, `restore-status.json`은 원문 없는 결과·확인 시각·마지막 성공과 안전한 파일 식별자만 저장합니다. `CURRENT` 확인은 실제 수신 성공 시각을 갱신하지 않습니다. 실패는 이전 `last_success`를 보존하므로 `result`, `checked_at`, 백업 `created_utc`, 수신 `latest_backup_utc`를 함께 확인합니다. 오래된 SUCCESS는 현재 동작의 증거가 아닙니다. 시계 역행·잠금·권한/키/용량/전송 실패를 우회하지 않습니다.
 
-격리 복원의 MySQL 준비 대기는 서버 미준비를 뜻하는 `PROCESS_FAILED`만 최대 60회 재확인합니다. 각 시도와 1초 대기 전에 전체 잔여 기한을 확인하고 `TIMEOUT`·`INTERRUPTED`·출력/입출력 제한 오류는 즉시 전파합니다. 이후 준비가 성공할 수 있어도 SQL import를 시작하지 않으며 소유 컨테이너의 정리 시도는 유지합니다. 이 중단 처리 교정의 운영 고정 도구 적용 여부는 [README 현재 상태](../../README.md#현재-구현과-운영)와 구분합니다.
+격리 복원의 MySQL 준비 대기는 서버 미준비를 뜻하는 `PROCESS_FAILED`만 최대 60회 재확인합니다. 각 시도와 1초 대기 전에 전체 잔여 기한을 확인하고 `TIMEOUT`·`INTERRUPTED`·출력/입출력 제한 오류는 즉시 전파합니다. 이후 준비가 성공할 수 있어도 SQL import를 시작하지 않으며 소유 컨테이너의 정리 시도는 유지합니다. 이 중단 처리 교정은 2026년 12월 10일 KST 소스 `3cd88de`의 검증 후 Mac 배포용·정리용 고정 복사본과 Windows 수신용 고정 복사본 총 3곳에 반영했습니다. 적용 utility SHA-256은 `dce53203e6645e8e846ec5dab12e1f1ed02d3eee142a1c75798831ad8687087c`이며 원본과 기존 백업을 보존했습니다. [30 교정 배포 기록](30-retention-cleanup.md)을 따르며, 이 재배포에서 새 강제 백업이나 격리 복원을 실행한 것은 아닙니다.
 
 ```sh
 bash -n deploy/backup-prod-db.sh

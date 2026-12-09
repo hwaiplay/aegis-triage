@@ -118,3 +118,30 @@ Mac 관찰 시각은 **2026-12-10 00:08:50 KST (`2026-12-09T15:08:50Z`)**, Windo
 누적 runs와 최근 종료/상태 파일을 확인한 결과이며 실행별 이력이 없으므로 중간의 모든 실행이 성공했다고 단정하지 않습니다. Windows 스케줄러 이벤트 로그를 이용할 수 없어 최근 후속 실행을 특정 시간별/로그인 trigger에 귀속하지 않습니다. 이번 관찰 중 작업·pull·restore의 수동 실행이나 kickstart는 하지 않았습니다.
 
 관찰 당시 마지막 실제 V8 백업 이후 약 5시간 48분이 지나 23시간 대기 기준에 아직 이르지 않았습니다. 기준 도달 시각은 2026-12-10 17:20:23 KST(`2026-12-10T08:20:23Z`)이며 그 이후의 정기 점검에서 새 백업 생성 여부를 확인해야 합니다. 정확한 작업 실행 시각은 보장하지 않습니다. NOT_DUE는 정상 간격 방어의 결과이며 다음 새 백업 생성이나 새 파일 자동 수신을 증명하지 않습니다. 정기 정리의 최근 후보도 0건이므로 운영 만료 내용의 실제 삭제는 여전히 관찰하지 않았습니다. 근거는 Git 제외 `build/verification/operational-observation/mac-observation.json`과 독립 검증 담당의 `build/verification/operational-observation-review/windows-observation.json`입니다.
+
+## 교정본 재배포와 후속 점검 — 2026년 12월 10일 KST
+
+소스 `3cd88de2d5ad6c53e69dc5923cf15cba3f4db712`의 독립 검증과 [Verify #24](https://github.com/hwaiplay/aegis-triage/actions/runs/48347579519) 성공 후 Mac mini의 이지스 앱을 교체했습니다. 이번 교정은 신규 AI 제안의 안전한 텍스트 검증, 기존 제안의 조회·반려/승인 차단 경계, 외부 HTTP 제한 본문 처리 공통화와 격리 복원 준비 대기의 중단 전파입니다. 새 기능·스키마·운영 모드를 추가하지 않았습니다.
+
+| 적용·확인 항목 | 실제 결과 |
+| --- | --- |
+| 소스 검증 | 로컬 독립 실행의 기본 테스트 163개·실제 MySQL 통합 테스트 136개 및 build 성공. 원격 Verify #24도 18개 단계 모두 성공. 격리 복원 중단 경계와 세 외부 제공자의 제한 본문 처리 회귀 포함. 로컬 세부 증거는 `build/verification/project-fixes-review/FINAL_REVIEW.json` |
+| native 이미지 | ARM64 이미지 `sha256:1052bb9bfdbba0c09ddacb1eff1e3e0f34e05e60805a2061bfb79cb8899a9c6c`. 앱 JAR SHA-256 `5496446afb8b8f6396576b095a0c07d1b98a37035adb855a777ed4e6b3dd3d90`, 관리/JDBC JAR는 이전과 동일. 허용 컨텍스트 5개 파일과 제어용 `.dockerignore`만 전달했고 금지 파일 6개 제외·이미지 안 3개 JAR 일치 확인 |
+| 앱·운영 보존 | 기존 `deploy-slack.sh`의 명시적 `issues` 진입점으로 앱만 교체, healthy 확인. 기존 여섯 플래그·비밀·다른 서비스 7개 보존. 배포 전후 Flyway 포함 17테이블의 전체 DDL·행 수·데이터 체크섬 동일, V8 유지 |
+| 고정 도구 3곳 | `production-backups.py`를 Mac `deploy/`·`tools/retention-v1/` 및 Windows `secrets/backup-tools/maintenance-v1/`에 원자 교체. utility SHA-256 `dce53203e6645e8e846ec5dab12e1f1ed02d3eee142a1c75798831ad8687087c`, 소유자 전용 권한·기존 원본/암호문 보존 |
+| 정리 핀·복구 하한 | 정리 설정의 이미지 ID와 앱 JAR 핀만 새 값으로 갱신, 관리/JDBC·기존 V8 복구점·전용 정리 권한 보존. guard JAR floor에 새 앱 해시를 추가하고 기존 guard-aware 앱 해시를 유지. floor 제거·V7 복귀 없음 |
+| 예약 복원 | Mac 정리/백업 두 agent를 idle 상태에서 잠시 해제하고 기존 plist 그대로 복원. Windows 수신 task는 고정 도구 교체 때만 잠시 중단한 뒤 즉시 복원. 신규 kickstart·수동 pull·강제 백업·내용 정리는 하지 않음 |
+
+새 합성 장애·실제 AI/Slack/GitHub 테스트 호출·사람의 승인 요청을 보내지 않았습니다. 기존 entrypoint의 이미지 복구 계약과 별개로 도구·설정·floor·앱 환경 원본은 운영자 전용 이력에 보존했으며, 결과가 불명확하면 자동 재실행하지 않고 소유 상태와 실제 앱/원장을 먼저 확인합니다. 배포 실행 증거는 Git 제외 `build/verification/fix-release/deployment/`의 `inventory.json`, `native.json`, `prepare.json`, `deploy.json`, `resume.json`입니다. 비밀값과 비밀 파일의 fingerprint는 공개 보고에 포함하지 않았습니다.
+
+배포 담당과 별도인 검증자가 **2026-12-10 01:31 KST**에 읽기 전용으로 다시 확인했습니다. 독립 영수증은 Git 제외 `build/verification/fix-release-review/post-readonly-audit.json`이며 판정은 `PASS_INDEPENDENT_READ_ONLY_RELEASE_AUDIT`입니다.
+
+| 후속 점검 | 확인 결과 |
+| --- | --- |
+| 앱·권한·원장 | 이미지 안 JAR 3개·V8·17테이블 DDL/행 수/체크섬 보존, guard 누락/매핑 불일치 0. 무인증 조회 401·운영자 조회 200·업무 포트의 관리 경로 404. 미처리/진행/UNKNOWN/게이트 등 12개 점검 수 모두 0 |
+| 기존 외부 처리·비용 | 기존 AI 시도 CONFIRMED 2건·Slack SENT 6건·GitHub 실행 SUCCEEDED 1건 보존. 앱 DB의 월 사용액 원장 `$0.00043650`·예약액 0 유지. 제공자 계정 Billing의 총액이나 새 외부 호출의 검증 결과가 아님 |
+| 정리 예약 | 재등록 전 runs=7·최근 종료 0을 확인했고, 재등록 후 runs=0·아직 새 종료 코드는 없음. 과거 SUCCESS/checked_targets=0 상태는 보존되었으며 교정본의 다음 자연 주기 성공으로 보고하지 않음 |
+| Mac 백업 예약 | 원래 RunAtLoad에 따른 재등록 후 실행 runs=1·종료 0/NOT_DUE. 마지막 실제 백업 성공은 `2026-12-09T09:20:23Z`, 기존 암호문/manifest 3쌍 유지 |
+| Windows 수신 예약 | enabled/Ready·최근 종료 0·IgnoreNew·10분 상한 유지. 최근 `2026-12-09T16:13Z` 수신 확인은 CURRENT/copied=0·기존 3쌍이며 실제 수신 last_success `2026-12-09T09:20:47Z` 보존. 수동 task 실행/pull 없음 |
+
+이번 재배포는 새 23시간 백업 주기나 만료 내용 삭제의 양성 검증을 추가하지 않습니다. 다음 새 백업이 가능한 기준 시각은 위 17:20:23 KST이며, 이후 정상 예약에서 생성된 새 파일과 Windows의 실제 수신 시각을 구분해 확인해야 합니다. 정리의 48시간 조건은 Mac 백업 신선도만 검사하므로 PC의 연속 수신 보장으로 해석하지 않습니다. 개인 age 키의 단일 PC 보관과 전체 재해복구 미완료 한계도 유지합니다.
