@@ -17,9 +17,9 @@
 | 무료 폴백 | `AEGIS_AI_FALLBACK_ONLY`, 실제 AI와 상호 배제 | 기본 off인 선택 모드이며 현재 운영에서는 false. 신규 예약/AI 호출 없는 무료 안내와 최초 실제 검증은 [23 기록](23-operational-slack.md), AI 모드 전환/복구는 [25 기록](25-operational-ai.md) |
 | 승인 대기 인계 | Task 4a DB 전용 폴링·고정 제안/해시 | 개발 기본 비활성, 현재 운영은 고정 제안·정상 알림 인계를 활성화하고 사람의 승인 결정은 off. 원자 저장 계약은 [4a 기록](15-task-4a-approval.md), 실제 적용은 [25 기록](25-operational-ai.md) |
 | Slack 전달 | Incoming Webhook·Java 21 HttpClient·V5 | 기본 off, 운영은 별도 override로 활성화. 고정 본문·전역 동시/간격·제한 429 재시도·UNKNOWN 복구는 [4b 기록](16-task-4b-slack.md), 이전 무료 알림은 [23 기록](23-operational-slack.md), 정상 AI 알림 실수신은 [25 기록](25-operational-ai.md) |
-| 사람의 결정 | 기본 off 별도 역할/출처 범위·V6 감사 | 승인/반려·멱등 결정·WAITING 저장. 운영 결정은 off. [5a 기록](17-task-5a-decisions.md) |
-| 승인 실행 | GitHub REST 메타데이터·GraphQL 생성·Java 21 HttpClient·V7 | 새 v2 결속·불변 대상·영속 의도/단일 허가·UTC 상한·UNKNOWN, 기본 off·운영 미적용. [5b·5c 기록](26-task-5bc-execution.md) |
-| 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | 저장소는 V1~V7 보존·V8 replay guard 준비, 운영 DB는 V7 유지. V7 실행/권한 검증은 [26 기록](26-task-5bc-execution.md)을 따릅니다. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
+| 사람의 결정 | 기본 off 별도 역할/출처 범위·V6 감사 | 승인/반려·멱등 결정·WAITING 저장. 제품 기본 off이며 운영 issues에서 활성화. [5a 기록](17-task-5a-decisions.md)·[운영 GitHub](27-operational-github.md) |
+| 승인 실행 | GitHub REST 메타데이터·GraphQL 생성·Java 21 HttpClient·V7 | 새 v2 결속·불변 대상·영속 의도/단일 허가·UTC 상한·UNKNOWN, 제품 기본 off·운영 issues에서 활성화. [5b·5c 기록](26-task-5bc-execution.md)·[운영 GitHub](27-operational-github.md) |
+| 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | V1~V7을 보존하고 운영 V8 replay guard·16개 업무 테이블/201컬럼(Flyway 포함 17개)을 적용했습니다. [30 운영 기록](30-retention-cleanup.md)을 따릅니다. V7 실행/권한 검증은 [26 기록](26-task-5bc-execution.md)을 따릅니다. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버의 자동 DDL/마이그레이션 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
 | 앱 배포 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | Mac mini loopback 18080·내부 상태 health. 초기 off는 [21 기록](21-app-deployment.md), 이전 무료 폴백/Slack은 [23 기록](23-operational-slack.md), 현재 제한 AI/Slack은 [25 기록](25-operational-ai.md), 구성 계약은 [배포 준비](19-app-deployment.md) |
 | 운영 DB 1단계 | 별도 MySQL 8.4.11 고정 이미지·prod 전용 Compose/TLS·수동 백업 | V1~V6·12개/165컬럼·최소 권한·TLS·재시작·호스트 밖 백업 복사본의 격리 복원 확인. 검증/미실행 범위는 [20 기록](20-production-database.md), 기존 개발/테스트 V2와 구분 |
@@ -51,8 +51,8 @@ Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합
 
 실행 명령과 환경 변수 사용법은 [프로젝트 README](../../README.md)를 따릅니다.
 
-## Task 6b 보관 정리 개발 준비
+## Task 6b 보관 정리
 
-[30 보관 정리](30-retention-cleanup.md)는 기존 `database` 소스 세트의 Java 21 JDBC·MySQL 드라이버만 사용합니다. V1~V7은 보존하고 V8 replay guard 1개를 더해 업무 테이블 16개/201컬럼(Flyway 포함 17개)을 준비합니다. 앱에는 guard Entity 1개와 원자 INSERT를 추가하며 앱 자동 DDL은 사용하지 않습니다. `maintenance.jar`에는 Retention 클래스/SQL만, `mysql-driver.jar`에는 기존 드라이버를 그대로 패키징하고 정상 앱 ENTRYPOINT를 유지합니다.
+[30 보관 정리](30-retention-cleanup.md)는 기존 `database` 소스 세트의 Java 21 JDBC·MySQL 드라이버만 사용합니다. V1~V7은 보존하고 V8 replay guard 1개를 더해 업무 테이블 16개/201컬럼(Flyway 포함 17개)을 적용했습니다. 앱에는 guard Entity 1개와 원자 INSERT를 추가하며 앱 자동 DDL은 사용하지 않습니다. `maintenance.jar`에는 Retention 클래스/SQL만, `mysql-driver.jar`에는 기존 드라이버를 그대로 패키징하고 정상 앱 ENTRYPOINT를 유지합니다.
 
-설정은 별도 `AEGIS_CLEANUP_DB_URL/USERNAME/PASSWORD`와 선택 `AEGIS_CLEANUP_DB_TRUSTSTORE_PASSWORD`입니다. 감사 명령도 선택 `AEGIS_RETENTION_DB_TRUSTSTORE_PASSWORD`를 지원합니다. 비밀번호는 JDBC Properties로만 전달하며 prod 신원 검증·기존 프로필 경계를 유지합니다. 현재 운영은 **V7·issues 모드**이며 V8/정리 계정/실제 삭제/자동 예약 활성화는 미수행입니다. 기본 off 래퍼와 disabled 예약 파일은 소스 준비 상태이며 검증 결과는 30 기록을 따릅니다.
+설정은 별도 `AEGIS_CLEANUP_DB_URL/USERNAME/PASSWORD`와 선택 `AEGIS_CLEANUP_DB_TRUSTSTORE_PASSWORD`입니다. 감사 명령도 선택 `AEGIS_RETENTION_DB_TRUSTSTORE_PASSWORD`를 지원합니다. 비밀번호는 JDBC Properties로만 전달하며 prod 신원 검증·기존 프로필 경계를 유지합니다. 현재 운영은 **V8·issues 모드**이며 guard-aware 이미지·guard SELECT/INSERT·전용 TLS 정리 계정과 수동 무삭제 점검을 적용했습니다. V8 암호화 백업의 PC 수신과 같은 파일의 두 격리 복원을 검증했습니다. 매시간 예약의 수동/실제 launchd 최초 실행은 각각 0건을 확인했습니다. 실제 만료 내용 삭제·다음 자연 주기는 미관찰이며 [30 운영 기록](30-retention-cleanup.md)을 따릅니다. 저장소 설정/예약 예시는 기본 off를 유지합니다.

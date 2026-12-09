@@ -9,7 +9,7 @@
 - 배포용 prod는 db를 포함하고 DB TLS 신뢰 설정을 추가로 요구합니다. Java 21 이미지·앱 Compose·내부 health 계약은 [앱 배포 준비](docs/development-planning/19-app-deployment.md), 실제 앱 적용·검증 상태는 [앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다.
 - 사다리 운영 수집의 전용 출처/키·Tailnet HTTPS·라우트 일치·수동 이미지/Compose 인계와 실제 검증 범위는 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. AI·승인 대기·Slack·결정 활성화와 구분합니다.
 - 유료 호출 없는 명시적 폴백·운영 Slack 활성화와 실제 전송/복구 검증은 [운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다. 실제 AI와 무료 폴백은 동시에 활성화하지 않습니다.
-- 현재 운영은 V7·`issues` 모드로 AI=true·fallback-only=false·Slack=true·승인 대기 구성/승인 결정/외부 실행=true이며 전용 GitHub 키를 실행 컨테이너에 주입합니다. 사람의 명시적 승인 후 합성 이슈 1건 생성과 재전송/재시작 무추가 검증은 [운영 GitHub](docs/development-planning/27-operational-github.md), 이전 AI 전환과 유지하는 모델/비용 기준은 [운영 AI](docs/development-planning/25-operational-ai.md)를 따릅니다.
+- 현재 운영은 V8·`issues` 모드로 AI=true·fallback-only=false·Slack=true·승인 대기 구성/승인 결정/외부 실행=true이며 전용 GitHub 키를 실행 컨테이너에 주입합니다. 사람의 명시적 승인 후 합성 이슈 1건 생성과 재전송/재시작 무추가 검증은 [운영 GitHub](docs/development-planning/27-operational-github.md), 이전 AI 전환과 유지하는 모델/비용 기준은 [운영 AI](docs/development-planning/25-operational-ai.md)를 따릅니다. 이후 V8·재사용 차단·전용 정리 계정·백업/복원과 정리 운영 상태는 [30 보관 정리](docs/development-planning/30-retention-cleanup.md)를 따릅니다.
 - 운영 DB 전용 Compose·TLS·V1~V6·최소 권한·수동 백업/격리 복원의 준비와 실제 적용 상태는 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. 기존 개발/테스트 DB의 V2 기록과 구분합니다.
 - Slack 전달의 현재 구현/검증은 [Task 4b](docs/development-planning/16-task-4b-slack.md)를 따릅니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)를 따릅니다. 웹 화면·추가 DB 기능·공개 경로와 후속 기능 활성화는 해당 요청 때 구현합니다. 관련 규칙이 있다는 이유로 기능이나 의존성을 설치하지 않습니다.
 - 로파이 아뜰리에와 사다리의 DB·계정·비밀 설정·파일·배포 설정을 복사하지 않습니다. 사다리와 같은 배포 구조나 물리 호스트를 사용하더라도 이 프로젝트 전용 자원·권한·포트·디렉터리로 분리합니다.
@@ -17,6 +17,7 @@
 - 운영 GitHub 연결의 별도 bind/issues 모드·전용 비밀·V7 적용/복구·공개 본문을 보여준 뒤 사람의 승인을 기다리는 절차와 실제 적용 상태는 [운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
 - age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·호스트 밖 파일의 V7 격리 복원·양쪽 예약 등록/초기 실행의 실제 검증과 아직 관찰하지 않은 다음 24시간 주기는 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다. 정책은 POLICY의 운영 DB 자동 백업 절이며 기존/새 백업 모두 자동 삭제하지 않습니다. 해당 영역 변경은 20/27 기록과 보안·설정·스크립트·SQL 규칙을 함께 적용하고 개인 age 키를 Mac에 배치하지 않습니다.
+- Task 6b 운영은 V8·guard-aware 앱·전용 TLS 정리 계정·JAR floor·V8 백업의 PC 수신/두 격리 복원 후 매시간 정리를 등록했습니다. 수동/실제 launchd 최초 실행은 각 후보 0건, 미만료 apply는 SKIPPED/무변경이며 실제 만료 삭제와 다음 자연 주기는 미관찰입니다. [30 보관 정리](docs/development-planning/30-retention-cleanup.md)의 실제 적용 증거와 기본 off 예시를 구분합니다.
 
 ## 작업 전에 읽을 문서
 

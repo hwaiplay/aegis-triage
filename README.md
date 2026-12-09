@@ -10,17 +10,17 @@
 
 운영 오류는 한 번의 장애에서도 여러 요청에 걸쳐 반복됩니다. Aegis Triage는 전송 재시도와 실제 재발생을 구분하고, 민감정보를 제거한 이벤트를 사건 단위로 묶습니다. 이후 이 자료를 바탕으로 원인 후보와 대응 방안을 제안하고, 사람이 승인한 변경만 실행하는 것이 목표입니다.
 
-첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 사다리 운영 수집의 실제 연결 범위는 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 새 제안의 GitHub 이슈 생성·승인 후 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)에 추가했으며 기본 비활성입니다. 운영 V7/issues 적용과 승인한 합성 이슈 1건 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 공개 경로는 후속 범위입니다.
+첫 연동 대상은 **사다리 운영 환경의 처리되지 않은 예외와 HTTP 5xx**입니다. 접수·조회·중복 집계·근거/출력 검증에 OpenAI 호출·영속 비용 예약·분석 결과 확정을 연결했습니다. Task 3c의 실제 검증 범위는 [구현 기록](docs/development-planning/14-task-3c-analysis.md)을 따릅니다. 저장 분석의 고정 제안·승인 대기 인계는 [Task 4a](docs/development-planning/15-task-4a-approval.md)에 추가했습니다. Slack 알림 전달은 [Task 4b](docs/development-planning/16-task-4b-slack.md)에 추가했으며 기본 비활성입니다. 사람의 승인/반려 결정은 [Task 5a](docs/development-planning/17-task-5a-decisions.md)에 추가했습니다. 사다리 운영 수집의 실제 연결 범위는 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 새 제안의 GitHub 이슈 생성·승인 후 실행은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md)에 추가했으며 기본 비활성입니다. 최초 운영 V7/issues 적용과 승인한 합성 이슈 1건 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 공개 경로는 후속 범위입니다.
 
 사다리 익명 HTTP 장애 송신 코드의 기본 비활성을 유지하고, 운영 앱에서는 전용 출처/키와 비공개 Tailnet HTTPS로 수집을 활성화했습니다. 정보 제한·전용 제한 큐·실패 격리와 DB 없는 수신 계약 검증은 [수집기 기록](docs/development-planning/18-sadari-collector.md)을 따릅니다. 동일 허용 라우트·기존 화면 보존·최초 수동 배포·합성 접수/재전송/중복은 [운영 수집 연결](docs/development-planning/22-sadari-live-intake.md), 이후 수집 설정의 CI 인계와 실제 검증은 [배포 인계](docs/development-planning/24-deployment-sync.md)를 따릅니다.
 
-Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB의 초기 V1~V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **V7·issues 모드에서 제한 AI 분석·제안 구성·Slack·사람의 승인 후 실행 경로를 활성화**했습니다. 직접 합성 이벤트 11/12와 명시적 승인 후 단일 이슈 생성 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 외부 실행은 사람의 명시적 승인을 받은 제안에만 허용하며 공개 수신 경로는 비활성입니다. 실제 수집기의 가상 예외로 정상 AI 알림 1건과 중복/재시작 무추가 발송을 확인한 범위는 [25 운영 AI](docs/development-planning/25-operational-ai.md), 이전 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
+Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프로필·내부 health 계약은 [배포 준비 가이드](docs/development-planning/19-app-deployment.md), 전용 운영 DB의 초기 V1~V6·TLS·최소 권한·수동 백업/격리 복원은 [운영 DB 1단계](docs/development-planning/20-production-database.md)를 따릅니다. Mac mini의 `127.0.0.1:18080`에 앱을 기동한 초기 기능 off 기록은 [앱 실제 배포](docs/development-planning/21-app-deployment.md), 사다리 수집 연결은 [22 기록](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 현재 운영은 **V8·issues 모드에서 제한 AI 분석·제안 구성·Slack·사람의 승인 후 실행 경로를 활성화**했습니다. 직접 합성 이벤트 11/12와 명시적 승인 후 단일 이슈 생성 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 외부 실행은 사람의 명시적 승인을 받은 제안에만 허용하며 공개 수신 경로는 비활성입니다. 실제 수집기의 가상 예외로 정상 AI 알림 1건과 중복/재시작 무추가 발송을 확인한 범위는 [25 운영 AI](docs/development-planning/25-operational-ai.md), 이전 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
-30일 보관 만료의 검토 대상과 진행/UNKNOWN·감사 참조 등의 보류 사유는 독립 읽기 전용 [Task 6a 보관 점검](docs/development-planning/29-retention-audit.md)으로 확인합니다. 보고서는 삭제 승인이 아닙니다. [Task 6b](docs/development-planning/30-retention-cleanup.md)의 제한된 단건 정리·V8 재사용 차단 코드는 준비했으며 운영 실제 삭제·자동 활성화는 아직 수행하지 않았습니다. 앱을 시작하거나 AI·Slack·GitHub를 호출하지 않습니다.
+30일 보관 만료의 검토 대상과 진행/UNKNOWN·감사 참조 등의 보류 사유는 독립 읽기 전용 [Task 6a 보관 점검](docs/development-planning/29-retention-audit.md)으로 확인합니다. 보고서는 삭제 승인이 아닙니다. [Task 6b](docs/development-planning/30-retention-cleanup.md)의 V8 재사용 차단·전용 TLS 정리 계정·JAR 롤백 하한과 매시간 자동 정리를 운영에 적용했습니다. 수동/실제 launchd 최초 실행은 모두 후보 0건이었고 미만료 단건 apply는 SKIPPED/무변경을 확인했습니다. 실제 만료 내용 삭제와 다음 자연스러운 시간 주기는 아직 관찰하지 않았습니다. 감사/정리 명령 자체는 앱을 시작하거나 AI·Slack·GitHub를 호출하지 않습니다.
 
-age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·그 파일의 V7 격리 복원과 양쪽 예약 등록/초기 실행을 실제 검증했습니다. [28 자동 백업](docs/development-planning/28-automatic-backups.md)의 증거와 아직 관찰하지 않은 다음 24시간 주기를 구분합니다. PC 로그인/가동 조건으로 수신이 지연될 수 있고 개인키는 Windows PC 한 곳에만 있으며 자동 삭제는 없습니다.
+age 암호화 V7/V8 백업·Windows 전용 읽기 SSH 수신·같은 V8 파일의 두 격리 복원을 실제 검증했습니다. 기존 V7 두 개와 V8 한 개의 암호문/manifest 총 3쌍과 V7 canonical도 보존합니다. [30 보관 정리](docs/development-planning/30-retention-cleanup.md)는 이후 V8 증거를 기록합니다. [28 자동 백업](docs/development-planning/28-automatic-backups.md)의 증거와 아직 관찰하지 않은 다음 24시간 주기를 구분합니다. PC 로그인/가동 조건으로 수신이 지연될 수 있고 개인키는 Windows PC 한 곳에만 있으며 자동 삭제는 없습니다.
 
 유료 AI 없이 오류를 알릴 때는 명시적인 무료 폴백 모드를 사용합니다. `AEGIS_AI_FALLBACK_ONLY=true`는 API 키·비용 예약·외부 AI 호출 없이 수동 점검 안내와 Slack 전송 의도를 저장하며, 실제 AI 모드와 동시에 켤 수 없습니다. 실제 사다리 수집기의 새 합성 오류로 Slack 도착을 확인했고, 같은 지문의 추가 발생과 이지스 재시작에는 알림을 추가 발송하지 않았습니다. 운영 활성화·기존 대기 작업·전용 Slack 채널 검증과 복구는 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
@@ -165,12 +165,12 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 ## 데이터 모델
 
-현재 운영 DB의 V7 스키마는 **업무/제어 테이블 15개·195개 컬럼**과 별도 Flyway 관리 테이블입니다. 저장소는 V8 replay guard를 추가해 **16개·201컬럼**을 준비했으며 운영 V8 적용과 구분합니다. V7 적용·최종 백업·기존 데이터 보존은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, 격리 검증과 영구 DB 적용은 구분합니다.
+현재 운영 DB는 V8 replay guard를 포함한 **업무/제어 테이블 16개·201개 컬럼**과 별도 Flyway 관리 테이블입니다. [30 보관 정리](docs/development-planning/30-retention-cleanup.md)에서 V8 적용·guard-aware 앱·기존 DDL/데이터 보존과 후속 검증을 확인합니다. V7 적용·최종 백업·기존 데이터 보존은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, 격리 검증과 영구 DB 적용은 구분합니다.
 
 | 테이블 | 책임 | 관계·제약 |
 | --- | --- | --- |
 | `TM_TRIAGE_SOURCE` | 프로젝트·서비스·환경, 수집 키 해시, 활성/해제 상태 | 이벤트·지문 그룹의 출처. MVP는 SADARI/prod로 제한 |
-| `TB_TRIAGE_REPLAY_GUARD` | V8 최소 해시/출처/원래 사건 숫자 ID | 내용 삭제 후 발생/결정 키 재사용 차단. 원본문 없이 보존하며 운영 V8은 미적용 |
+| `TB_TRIAGE_REPLAY_GUARD` | V8 최소 해시/출처/원래 사건 숫자 ID | 내용 삭제 후 발생/결정 키 재사용 차단. 원본문 없이 보존하며 운영 V8 적용·매핑 확인 |
 | `CT_TRIAGE_EVENT` | 발생 ID, 본문 HMAC/버전, 정제 JSON, 상태·보관 기한 | 출처+발생 ID 고유. 지문 그룹 참조와 이벤트 버전 유지 |
 | `TB_TRIAGE_FINGERPRINT` | 지문/버전, 대표 이벤트, 고정 구간, 발생 횟수 | 출처+버전+지문+시작 시각 고유. 만료는 시작+600초 |
 | `TH_TRIAGE_EVENT_STATE` | 상태 전이·이벤트 버전·사유·처리 주체 | 이벤트+버전 고유. 전이 CHECK와 추가 전용 런타임 권한 |
@@ -188,9 +188,9 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 출처 하나에 여러 그룹·이벤트가 속하고, 그룹은 대표 및 개별 발생을 연결하며 이벤트마다 상태 이력을 남깁니다. 이벤트↔그룹의 복합 FK에 출처를 포함해 다른 출처의 대표·그룹 연결을 막습니다. 새 그룹은 같은 트랜잭션에서 `그룹 생성 → 이벤트 저장 → 대표 연결`을 완료하고 커밋 전에 연결을 검증합니다. 기존 V1 이벤트의 그룹 NULL은 호환을 위해 허용하며 소급 생성하지 않습니다.
 
-쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정·승인 대기 구성·결정·확인된 실행 결과 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 제한된 단건 정리는 [Task 6b](docs/development-planning/30-retention-cleanup.md)에 준비했고 운영 실제 삭제·자동 활성화는 미수행입니다. 수동 백업의 당시 검증은 [20 기록](docs/development-planning/20-production-database.md), 암호화 자동 백업·호스트 밖 수신·격리 복원과 예약의 실제 검증은 [28 기록](docs/development-planning/28-automatic-backups.md)을 따르며 백업 자동 삭제는 도입하지 않았습니다.
+쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정·승인 대기 구성·결정·확인된 실행 결과 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 제한된 단건 정리와 매시간 예약은 [Task 6b](docs/development-planning/30-retention-cleanup.md)에 적용했고 수동/launchd 최초 0건·미만료 SKIPPED를 확인했습니다. 실제 만료 내용 삭제/재사용 차단의 양성 검증은 격리 MySQL/CI이며 운영 삭제로 보고하지 않습니다. 수동 백업의 당시 검증은 [20 기록](docs/development-planning/20-production-database.md), 암호화 자동 백업·호스트 밖 수신·격리 복원과 예약의 실제 검증은 [28 기록](docs/development-planning/28-automatic-backups.md)을 따르며 백업 자동 삭제는 도입하지 않았습니다.
 
-스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4 → V5 → V6 → V7 → V8`로 관리하며 운영 적용은 V7입니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
+스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4 → V5 → V6 → V7 → V8`로 관리하며 운영 적용은 V8입니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
 
 [V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [V3 분석/예산](apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql) · [V4 고정 액션](apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql) · [V5 알림 발송](apps/server/src/main/resources/db/migration/V5__add_durable_slack_delivery.sql) · [V6 결정 감사](apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql) · [V7 승인 실행](apps/server/src/main/resources/db/migration/V7__add_approved_issue_execution.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
 
@@ -200,7 +200,7 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 접수/조회와 별도 권한의 승인·반려 결정 API를 제공합니다. 결정 API와 외부 실행기는 각각 기본 비활성입니다. 새 v2 제안의 명시적 승인만 실행 의도를 만들고, GitHub 저장소 이름·불변 숫자 ID를 확인한 뒤 이슈 본문을 한 번 전송합니다. 기존 v1 승인에는 실행 권한을 소급 추가하지 않습니다.
 
-현재 운영은 V7·최소 권한과 `issues` 모드를 적용했습니다. 전용 GitHub 자격을 실행 컨테이너에 주입하고 사람이 명시적으로 승인한 합성 이벤트 11의 [사다리 이슈 #60](https://github.com/hwaiplay/sadari/issues/60) 생성 성공을 확인했습니다. 동일 승인 재전송과 이지스 앱 재시작에도 이슈/실행/허가를 추가하지 않았습니다. 타임아웃·결과 불명확·프로세스 종료는 UNKNOWN으로 보류하며 자동 재전송하지 않습니다. 구체적인 구현은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md), 현재 적용 상태는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
+현재 운영은 V8·최소 권한과 `issues` 모드를 적용했습니다. 전용 GitHub 자격을 실행 컨테이너에 주입하고 사람이 명시적으로 승인한 합성 이벤트 11의 [사다리 이슈 #60](https://github.com/hwaiplay/sadari/issues/60) 생성 성공을 확인했습니다. 동일 승인 재전송과 이지스 앱 재시작에도 이슈/실행/허가를 추가하지 않았습니다. 타임아웃·결과 불명확·프로세스 종료는 UNKNOWN으로 보류하며 자동 재전송하지 않습니다. 구체적인 구현은 [Task 5b·5c](docs/development-planning/26-task-5bc-execution.md), 현재 적용 상태는 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 
 운영 연결은 [운영 GitHub 가이드](docs/development-planning/27-operational-github.md)의 두 단계로 진행합니다. 먼저 `bind`에서 새 GitHub 제안과 Slack 알림을 만들되 결정/실행은 끄고 GitHub 키도 주입하지 않습니다. 공개할 저장소·제목·본문·이벤트/버전·액션/hash를 사람에게 보여준 뒤 명시적 승인을 받아야 `issues`로 전환하고 정확한 제안을 승인할 수 있습니다. 대상은 공개 `hwaiplay/sadari`의 Issues이며 코드·README를 수정하지 않습니다. UTC 하루 실행 허가는 1회이고 기존 AI 비용 상한은 유지합니다. 이번에는 고정 공개 본문을 승인받아 합성 이슈 1건까지 검증했으며 이후 제안도 각각 명시적인 사람의 승인이 필요합니다.
 
@@ -277,7 +277,7 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 | --- | --- | --- |
 | Language / Web | Java 21, Spring Boot 4.1.1, Spring MVC | 동기 HTTP API, `apps/server`, `io.aegistriage` |
 | Persistence | Spring Data JPA, Hibernate, MySQL 8.4.11, Connector/J·HikariCP | 명시적 물리 매핑, 트랜잭션·잠금·버전 관리 |
-| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V7 보존·V8 replay guard 준비. 운영 적용은 V7 |
+| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V7 보존·운영 V8 replay guard 적용, 업무 16테이블/201컬럼 |
 | Input / Error | Jakarta Bean Validation, Jackson 3, Spring ProblemDetail | 구조·범위 검증, 엄격한 JSON 처리, 안전한 오류 계약 |
 | Build / Test | Gradle Wrapper 9.8.1, JUnit Jupiter, Spring Boot 테스트 | 기본 test와 실제 HTTP/MySQL integrationTest 분리 |
 | CI | GitHub Actions, 일회용 MySQL 서비스 | 최소 읽기 권한, 분리 계정·스키마, 보고서 보존 |
@@ -285,6 +285,8 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 실제 버전·프로필의 기준은 [기술 스택 문서](docs/development-planning/01-tech-stack.md)입니다. AI는 OpenAI·gpt-6-luna·Java 21 HttpClient를 사용하며 제공자 SDK는 추가하지 않았습니다. Redis는 도입하지 않았습니다.
 
 ## 검증과 CI
+
+2026년 12월 9일 최종 애플리케이션 소스 `0e94943`의 [Verify #22](https://github.com/hwaiplay/aegis-triage/actions/runs/48255787713)는 18개 단계를 모두 통과했습니다. 실제 CI 산출물의 JUnit XML을 독립 확인해 **기본 155개·MySQL 133개**, 실패·오류·건너뜀 0과 체크아웃 SHA 일치를 확인했습니다. 이 소스의 native 이미지로 V8·정리 계정/floor·매시간 예약을 적용했으며 운영 양성 삭제와 격리 테스트의 범위는 [30 기록](docs/development-planning/30-retention-cleanup.md)에서 구분합니다.
 
 2026년 12월 8일 Task 5b·5c의 최종 독립 검증은 **기본 155개·MySQL 105개·build·V1~V7 migrate/validate 모두 exit 0**, 실패·오류·건너뜀 0으로 `APPROVE_LOCAL_TASK5BC`를 받았습니다. Microsoft Java 21.0.11·MySQL 8.4.11의 별도 일회용 DB에서 업무 15개 테이블·195개 컬럼·Flyway 성공 7개와 최소 권한을 확인했습니다. [대상 해시·명령·실행 범위](docs/development-planning/26-task-5bc-execution.md)를 따르며, 이 구현 검증 당시 운영은 V6·기존 이미지와 승인/외부 실행 off를 유지했습니다. 이후 운영 V7·bind/issues 적용 검증은 [27 기록](docs/development-planning/27-operational-github.md)이며 이번에 승인한 합성 이슈 1건의 실제 생성을 확인했습니다.
 
@@ -355,7 +357,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 
 무료 오류 알림 모드는 실제 AI 설정과 별도로 `AEGIS_AI_ENABLED=false`, `AEGIS_AI_FALLBACK_ONLY=true`를 선택하고, Slack 전송에는 `AEGIS_NOTIFICATION_ENABLED=true`와 비밀 환경의 `AEGIS_SLACK_WEBHOOK_URL`이 필요합니다. API 키·액션 대상·유료 호출은 필요 없으며 승인/결정은 off로 유지합니다. 운영 override·백로그·발송 상태 확인과 중단은 [23 운영 Slack](docs/development-planning/23-operational-slack.md)을 따릅니다.
 
-제한 AI·승인 대기 구성·정상 Slack의 최초 적용은 [25 운영 AI](docs/development-planning/25-operational-ai.md), 현재 V7/issues와 승인 후 단일 이슈 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 고정 모델·월 USD 10/일 USD 0.01·일 생성 예약 10회와 별도 키 파일, 명시적 `ai`/`fallback`/`bind`/`issues` 배포·이전 모드 복구를 사용합니다. 현재 모드는 `issues`이며 전용 GitHub 키를 실행 컨테이너에 주입합니다. 위 애플리케이션 기본값과 운영 선택을 구분하며 사람의 명시적 승인을 받은 고정 제안만 실행합니다.
+제한 AI·승인 대기 구성·정상 Slack의 최초 적용은 [25 운영 AI](docs/development-planning/25-operational-ai.md), 운영 issues와 승인 후 단일 이슈 검증은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 고정 모델·월 USD 10/일 USD 0.01·일 생성 예약 10회와 별도 키 파일, 명시적 `ai`/`fallback`/`bind`/`issues` 배포·이전 모드 복구를 사용합니다. 현재 모드는 `issues`이며 전용 GitHub 키를 실행 컨테이너에 주입합니다. 위 애플리케이션 기본값과 운영 선택을 구분하며 사람의 명시적 승인을 받은 고정 제안만 실행합니다.
 
 ### 4. 실제 MySQL 통합 테스트
 
@@ -386,10 +388,11 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | Task 4b | Slack 전달과 실패 격리 | 구현, 검증은 [4b 기록](docs/development-planning/16-task-4b-slack.md) |
 | Task 5a | 사람의 승인/반려·감사·WAITING 결정 | 구현·검증 범위는 [5a 기록](docs/development-planning/17-task-5a-decisions.md) |
 | Task 5b~5c | 새 v2 불변 대상·GitHub 이슈 생성·승인 후 실행/복구 | 구현·기본 off. [구현 검증](docs/development-planning/26-task-5bc-execution.md), [운영 V7/issues·승인 후 단일 실행](docs/development-planning/27-operational-github.md) |
+| Task 6a·6b | 보관 점검·V8 재사용 차단·제한 정리 | [운영 V8/전용 TLS/백업 두 복원·매시간 예약](docs/development-planning/30-retention-cleanup.md). 수동/launchd 최초 각 0건·미만료 SKIPPED, 실제 만료 내용 삭제/다음 자연 주기는 미관찰 |
 
 후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 5a가 `PENDING_APPROVAL → APPROVED / REJECTED`와 결정 감사를 원자 저장합니다. 새 v2의 후속 실행은 별도 기본 off 워커가 담당하며 현재 운영에서는 `issues` 모드로 명시적으로 활성화했습니다. 제안 구성과 사람의 승인·후속 실행은 구분합니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
 
-현재 개발/테스트 DB는 Mac mini의 전용 MySQL V2이며 별도 운영 MySQL은 초기 V1~V6·TLS·최소 권한·백업/격리 복원에 이어 V7(업무 15테이블·195컬럼)을 적용했습니다. 초기 범위는 [운영 DB 1단계](docs/development-planning/20-production-database.md), V7 적용·최종 백업·기존 데이터 보존은 [27 기록](docs/development-planning/27-operational-github.md)을 따릅니다. 운영 DB는 전용 네트워크/볼륨·loopback 13307을 사용하고 기존 개발/테스트 자원과 분리합니다.
+현재 개발/테스트 DB는 Mac mini의 전용 MySQL V2이며 별도 운영 MySQL은 초기 V1~V6·TLS·최소 권한·백업/격리 복원에 이어 V7과 V8(업무 16테이블·201컬럼)을 적용했습니다. 초기 범위는 [운영 DB 1단계](docs/development-planning/20-production-database.md), V7 적용·최종 백업·기존 데이터 보존은 [27 기록](docs/development-planning/27-operational-github.md)을 따릅니다. 운영 DB는 전용 네트워크/볼륨·loopback 13307을 사용하고 기존 개발/테스트 자원과 분리합니다.
 
 공개 운영 수신 경로는 아직입니다. 비공개 Tailnet HTTPS 수집·전용 키·수동 배포와 CI 미통합 한계는 [22 운영 수집 연결](docs/development-planning/22-sadari-live-intake.md)을 따릅니다. 앱 최초 적용·검증 상태는 [21 앱 실제 배포](docs/development-planning/21-app-deployment.md)를 따릅니다. Java 21 JAR 전용 Dockerfile·loopback 18080 앱 Compose·`prod`→`db` 프로필·내부 health는 [앱 배포 준비](docs/development-planning/19-app-deployment.md)를 따릅니다. 기본 앱 Compose는 운영 DB DNS/네트워크/CA 경로와 기능 off 기준선을 유지합니다. 현재 운영은 별도 [issues override](deploy/github-issues.compose.yml)로 제한 AI·새 GitHub 제안 구성·Slack·승인 결정/후속 실행을 켭니다. 모든 외부 쓰기는 사람의 명시적 승인을 요구합니다. 현재 적용과 네 모드 전환/복구는 [27 기록](docs/development-planning/27-operational-github.md), 이전 AI 모드는 [25 기록](docs/development-planning/25-operational-ai.md), 이전 무료 모드는 [23 기록](docs/development-planning/23-operational-slack.md)을 따릅니다. 기존 `local`·`db` 실행은 유지합니다. 이후 목표는 GitHub Actions·GHCR·Mac mini 자체 실행기, 공개 웹훅용 Cloudflare Tunnel과 비공개 Tailscale이며 공개 경로·GHCR/CD는 별도입니다. [배포 아키텍처 가이드](docs/development-planning/05-deployment-architecture.md)
 
@@ -508,4 +511,4 @@ flowchart LR
 | [보안 정책](SECURITY.md) | 검토 범위·필수 보안 속성·운영 전 확인 |
 | [전체 문서 안내](docs/README.md) | 기획·개발·운영 문서 진입점 |
 
-- [Task 6b 보관 만료 내용 정리](docs/development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한. 운영 적용/자동 정리는 별도 검증합니다.
+- [Task 6b 보관 만료 내용 정리](docs/development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한과 운영 백업/복원·수동 검증·예약의 실제 적용 기록.

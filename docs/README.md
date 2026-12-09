@@ -1,6 +1,6 @@
 # 문서 안내
 
-aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 핵심 근거 보존·접수/DB 연결·조회 비노출·재시작을 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약을 추가했으며 모델 호출·분석 결과 저장·비용 가드는 Task 3c 기록을 따릅니다. Task 4a의 고정 제안·승인 대기 구성도 별도로 연결하며 Slack 전달은 Task 4b 기록을 따르고 사람의 결정은 Task 5a 기록을 따르고 새 v2 고정 제안의 GitHub 실행은 Task 5b·5c 기록을 따르며 기본 off입니다. 현재 운영 V7/issues와 승인한 합성 이슈 1건 생성·재전송/재시작 무추가 검증은 [운영 GitHub](development-planning/27-operational-github.md)를 따릅니다.
+aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 가이드를 안내합니다. 요구사항과 목표 구조는 문서화했으며 현재 구현은 골격·Task 2a 영속성·Task 2b 인증/정제 접수·Task 2c 지문/600초 집계입니다. Task 3a의 핵심 근거 보존·접수/DB 연결·조회 비노출·재시작을 검증했습니다. Task 3b의 출력·보정/폴백 순수 계약을 추가했으며 모델 호출·분석 결과 저장·비용 가드는 Task 3c 기록을 따릅니다. Task 4a의 고정 제안·승인 대기 구성도 별도로 연결하며 Slack 전달은 Task 4b 기록을 따르고 사람의 결정은 Task 5a 기록을 따르고 새 v2 고정 제안의 GitHub 실행은 Task 5b·5c 기록을 따르며 기본 off입니다. 운영 issues와 승인한 합성 이슈 1건 생성·재전송/재시작 무추가 검증은 [운영 GitHub](development-planning/27-operational-github.md), 현재 V8·guard-aware 앱과 보관 정리 운영 상태는 [30 기록](development-planning/30-retention-cleanup.md)을 따릅니다.
 
 - [SPEC](../SPEC.md): 기능·상태 전이·데이터/API 초안·구현 태스크
 - [POLICY](../POLICY.md): 인증·중복/비용·마스킹·폴백·승인 게이트
@@ -34,4 +34,4 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [Task 5a 승인·반려 결정](development-planning/17-task-5a-decisions.md): 별도 역할/출처 범위·원본문 HMAC·V6 감사·원자 결정과 실제 검증
 - [사다리 익명 HTTP 장애 수집기](development-planning/18-sadari-collector.md): 기본 비활성 생산자·정보 제한·전송 격리·DB 없는 수신 계약과 운영 미적용 범위
 
-- [Task 6b 보관 만료 내용 정리](development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한. 운영 적용/자동 정리는 별도 검증합니다.
+- [Task 6b 보관 만료 내용 정리](development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한과 운영 백업/복원·수동 검증·예약의 실제 적용 기록.
