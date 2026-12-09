@@ -33,3 +33,5 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 
 - [Task 5a 승인·반려 결정](development-planning/17-task-5a-decisions.md): 별도 역할/출처 범위·원본문 HMAC·V6 감사·원자 결정과 실제 검증
 - [사다리 익명 HTTP 장애 수집기](development-planning/18-sadari-collector.md): 기본 비활성 생산자·정보 제한·전송 격리·DB 없는 수신 계약과 운영 미적용 범위
+
+- [Task 6b 보관 만료 내용 정리](development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한. 운영 적용/자동 정리는 별도 검증합니다.

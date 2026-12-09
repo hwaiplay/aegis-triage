@@ -248,7 +248,7 @@ class V2MigrationIntegrationTests {
         Map<String, Object> legacyAction = jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ACTION");
         Map<String, Object> legacyDecision = jdbc.queryForMap("SELECT * FROM TH_TRIAGE_ACTION_DECISION");
         Flyway v7 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
-                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+                .target("7").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
         assertThat(v7.migrate().migrationsExecuted).isEqualTo(1);
         v7.validate();
         assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_NOTIFICATION")).isEqualTo(beforeV6);
@@ -266,8 +266,41 @@ class V2MigrationIntegrationTests {
                   AND TABLE_NAME <> 'flyway_schema_history'
                 """, Long.class)).isEqualTo(15);
         assertThat(v7.migrate().migrationsExecuted).isZero();
-
-
+        Flyway v8 = Flyway.configure().dataSource(url, username, password).locations("classpath:db/migration")
+                .createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load();
+        assertThat(v8.migrate().migrationsExecuted).isEqualTo(1);
+        v8.validate();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_REPLAY_GUARD WHERE DOMAIN_CD='EVENT'",
+                Long.class)).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM CT_TRIAGE_EVENT", Long.class));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_REPLAY_GUARD WHERE DOMAIN_CD='DECISION'",
+                Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT IDENTITY_HASH_CN FROM TB_TRIAGE_REPLAY_GUARD "
+                + "WHERE DOMAIN_CD='DECISION'", String.class)).isEqualTo(TriageReplayGuard.decisionHash(
+                        String.valueOf(legacyDecision.get("ACTOR_ID")),
+                        String.valueOf(legacyDecision.get("IDEMPOTENCY_KEY_HASH_CN"))));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES "
+                + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME<>'flyway_schema_history'", Long.class)).isEqualTo(16);
+        jdbc.queryForList("SELECT TRIAGE_SOURCE_SN,SOURCE_EVENT_ID,TRIAGE_EVENT_SN FROM CT_TRIAGE_EVENT")
+                .forEach(eventRow -> assertThat(jdbc.queryForMap("SELECT TRIAGE_SOURCE_SN,ORIGINAL_EVENT_SN "
+                        + "FROM TB_TRIAGE_REPLAY_GUARD WHERE DOMAIN_CD='EVENT' AND IDENTITY_HASH_CN=?",
+                        TriageReplayGuard.eventHash(((Number) eventRow.get("TRIAGE_SOURCE_SN")).longValue(),
+                                String.valueOf(eventRow.get("SOURCE_EVENT_ID")))))
+                        .containsEntry("TRIAGE_SOURCE_SN", eventRow.get("TRIAGE_SOURCE_SN"))
+                        .containsEntry("ORIGINAL_EVENT_SN", eventRow.get("TRIAGE_EVENT_SN")));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+                + "AND TABLE_NAME<>'flyway_schema_history'", Long.class)).isEqualTo(201);
+        assertThat(jdbc.queryForMap("SELECT * FROM CT_TRIAGE_ACTION")).isEqualTo(legacyAction);
+        assertThat(jdbc.queryForMap("SELECT * FROM TH_TRIAGE_ACTION_DECISION")).isEqualTo(legacyDecision);
+        String guard = TriageReplayGuard.decisionHash("legacy-operator", "a".repeat(64));
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO TB_TRIAGE_REPLAY_GUARD "
+                + "(DOMAIN_CD,IDENTITY_HASH_CN,TRIAGE_SOURCE_SN,ORIGINAL_EVENT_SN,FRST_REGIST_DT) "
+                + "VALUES ('DECISION',?,?,?,UTC_TIMESTAMP(6))", guard, otherSource, approvedEvent))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(TriageReplayGuard.eventHash(source, "legacy-upgrade   "))
+                .isEqualTo(TriageReplayGuard.eventHash(source, "legacy-upgrade"));
+        assertThat(jdbc.queryForObject("SELECT SHA2(CONCAT('EVENT|',?,'|',RTRIM(?)),256)", String.class,
+                source, "legacy-upgrade   ")).isEqualTo(TriageReplayGuard.eventHash(source, "legacy-upgrade   "));
+        assertThat(v8.migrate().migrationsExecuted).isZero();
     }
 
     private static String required(String name) {

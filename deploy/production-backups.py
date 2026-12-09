@@ -282,7 +282,7 @@ def age_tool(config):
   return str(age)
 
 
-def backup(config, root):
+def backup(config, root, force=False):
   require(os.name != "nt", "BACKUP_HOST")
   age = age_tool(config)
   recipient = private(config["recipient_file"])
@@ -300,7 +300,7 @@ def backup(config, root):
     previous = read_json(root / "backup-status.json") if (root / "backup-status.json").exists() else {}
     latest = max([value["created_utc"] for value in values] + [previous.get("last_success", 0)])
     require(now >= latest, "CLOCK_REVERSED")
-    if latest and now - latest < INTERVAL:
+    if not force and latest and now - latest < INTERVAL:
       status(root, "backup", "NOT_DUE", latest_artifact=values[-1]["name"] if values else None)
       return
     # 예약 상한으로 용량 부족을 dump 전 거부, 보관 파일 자동 삭제 없음
@@ -398,9 +398,14 @@ def restore(config, root, name, expectation):
   age = age_tool(config)
   identity = private(config["identity_file"])
   expected = read_json(expectation)
-  require(expected["schema"] == "aegis_triage_prod" and expected["schema_version"] == 7
-          and expected["business_columns"] == 195 and expected["mysql_image"] == IMAGE, "EXPECTATION_VERSION")
-  require(len(expected["tables"]) == 16 and all(TABLE.fullmatch(table) for table in expected["tables"]), "EXPECTATION_TABLES")
+  versions = {7: (195, 16), 8: (201, 17)}
+  version = expected["schema_version"]
+  require(version in versions, "EXPECTATION_VERSION")
+  columns_expected, tables_expected = versions[version]
+  require(expected["schema"] == "aegis_triage_prod" and expected["business_columns"] == columns_expected
+          and expected["mysql_image"] == IMAGE, "EXPECTATION_VERSION")
+  require(len(expected["tables"]) == tables_expected and all(TABLE.fullmatch(table) for table in expected["tables"])
+          and (("TB_TRIAGE_REPLAY_GUARD" in expected["tables"]) == (version == 8)), "EXPECTATION_TABLES")
   encrypted = artifact(root, manifest(root, name))
   # age의 최종 인증 성공 후에만 복원용 프로세스에 평문 전달
   sql = run([age, "-d", "-i", str(identity)], encrypted, limit=MAX_FILE)
@@ -448,9 +453,9 @@ def restore(config, root, name, expectation):
       tables = mysql("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='aegis_triage_prod' ORDER BY TABLE_NAME").splitlines()
       require(set(tables) == set(expected["tables"]), "RESTORE_TABLES")
       columns = mysql("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='aegis_triage_prod' AND TABLE_NAME <> 'flyway_schema_history'")
-      require(columns == "195", "RESTORE_COLUMNS")
+      require(columns == str(columns_expected), "RESTORE_COLUMNS")
       flyway = [json.loads(line) for line in mysql("SELECT JSON_OBJECT('version',version,'checksum',checksum,'success',success) FROM flyway_schema_history ORDER BY installed_rank").splitlines()]
-      require(flyway == expected["flyway"] and [row["version"] for row in flyway] == [str(v) for v in range(1, 8)]
+      require(flyway == expected["flyway"] and [row["version"] for row in flyway] == [str(v) for v in range(1, version + 1)]
               and all(row["success"] == 1 for row in flyway), "RESTORE_FLYWAY")
       snapshot = {}
       for table in tables:
@@ -476,7 +481,7 @@ def restore(config, root, name, expectation):
         finally:
           DEADLINE = previous_deadline
   require(snapshots[0] == snapshots[1], "RESTORE_ROUNDTRIP")
-  status(root, "restore", "SUCCESS", artifact=name, tables=16, business_columns=195,
+  status(root, "restore", "SUCCESS", artifact=name, tables=tables_expected, business_columns=columns_expected,
          snapshot_sha256=hashlib.sha256(json_bytes(snapshots[0])).hexdigest())
 
 
@@ -488,11 +493,13 @@ def main():
   parser.add_argument("--root")
   parser.add_argument("--artifact")
   parser.add_argument("--expectation")
+  parser.add_argument("--force", action="store_true", help="Explicit immediate backup; scheduled runs omit this flag.")
   args = parser.parse_args()
   os.umask(0o077)
   DEADLINE = time.monotonic() + TIMEOUT
   root = None
   try:
+    require(not args.force or args.operation == "backup", "ARGUMENTS")
     if args.operation == "serve":
       require(args.root and not args.config and not args.artifact and not args.expectation, "ARGUMENTS")
       root = private(args.root, directory=True)
@@ -502,7 +509,7 @@ def main():
     config = read_json(args.config)
     root = private(config["encrypted_root"], directory=True)
     if args.operation == "backup":
-      backup(config, root)
+      backup(config, root, force=args.force)
     elif args.operation == "pull":
       pull(config, root)
     else:

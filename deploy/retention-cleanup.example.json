@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "deployment_root": "/Users/OPERATOR/aegis-triage",
+  "docker": "/opt/homebrew/bin/docker",
+  "env_file": "/Users/OPERATOR/aegis-triage/secrets/retention-cleanup.env",
+  "truststore_file": "/Users/OPERATOR/aegis-triage/secrets/production/mysql-truststore.p12",
+  "truststore_sha256": "REPLACE_AFTER_REVIEW_PUBLIC_CERTIFICATE_STORE_ONLY",
+  "encrypted_root": "/Users/OPERATOR/aegis-triage-backups/production-encrypted",
+  "image_id": "sha256:REPLACE_AFTER_REVIEW",
+  "app_jar_sha256": "REPLACE_AFTER_REVIEW",
+  "maintenance_sha256": "REPLACE_AFTER_REVIEW",
+  "driver_sha256": "REPLACE_AFTER_REVIEW",
+  "verified_v8": {
+    "artifact": "REPLACE_AFTER_OFF_HOST_RESTORE_VERIFICATION",
+    "sha256": "REPLACE_AFTER_REVIEW",
+    "created_utc": 0,
+    "schema_version": 8,
+    "tables": 17,
+    "business_columns": 201
+  }
+}

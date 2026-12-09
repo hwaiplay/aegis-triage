@@ -41,12 +41,7 @@ public final class RetentionAudit {
         try {
             int limit = parseLimit(args);
             Settings settings = settings(System.getenv());
-            Properties properties = new Properties();
-            properties.setProperty("user", settings.username());
-            properties.setProperty("password", settings.password());
-            properties.setProperty("connectTimeout", "5000");
-            properties.setProperty("socketTimeout", "15000");
-            properties.setProperty("autoReconnect", "false");
+            Properties properties = connectionProperties(settings);
             try (var executor = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().factory());
                     Connection connection = DriverManager.getConnection(settings.url(), properties)) {
                 connection.setNetworkTimeout(executor, 15000);
@@ -171,7 +166,7 @@ public final class RetentionAudit {
             String key = URLDecoder.decode(option.split("=", 2)[0], StandardCharsets.UTF_8)
                     .toLowerCase(Locale.ROOT);
             if (!seen.add(key) || Set.of("connecttimeout", "sockettimeout", "user", "password", "useconfigs",
-                    "propertiestransform").contains(key) || key.startsWith("autoreconnect")) {
+                    "propertiestransform", "trustcertificatekeystorepassword", "clientcertificatekeystorepassword").contains(key) || key.startsWith("autoreconnect")) {
                 throw new IllegalArgumentException("관리 명령의 제한을 덮어쓸 수 없습니다.");
             }
             verifiedIdentity |= option.equals("sslMode=VERIFY_IDENTITY");
@@ -182,7 +177,22 @@ public final class RetentionAudit {
             throw new IllegalArgumentException("운영 DB의 명시적 서버 신원 검증이 필요합니다.");
         }
         return new Settings(url, required(environment, "AEGIS_RETENTION_DB_USERNAME"),
-                required(environment, "AEGIS_RETENTION_DB_PASSWORD"));
+                required(environment, "AEGIS_RETENTION_DB_PASSWORD"),
+                environment.get("AEGIS_RETENTION_DB_TRUSTSTORE_PASSWORD"));
+    }
+
+    static Properties connectionProperties(Settings settings) {
+
+        Properties properties = new Properties();
+        properties.setProperty("user", settings.username());
+        properties.setProperty("password", settings.password());
+        properties.setProperty("connectTimeout", "5000");
+        properties.setProperty("socketTimeout", "15000");
+        properties.setProperty("autoReconnect", "false");
+        if (settings.truststorePassword() != null) {
+            properties.setProperty("trustCertificateKeyStorePassword", settings.truststorePassword());
+        }
+        return properties;
     }
 
     private static String required(Map<String, String> environment, String name) {
@@ -218,7 +228,7 @@ public final class RetentionAudit {
         }
     }
 
-    record Settings(String url, String username, String password) {
+    record Settings(String url, String username, String password, String truststorePassword) {
 
         @Override
         public String toString() {

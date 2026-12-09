@@ -147,6 +147,39 @@ class TriageDecisionIntegrationTests {
 
 
     @Test
+    void retiredDecisionKeyCannotBeAppliedToAnotherPendingEvent() {
+
+        long first = pending("retired-decision");
+        assertThat(decisions.decide(command(first, false, "retained-key", "확인")).status()).isEqualTo("REJECTED");
+        // 실제 API의 원자 guard는 보존하고 자기 결정 내용/참조 이력만 제거합니다.
+        admin.update("DELETE FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=? "
+                + "AND TRIAGE_ACTION_DECISION_SN IS NOT NULL", first);
+        admin.update("DELETE FROM TH_TRIAGE_ACTION_DECISION WHERE TRIAGE_EVENT_SN=?", first);
+        long originalSource = sourceId;
+        String originalCode = sourceCode;
+        String originalKey = key;
+        try {
+            sourceCode = "T5A_OTHER";
+            key = KEY + UUID.randomUUID().toString().replace("-", "");
+            sourceId = new TransactionTemplate(manager).execute(tx -> sources.save(
+                    TriageSource.register(sourceCode, "sadari-api", TriageApiSettings.sha256(key), now)).getId());
+            long other = pending("fresh-other-source-decision");
+            assertThatThrownBy(() -> decisions.decide(command(other, true, "retained-key", "확인")))
+                    .isInstanceOf(ApiFailure.class).hasMessage("TRIAGE_STATE_CONFLICT");
+            assertThat(events.find(other).status()).isEqualTo(TriageStatus.PENDING_APPROVAL);
+            assertThat(admin.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_REPLAY_GUARD "
+                    + "WHERE DOMAIN_CD='DECISION' AND TRIAGE_SOURCE_SN=?", Long.class, originalSource)).isEqualTo(1);
+        } finally {
+            if (sourceId != originalSource) {
+                cleanupOwnedRows();
+            }
+            sourceId = originalSource;
+            sourceCode = originalCode;
+            key = originalKey;
+        }
+    }
+
+    @Test
     void approvalAndExactReplayReturnOneDurableDecisionAndWaitingWithoutExternalExecution() throws Exception {
 
         long event = pending("approve");

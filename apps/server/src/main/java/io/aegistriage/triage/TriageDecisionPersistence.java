@@ -76,6 +76,10 @@ public class TriageDecisionPersistence {
         }
         entityManager.detach(found);
         TriageEvent event = entityManager.find(TriageEvent.class, command.eventId(), LockModeType.PESSIMISTIC_WRITE);
+        if (event == null) {
+            throw new Failure(Kind.NOT_FOUND);
+        }
+        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Instant retain = group == null ? event.getRetainUntil() : group.getRetainUntil();
         if (!retain.isAfter(now)) {
@@ -126,6 +130,11 @@ public class TriageDecisionPersistence {
         if (approved && (!source.isEnabled() || source.getDisabledAt() != null)) {
             throw new Failure(Kind.CONFLICT);
         }
+        String replayHash = TriageReplayGuard.decisionHash(authority.actorId(), command.keyHash());
+        if (TriageReplayGuard.exists(entityManager, "DECISION", replayHash)) {
+            throw new Failure(Kind.CONFLICT);
+        }
+        TriageReplayGuard.reserve(entityManager, "DECISION", replayHash, source.getId(), event.getId(), now);
         retain = now.plus(30, ChronoUnit.DAYS).isAfter(retain) ? now.plus(30, ChronoUnit.DAYS) : retain;
         retain = event.getRetainUntil().isAfter(retain) ? event.getRetainUntil() : retain;
         retain = action.retainUntil.isAfter(retain) ? action.retainUntil : retain;

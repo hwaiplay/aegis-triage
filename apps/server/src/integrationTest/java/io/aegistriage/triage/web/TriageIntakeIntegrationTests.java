@@ -432,6 +432,29 @@ class TriageIntakeIntegrationTests {
     }
 
     @Test
+    void physicallyDeletedEventCannotBeRevivedByReusingOccurrenceWithFreshBody() throws Exception {
+
+        ObjectNode input = body();
+        long event = json(post(input, key, false)).get("eventId").longValue();
+        long group = groupId(event);
+        // 접수의 원자 guard는 실제 API로 생성했고, 여기서는 자기 합성 내용만 FK 순서대로 제거합니다.
+        cleanup.update("DELETE FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?", event);
+        cleanup.update("DELETE FROM TH_TRIAGE_EVENT_STATE WHERE TRIAGE_EVENT_SN=?", event);
+        cleanup.update("UPDATE TB_TRIAGE_FINGERPRINT SET TRIAGE_EVENT_SN=NULL WHERE TRIAGE_FINGERPRINT_SN=?", group);
+        cleanup.update("DELETE FROM CT_TRIAGE_EVENT WHERE TRIAGE_EVENT_SN=?", event);
+        cleanup.update("DELETE FROM TB_TRIAGE_FINGERPRINT WHERE TRIAGE_FINGERPRINT_SN=?", group);
+        assertThat(post(input, key, false).statusCode()).isEqualTo(404);
+        input.put("occurredAt", Instant.now().toString());
+        ((ObjectNode) input.get("exception")).put("message", "changed diagnostic");
+        assertThat(post(input, key, false).statusCode()).isEqualTo(404);
+        assertThat(ownedEvents()).isZero();
+        assertThat(cleanup.queryForObject("SELECT COUNT(*) FROM TB_TRIAGE_REPLAY_GUARD WHERE TRIAGE_SOURCE_SN=?",
+                Long.class, sourceId)).isEqualTo(1);
+        input.put("sourceEventId", "new-after-retirement");
+        assertThat(post(input, key, false).statusCode()).isEqualTo(202);
+    }
+
+    @Test
     void unlinkingStopsNewReceiptButKeepsUnexpiredReadsAndExpiredRecordsCannotBeReplayed() throws Exception {
 
         ObjectNode body = body();

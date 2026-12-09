@@ -69,12 +69,26 @@ public class TriageAnalysisPersistence {
                     """, TriageEvent.class).setParameter("received", TriageStatus.RECEIVED)
                     .setParameter("now", now()).setMaxResults(10).getResultList();
             for (TriageEvent candidate : candidates) {
+                long candidateId = candidate.getId();
                 entityManager.find(TriageSource.class, candidate.getSource().getId(), LockModeType.PESSIMISTIC_WRITE);
+                entityManager.detach(candidate);
+                TriageEvent current = entityManager.find(TriageEvent.class, candidateId, LockModeType.PESSIMISTIC_WRITE);
+                if (current == null) {
+                    continue;
+                }
+                entityManager.refresh(current, LockModeType.PESSIMISTIC_WRITE);
+                TriageFingerprint group = current.getFingerprintId() == null ? null
+                        : entityManager.find(TriageFingerprint.class, current.getFingerprintId());
+                Instant retain = group == null ? current.getRetainUntil() : group.getRetainUntil();
+                if (current.getStatus() != TriageStatus.RECEIVED || !retain.isAfter(now())
+                        || group != null && !current.getId().equals(group.getRepresentativeId())) {
+                    continue;
+                }
                 boolean exists = !entityManager.createQuery("select job.id from TriageAnalysisJob job "
-                        + "where job.eventId = :id", Long.class).setParameter("id", candidate.getId())
+                        + "where job.eventId = :id", Long.class).setParameter("id", candidateId)
                         .setMaxResults(1).getResultList().isEmpty();
                 if (!exists) {
-                    enqueue(candidate);
+                    enqueue(current);
                 }
             }
         });
@@ -101,6 +115,9 @@ public class TriageAnalysisPersistence {
                 return null;
             }
             Locked locked = lock(candidate.eventId, candidate.id);
+            if (locked == null) {
+                return null;
+            }
             TriageAnalysisJob job = locked.job();
             String invalid = eligibility(locked, now);
             if (invalid != null && !invalid.equals("SOURCE_DISABLED")) {
@@ -391,11 +408,18 @@ public class TriageAnalysisPersistence {
     private Locked lock(long eventId, long jobId) {
 
         TriageEvent found = entityManager.find(TriageEvent.class, eventId);
+        if (found == null) {
+            return null;
+        }
         TriageSource source = entityManager.find(TriageSource.class, found.getSource().getId(),
                 LockModeType.PESSIMISTIC_WRITE);
         TriageFingerprint group = found.getFingerprintId() == null ? null
                 : entityManager.find(TriageFingerprint.class, found.getFingerprintId(), LockModeType.PESSIMISTIC_WRITE);
+        entityManager.detach(found);
         TriageEvent event = entityManager.find(TriageEvent.class, eventId, LockModeType.PESSIMISTIC_WRITE);
+        if (event == null) {
+            return null;
+        }
         entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         TriageAnalysisJob job = entityManager.find(TriageAnalysisJob.class, jobId, LockModeType.PESSIMISTIC_WRITE);
         return new Locked(source, group, event, job);
@@ -403,7 +427,7 @@ public class TriageAnalysisPersistence {
 
     private String eligibility(Locked locked, Instant now) {
 
-        if (locked.event().getStatus() != TriageStatus.RECEIVED || locked.job() == null
+        if (locked == null || locked.event().getStatus() != TriageStatus.RECEIVED || locked.job() == null
                 || !locked.job().eventId.equals(locked.event().getId())
                 || (locked.group() != null && !locked.event().getId().equals(locked.group().getRepresentativeId()))) {
             return "EVENT_NOT_ELIGIBLE";
@@ -417,6 +441,9 @@ public class TriageAnalysisPersistence {
 
     private String current(TriageAiBudget global, Locked locked, Work work, boolean beforeNetwork) {
 
+        if (locked == null) {
+            return "EXECUTION_STALE";
+        }
         TriageAnalysisJob job = locked.job();
         if (job == null || !job.status.equals("RUNNING") || !job.executionId.equals(work.executionId())
                 || job.version != work.version() || locked.event().getVersion() != work.eventVersion()

@@ -16,7 +16,9 @@ MOCK = r'''#!/usr/bin/env bash
 set -eu
 if [[ $1 = run ]]; then
   [[ $MODE != incompatible ]] || exit 1
-  printf '%s  /app/app.jar\n' "$JAR"
+  hash=$JAR
+  if [[ $MODE = floorold && " $* " = *" $OLD "* ]]; then hash=$(printf 'd%.0s' {1..64}); fi
+  printf '%s  /app/app.jar\n' "$hash"
 elif [[ $1 = inspect ]]; then
   case "$3" in
     *Config.Env*)
@@ -112,6 +114,12 @@ class SlackDeploymentTests(unittest.TestCase):
             for item in ("bind", "issues"):
                 (root / ("compose.github-" + item + ".yml")).write_bytes(
                     SCRIPT.with_name("github-" + item + ".compose.yml").read_bytes())
+            if mode.startswith("floor"):
+                floor = root / "secrets/retention-guard-jars.txt"
+                write_lf(floor, ("d" * 64 if mode == "floortarget" else JAR) + "\n")
+                if mode == "floorinvalid":
+                    write_lf(floor, JAR + "\nnot-a-hash\n")
+                floor.chmod(0o600)
             state = parent / "state"
             state.mkdir()
             (state / "image").write_text(OLD + "\n")
@@ -255,6 +263,14 @@ class SlackDeploymentTests(unittest.TestCase):
                 self.assertEqual((backups[0] / "mode").read_text().strip(), start)
                 self.assertEqual((backups[0] / "image-id").read_text().strip(), OLD)
             return int((state / "count").read_text())
+
+    def test_retention_floor_accepts_reviewed_target_and_rollback(self):
+        self.run_case("floorallow", 0, changed=True)
+
+    def test_retention_floor_rejects_old_target_old_rollback_and_invalid_file(self):
+        for mode in ("floortarget", "floorold", "floorinvalid"):
+            with self.subTest(mode=mode):
+                self.run_case(mode, 1)
 
     def test_success(self):
         self.assertEqual(self.run_case("success", 0, changed=True), 1)

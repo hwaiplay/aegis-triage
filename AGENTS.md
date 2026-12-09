@@ -26,6 +26,7 @@
 
 | 변경 영역 | 적용 문서 |
 | --- | --- |
+| 보관 만료 내용 정리·V8 재사용 차단 | [30 보관 정리](docs/development-planning/30-retention-cleanup.md): 단건 preview/apply·제한 잠금/삭제·EVENT/DECISION guard·작업 무효화·별도 권한·백업/롤백 하한을 구현·검증할 때 읽습니다. 29 감사와 Java/JPA/SQL/DB 명명·보안·설정·스크립트 규칙도 적용하며 운영 적용·자동 활성화와 구분합니다. |
 | 보관 만료 후보·읽기 전용 감사 | [29 보관 점검](docs/development-planning/29-retention-audit.md): 독립 `retentionAudit`·고정 SELECT·그룹/레거시 기한·진행/UNKNOWN/참조 보류·부분 보고서를 확인·변경·검증할 때 읽습니다. Java·SQL·DB 명명·보안·빌드·문서 규칙도 적용하며 실제 삭제·자동 예약·백업 삭제와 구분합니다. |
 | 환경·프로필·빌드 기반·현재 구현 상태 | [기술 스택](docs/development-planning/01-tech-stack.md): 환경·프로필·빌드 기반과 설치·연결·테스트의 현재 상태를 확인·변경할 때 읽습니다. |
 | 기능·상태·API·데이터 모델·태스크 | [SPEC.md](SPEC.md): 기능 명세, 7개 상태(RECEIVED ~ FALLBACK_COMPLETED)의 전이, API 계약, 데이터 모델/테이블 초안, Task 1 ~ Task 5 분할·완료 기준을 확인·설계·구현·검토할 때 읽습니다. 변경 영역별 규칙도 함께 적용합니다. |

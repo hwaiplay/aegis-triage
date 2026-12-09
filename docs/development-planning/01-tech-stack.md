@@ -9,7 +9,7 @@
 | 언어 | Java toolchain 21 | 적용 |
 | 서버 | Spring Boot 4.1.1, Spring MVC | 골격·Task 2b 접수/조회·Task 2c fp1/600초 집계 API |
 | 빌드 | Gradle Wrapper 9.8.1, dependency-management 1.1.7 | 적용 |
-| ORM | Spring Data JPA·Hibernate | 기존 Entity/Repository 각각 4개와 V3의 내부 영속 Entity 5개. V7 대상·실행·게이트 Entity 3개 추가. V4 고정 액션 Entity 1개·V5 알림 gate·V6 결정 감사 Entity를 각각 1개 추가. 분석/승인 대기 제어는 짧은 EntityManager 트랜잭션으로 처리, 검증은 [Task 3c](14-task-3c-analysis.md) 기준 |
+| ORM | Spring Data JPA·Hibernate | 기존 Entity/Repository 각각 4개와 V3의 내부 영속 Entity 5개. V7 대상·실행·게이트 Entity 3개, V8 replay guard Entity 1개 추가. V4 고정 액션 Entity 1개·V5 알림 gate·V6 결정 감사 Entity를 각각 1개 추가. 분석/승인 대기 제어는 짧은 EntityManager 트랜잭션으로 처리, 검증은 [Task 3c](14-task-3c-analysis.md) 기준 |
 | DB 연결 | MySQL Connector/J·HikariCP | Mac mini MySQL 8.4.11의 전용 개발/테스트 DB, db 프로필 연결·Hibernate validate·JPA 저장/조회·롤백·UTC 검증 완료 |
 | 테스트 | JUnit Jupiter, Spring Boot MVC 테스트 스타터 | Task 3c 최초 구현 시점의 독립 기본 88개·격리 MySQL 53개·build 통과 기록. 후속 검증 범위는 [3c 기록](14-task-3c-analysis.md), 제한 운영 AI·실제 알림 검증은 [25 기록](25-operational-ai.md) |
 | 분석 출력 검증 | networknt JSON Schema Validator 3.0.9, 고정 로컬 v1 스키마 | 실제 전달 근거·논리 액션/대상·정제 DTO·보정/폴백 순수 계약 검증. Jackson은 기존 BOM 3.1.5, Task 3c에서 호출/영속 확정에 연결 |
@@ -19,7 +19,7 @@
 | Slack 전달 | Incoming Webhook·Java 21 HttpClient·V5 | 기본 off, 운영은 별도 override로 활성화. 고정 본문·전역 동시/간격·제한 429 재시도·UNKNOWN 복구는 [4b 기록](16-task-4b-slack.md), 이전 무료 알림은 [23 기록](23-operational-slack.md), 정상 AI 알림 실수신은 [25 기록](25-operational-ai.md) |
 | 사람의 결정 | 기본 off 별도 역할/출처 범위·V6 감사 | 승인/반려·멱등 결정·WAITING 저장. 운영 결정은 off. [5a 기록](17-task-5a-decisions.md) |
 | 승인 실행 | GitHub REST 메타데이터·GraphQL 생성·Java 21 HttpClient·V7 | 새 v2 결속·불변 대상·영속 의도/단일 허가·UTC 상한·UNKNOWN, 기본 off·운영 미적용. [5b·5c 기록](26-task-5bc-execution.md) |
-| 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | 저장소는 V1~V6 보존·V7 승인 실행 추가, 운영 DB는 V6 유지. V7 실행/권한 검증은 [26 기록](26-task-5bc-execution.md)을 따릅니다. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
+| 스키마 관리 | Flyway 12.4.0·MySQL 모듈, 별도 database 소스 세트 | 저장소는 V1~V7 보존·V8 replay guard 준비, 운영 DB는 V7 유지. V7 실행/권한 검증은 [26 기록](26-task-5bc-execution.md)을 따릅니다. Mac mini 기존 개발/테스트 DB 적용은 V2까지이며 V3~V6 격리 검증은 [3c](14-task-3c-analysis.md)·[4a](15-task-4a-approval.md)·[4b](16-task-4b-slack.md)·[5a](17-task-5a-decisions.md) 기준. 서버 자동 실행 없음 |
 | 로그 | Spring Boot 기본 SLF4J·Logback | 원문 없는 요청/이벤트 ID·정적 코드. HTTP 상세·SQL/바인딩/SQL 예외 원문 로깅 비활성 |
 | 앱 배포 | Java 21 JRE 고정 이미지·prod/DB TLS·전용 Compose·Actuator | Mac mini loopback 18080·내부 상태 health. 초기 off는 [21 기록](21-app-deployment.md), 이전 무료 폴백/Slack은 [23 기록](23-operational-slack.md), 현재 제한 AI/Slack은 [25 기록](25-operational-ai.md), 구성 계약은 [배포 준비](19-app-deployment.md) |
 | 운영 DB 1단계 | 별도 MySQL 8.4.11 고정 이미지·prod 전용 Compose/TLS·수동 백업 | V1~V6·12개/165컬럼·최소 권한·TLS·재시작·호스트 밖 백업 복사본의 격리 복원 확인. 검증/미실행 범위는 [20 기록](20-production-database.md), 기존 개발/테스트 V2와 구분 |
@@ -50,3 +50,9 @@ Flyway·MySQL 모듈은 별도 관리 도구에 도입했고 전용 MySQL 통합
 사용자 요청에 따라 사다리와 같은 Mac mini 단일 호스트·Docker Compose·GitHub Actions·GHCR·자체 실행기 구조를 목표로 합니다. 공개 웹훅은 Cloudflare Tunnel, 비공개 운영 접근은 Tailscale로 설계합니다. [배포 아키텍처 가이드](05-deployment-architecture.md)를 따르며 개발/테스트 DB의 compose.infra.yml·호스트 루트·네트워크·볼륨은 작성·적용했습니다. 검증 전용 verify.yml의 main push 최초 성공은 [실행 기록](12-ai-verification.md#원격-ci-최초-검증-기록)을 따릅니다. Java 21 JAR 전용 Dockerfile·앱 Compose·prod 프로필과 내부 health는 [배포 준비](19-app-deployment.md), 별도 운영 DB 파일과 실제 적용 상태는 [20 기록](20-production-database.md)을 따릅니다. 기능 4개 off의 loopback 앱 실제 적용·검증 상태는 [21 기록](21-app-deployment.md)을 따릅니다. 비공개 Tailnet HTTPS 수집과 수동 사다리 override는 [22 기록](22-sadari-live-intake.md)을 따릅니다. 배포 워크플로·GHCR 게시·공개 수신 경로는 아직입니다. Redis는 도입 시점 미정이며 기존 서비스의 DB·키·볼륨·포트를 공유하지 않습니다.
 
 실행 명령과 환경 변수 사용법은 [프로젝트 README](../../README.md)를 따릅니다.
+
+## Task 6b 보관 정리 개발 준비
+
+[30 보관 정리](30-retention-cleanup.md)는 기존 `database` 소스 세트의 Java 21 JDBC·MySQL 드라이버만 사용합니다. V1~V7은 보존하고 V8 replay guard 1개를 더해 업무 테이블 16개/201컬럼(Flyway 포함 17개)을 준비합니다. 앱에는 guard Entity 1개와 원자 INSERT를 추가하며 앱 자동 DDL은 사용하지 않습니다. `maintenance.jar`에는 Retention 클래스/SQL만, `mysql-driver.jar`에는 기존 드라이버를 그대로 패키징하고 정상 앱 ENTRYPOINT를 유지합니다.
+
+설정은 별도 `AEGIS_CLEANUP_DB_URL/USERNAME/PASSWORD`와 선택 `AEGIS_CLEANUP_DB_TRUSTSTORE_PASSWORD`입니다. 감사 명령도 선택 `AEGIS_RETENTION_DB_TRUSTSTORE_PASSWORD`를 지원합니다. 비밀번호는 JDBC Properties로만 전달하며 prod 신원 검증·기존 프로필 경계를 유지합니다. 현재 운영은 **V7·issues 모드**이며 V8/정리 계정/실제 삭제/자동 예약 활성화는 미수행입니다. 기본 off 래퍼와 disabled 예약 파일은 소스 준비 상태이며 검증 결과는 30 기록을 따릅니다.

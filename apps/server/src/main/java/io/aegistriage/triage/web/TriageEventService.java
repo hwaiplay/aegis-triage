@@ -12,6 +12,7 @@ import io.aegistriage.triage.TriageEventState;
 import io.aegistriage.triage.TriageEventStateRepository;
 import io.aegistriage.triage.TriageFingerprint;
 import io.aegistriage.triage.TriageFingerprintRepository;
+import io.aegistriage.triage.TriageReplayGuard;
 import io.aegistriage.triage.TriageSource;
 import io.aegistriage.triage.TriageSourceRepository;
 import io.aegistriage.triage.TriageStatus;
@@ -97,6 +98,10 @@ class TriageEventService {
             }
             return receipt(event, group, true);
         }
+        if (TriageReplayGuard.exists(entityManager, "EVENT",
+                TriageReplayGuard.eventHash(sourceId, input.sourceEventId()))) {
+            throw new ApiFailure(ApiFailure.Reason.NOT_FOUND);
+        }
         ApiFailure.require(!input.occurredAt().isBefore(now.minus(limits.maxEventAge()))
                 && !input.occurredAt().isAfter(now.plus(limits.futureTolerance())));
         List<TriageFingerprint> active = fingerprints.findUnexpired(sourceId, FingerprintV1.VERSION,
@@ -117,6 +122,8 @@ class TriageEventService {
                 input.truncated() || (duplicate && !input.sanitizedJson().equals(input.duplicateJson())), now);
         event.connectBeforeReceipt(group);
         events.save(event);
+        TriageReplayGuard.reserve(entityManager, "EVENT",
+                TriageReplayGuard.eventHash(sourceId, input.sourceEventId()), sourceId, event.getId(), now);
         states.save(TriageEventState.received(event));
         if (duplicate) {
             group.recordOccurrence(now);

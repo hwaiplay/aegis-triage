@@ -27,6 +27,13 @@ sourceSets {
   }
 }
 
+tasks.register('retentionCleanup', JavaExec) {
+  description = 'Revalidates one retention bundle and deletes only with an explicit apply target.'
+  group = 'database'
+  classpath = sourceSets.database.runtimeClasspath
+  mainClass = 'io.aegistriage.database.RetentionCleanup'
+}
+
 tasks.register('retentionAudit', JavaExec) {
   description = 'Reports bounded retention-review candidates in a server-enforced read-only snapshot; never deletes.'
   group = 'database'
@@ -80,7 +87,8 @@ tasks.register('integrationTest', Test) {
   outputs.upToDateWhen { false }
   doFirst {
     ['AEGIS_TEST_DB_URL', 'AEGIS_TEST_UPGRADE_DB_URL', 'AEGIS_TEST_DB_USERNAME', 'AEGIS_TEST_DB_PASSWORD',
-     'AEGIS_TEST_MIGRATION_USERNAME', 'AEGIS_TEST_MIGRATION_PASSWORD'].each { key ->
+     'AEGIS_TEST_MIGRATION_USERNAME', 'AEGIS_TEST_MIGRATION_PASSWORD',
+     'AEGIS_TEST_CLEANUP_DB_USERNAME', 'AEGIS_TEST_CLEANUP_DB_PASSWORD'].each { key ->
       if (!System.getenv(key)) {
         throw new GradleException("Missing required integration-test setting: " + key)
       }
@@ -96,4 +104,31 @@ tasks.register('integrationTest', Test) {
     mainClass = 'io.aegistriage.database.DatabaseMigration'
     args operation.toLowerCase()
   }
+}
+
+// 독립 JDBC 관리 명령만 포함하며 앱/Spring/Flyway 실행 코드는 배포하지 않습니다.
+tasks.register('maintenanceJar', Jar) {
+  dependsOn tasks.named('databaseClasses')
+  archiveFileName = 'maintenance.jar'
+  destinationDirectory = layout.buildDirectory.dir('maintenance')
+  from(sourceSets.database.output) {
+    include 'io/aegistriage/database/Retention*.class'
+    include 'io/aegistriage/database/retention-*.sql'
+  }
+}
+
+tasks.register('prepareMaintenance', Copy) {
+  dependsOn tasks.named('maintenanceJar')
+  from({ configurations.databaseRuntimeClasspath.findAll { it.name.startsWith('mysql-connector-j-') } })
+  into layout.buildDirectory.dir('maintenance')
+  rename { 'mysql-driver.jar' }
+  doFirst {
+    if (configurations.databaseRuntimeClasspath.findAll { it.name.startsWith('mysql-connector-j-') }.size() != 1) {
+      throw new GradleException('Exactly one unchanged MySQL JDBC driver is required.')
+    }
+  }
+}
+
+tasks.named('build') {
+  dependsOn tasks.named('prepareMaintenance')
 }

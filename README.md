@@ -18,7 +18,7 @@ Java 21 실행 이미지·전용 앱 Compose·DB TLS를 요구하는 `prod` 프�
 
 [아키텍처](#시스템-아키텍처) · [핵심 설계](#핵심-설계) · [데이터 모델](#데이터-모델) · [API](#api-계약) · [검증](#검증과-ci) · [실행](#실행-방법) · [AI 개발 방식](#ai-개발-방법)
 
-30일 보관 만료의 검토 대상과 진행/UNKNOWN·감사 참조 등의 보류 사유는 독립 읽기 전용 [Task 6a 보관 점검](docs/development-planning/29-retention-audit.md)으로 확인합니다. 보고서는 삭제 승인이 아니며 실제 삭제·자동 정리는 아직 후속 범위입니다. 앱을 시작하거나 AI·Slack·GitHub를 호출하지 않습니다.
+30일 보관 만료의 검토 대상과 진행/UNKNOWN·감사 참조 등의 보류 사유는 독립 읽기 전용 [Task 6a 보관 점검](docs/development-planning/29-retention-audit.md)으로 확인합니다. 보고서는 삭제 승인이 아닙니다. [Task 6b](docs/development-planning/30-retention-cleanup.md)의 제한된 단건 정리·V8 재사용 차단 코드는 준비했으며 운영 실제 삭제·자동 활성화는 아직 수행하지 않았습니다. 앱을 시작하거나 AI·Slack·GitHub를 호출하지 않습니다.
 
 age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·그 파일의 V7 격리 복원과 양쪽 예약 등록/초기 실행을 실제 검증했습니다. [28 자동 백업](docs/development-planning/28-automatic-backups.md)의 증거와 아직 관찰하지 않은 다음 24시간 주기를 구분합니다. PC 로그인/가동 조건으로 수신이 지연될 수 있고 개인키는 Windows PC 한 곳에만 있으며 자동 삭제는 없습니다.
 
@@ -165,11 +165,12 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 ## 데이터 모델
 
-현재 저장소와 운영 DB의 V7 스키마는 **업무/제어 테이블 15개·195개 컬럼**과 별도 Flyway 관리 테이블입니다. V7 적용·최종 백업·기존 데이터 보존은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, 격리 검증과 영구 DB 적용은 구분합니다.
+현재 운영 DB의 V7 스키마는 **업무/제어 테이블 15개·195개 컬럼**과 별도 Flyway 관리 테이블입니다. 저장소는 V8 replay guard를 추가해 **16개·201컬럼**을 준비했으며 운영 V8 적용과 구분합니다. V7 적용·최종 백업·기존 데이터 보존은 [27 운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다. 기존 Mac mini 개발/테스트 DB의 적용 버전은 V2·4개/51개 컬럼이며, 격리 검증과 영구 DB 적용은 구분합니다.
 
 | 테이블 | 책임 | 관계·제약 |
 | --- | --- | --- |
 | `TM_TRIAGE_SOURCE` | 프로젝트·서비스·환경, 수집 키 해시, 활성/해제 상태 | 이벤트·지문 그룹의 출처. MVP는 SADARI/prod로 제한 |
+| `TB_TRIAGE_REPLAY_GUARD` | V8 최소 해시/출처/원래 사건 숫자 ID | 내용 삭제 후 발생/결정 키 재사용 차단. 원본문 없이 보존하며 운영 V8은 미적용 |
 | `CT_TRIAGE_EVENT` | 발생 ID, 본문 HMAC/버전, 정제 JSON, 상태·보관 기한 | 출처+발생 ID 고유. 지문 그룹 참조와 이벤트 버전 유지 |
 | `TB_TRIAGE_FINGERPRINT` | 지문/버전, 대표 이벤트, 고정 구간, 발생 횟수 | 출처+버전+지문+시작 시각 고유. 만료는 시작+600초 |
 | `TH_TRIAGE_EVENT_STATE` | 상태 전이·이벤트 버전·사유·처리 주체 | 이벤트+버전 고유. 전이 CHECK와 추가 전용 런타임 권한 |
@@ -187,9 +188,9 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 
 출처 하나에 여러 그룹·이벤트가 속하고, 그룹은 대표 및 개별 발생을 연결하며 이벤트마다 상태 이력을 남깁니다. 이벤트↔그룹의 복합 FK에 출처를 포함해 다른 출처의 대표·그룹 연결을 막습니다. 새 그룹은 같은 트랜잭션에서 `그룹 생성 → 이벤트 저장 → 대표 연결`을 완료하고 커밋 전에 연결을 검증합니다. 기존 V1 이벤트의 그룹 NULL은 호환을 위해 허용하며 소급 생성하지 않습니다.
 
-쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정·승인 대기 구성·결정·확인된 실행 결과 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 삭제 배치는 후속 범위입니다. 수동 백업의 당시 검증은 [20 기록](docs/development-planning/20-production-database.md), 암호화 자동 백업·호스트 밖 수신·격리 복원과 예약의 실제 검증은 [28 기록](docs/development-planning/28-automatic-backups.md)을 따르며 백업 자동 삭제는 도입하지 않았습니다.
+쿨다운 만료는 삭제가 아닙니다. 보관은 사건 단위 30일 정책으로 관리하고, 신규 발생 집계·분석 확정·승인 대기 구성·결정·확인된 실행 결과 시 그룹 보관 하한을 갱신합니다. 조회·재전송·연동 해제는 보관 기한을 늘리지 않습니다. 제한된 단건 정리는 [Task 6b](docs/development-planning/30-retention-cleanup.md)에 준비했고 운영 실제 삭제·자동 활성화는 미수행입니다. 수동 백업의 당시 검증은 [20 기록](docs/development-planning/20-production-database.md), 암호화 자동 백업·호스트 밖 수신·격리 복원과 예약의 실제 검증은 [28 기록](docs/development-planning/28-automatic-backups.md)을 따르며 백업 자동 삭제는 도입하지 않았습니다.
 
-스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4 → V5 → V6 → V7`로 관리합니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
+스키마는 JPA 자동 생성 대신 Flyway `V1 → V2 → V3 → V4 → V5 → V6 → V7 → V8`로 관리하며 운영 적용은 V7입니다. 앱은 `ddl-auto: validate`와 DML 계정만 사용하고, DDL/정리는 별도 계정으로 수행합니다. OSIV를 끄고 시각은 UTC `DATETIME(6)`으로 저장합니다.
 
 [V1 스키마](apps/server/src/main/resources/db/migration/V1__create_triage_intake_tables.sql) · [V2 지문 그룹](apps/server/src/main/resources/db/migration/V2__add_fingerprint_cooldown_groups.sql) · [V3 분석/예산](apps/server/src/main/resources/db/migration/V3__add_durable_analysis_and_budgets.sql) · [V4 고정 액션](apps/server/src/main/resources/db/migration/V4__add_approval_action_snapshots.sql) · [V5 알림 발송](apps/server/src/main/resources/db/migration/V5__add_durable_slack_delivery.sql) · [V6 결정 감사](apps/server/src/main/resources/db/migration/V6__add_operator_action_decisions.sql) · [V7 승인 실행](apps/server/src/main/resources/db/migration/V7__add_approved_issue_execution.sql) · [DB 설계](docs/development-planning/06-task-2a-database-design.md) · [DB 운영 기록](docs/development-planning/07-mac-mini-database.md)
 
@@ -276,7 +277,7 @@ AI 기능은 기본 비활성이고 키·논리 대상·한도를 명시한 `db`
 | --- | --- | --- |
 | Language / Web | Java 21, Spring Boot 4.1.1, Spring MVC | 동기 HTTP API, `apps/server`, `io.aegistriage` |
 | Persistence | Spring Data JPA, Hibernate, MySQL 8.4.11, Connector/J·HikariCP | 명시적 물리 매핑, 트랜잭션·잠금·버전 관리 |
-| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V6 보존·V7 불변 대상/승인 실행 추가. 운영 적용은 V6 |
+| Schema | Flyway 12.4.0 | 별도 관리 소스 세트, V1~V7 보존·V8 replay guard 준비. 운영 적용은 V7 |
 | Input / Error | Jakarta Bean Validation, Jackson 3, Spring ProblemDetail | 구조·범위 검증, 엄격한 JSON 처리, 안전한 오류 계약 |
 | Build / Test | Gradle Wrapper 9.8.1, JUnit Jupiter, Spring Boot 테스트 | 기본 test와 실제 HTTP/MySQL integrationTest 분리 |
 | CI | GitHub Actions, 일회용 MySQL 서비스 | 최소 읽기 권한, 분리 계정·스키마, 보고서 보존 |
@@ -506,3 +507,5 @@ flowchart LR
 | [Task 2a](docs/development-planning/08-task-2a-persistence.md) / [2b](docs/development-planning/09-task-2b-intake.md) / [2c](docs/development-planning/10-task-2c-fingerprint.md) / [3a](docs/development-planning/11-task-3a-context.md) / [3b](docs/development-planning/13-task-3b-output.md) | 저장·입력·중복·분석 근거·출력/폴백의 설계와 검증 기록 |
 | [보안 정책](SECURITY.md) | 검토 범위·필수 보안 속성·운영 전 확인 |
 | [전체 문서 안내](docs/README.md) | 기획·개발·운영 문서 진입점 |
+
+- [Task 6b 보관 만료 내용 정리](docs/development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한. 운영 적용/자동 정리는 별도 검증합니다.

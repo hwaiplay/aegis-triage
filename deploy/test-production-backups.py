@@ -242,6 +242,12 @@ class BackupTests(unittest.TestCase):
     ssh.assert_not_called()
 
   def test_restore_two_isolated_snapshots_and_cleanup_on_import_failure(self):
+    self._restore_two_isolated_snapshots(7)
+
+  def test_restore_v8_preserves_v7_checks_and_verifies_guard_schema(self):
+    self._restore_two_isolated_snapshots(8)
+
+  def _restore_two_isolated_snapshots(self, version):
     self.pair()
     identity = self.root / "synthetic-identity"
     B.write_private(identity, b"synthetic identity")
@@ -249,9 +255,12 @@ class BackupTests(unittest.TestCase):
     tables = {"TB_TEST_" + str(index): "CREATE TABLE `TB_TEST_" + str(index) + "` (\n `ID` int COMMENT '한글'\n) ENGINE=InnoDB"
               for index in range(15)}
     tables["flyway_schema_history"] = "CREATE TABLE `flyway_schema_history` (\n `version` int\n) ENGINE=InnoDB"
-    flyway = [{"version": str(index), "checksum": index * 10, "success": 1} for index in range(1, 8)]
-    B.write_private(expectation, B.json_bytes({"schema": "aegis_triage_prod", "schema_version": 7,
-                                            "business_columns": 195, "mysql_image": B.IMAGE,
+    if version == 8:
+      tables["TB_TRIAGE_REPLAY_GUARD"] = "CREATE TABLE `TB_TRIAGE_REPLAY_GUARD` (`ID` int) ENGINE=InnoDB"
+    columns = 201 if version == 8 else 195
+    flyway = [{"version": str(index), "checksum": index * 10, "success": 1} for index in range(1, version + 1)]
+    B.write_private(expectation, B.json_bytes({"schema": "aegis_triage_prod", "schema_version": version,
+                                            "business_columns": columns, "mysql_image": B.IMAGE,
                                             "tables": tables, "flyway": flyway}))
     original = B.run
     created = []
@@ -291,7 +300,7 @@ class BackupTests(unittest.TestCase):
       if "information_schema.TABLES" in query:
         return "\n".join(sorted(tables)).encode()
       if "information_schema.COLUMNS" in query:
-        return b"195"
+        return str(columns).encode()
       if "JSON_OBJECT" in query:
         return b"\n".join(B.json_bytes(row).strip() for row in flyway)
       table = query.split("`")[1]
@@ -311,6 +320,12 @@ class BackupTests(unittest.TestCase):
         B.restore({"identity_file": str(identity), "docker": "/synthetic/docker"}, self.root, NAME, expectation)
       self.assertEqual(len(created), 3)
       self.assertEqual(created, removed)
+
+  def test_force_is_rejected_for_non_backup_without_loading_secrets(self):
+    with patch.object(sys, "argv", ["backups", "pull", "--force"]), \
+         patch.object(B, "read_json") as load, patch("sys.stderr", new_callable=io.StringIO):
+      self.assertEqual(B.main(), 1)
+    load.assert_not_called()
 
   @unittest.skipIf(os.name == "nt", "scheduled dump is POSIX only")
   def test_backup_dump_crypto_failure_empty_and_lock_cleanup(self):
@@ -335,6 +350,14 @@ class BackupTests(unittest.TestCase):
     with patch.object(B, "age_tool", return_value="age"), patch.object(B, "run", return_value=ENCRYPTED) as command:
       B.backup(config, encrypted_root)
       self.assertEqual(command.call_count, 1)
+    with patch.object(B, "age_tool", return_value="age"), \
+         patch.object(B, "run", side_effect=[ENCRYPTED, b"-- immediate V8 SQL", ENCRYPTED]):
+      B.backup(config, encrypted_root, force=True)
+    self.assertEqual(len(B.records(encrypted_root)), 2)
+    with patch.object(B, "age_tool", return_value="age"), patch.object(B, "run", return_value=ENCRYPTED), \
+         patch.object(B, "MAX_TOTAL", 1), self.assertRaisesRegex(B.BackupError, "TOTAL_LIMIT"):
+      B.backup(config, encrypted_root, force=True)
+    self.assertEqual(len(list(encrypted_root.glob("*.sql.age"))), 2)
     self.assertFalse(list(encrypted_root.glob("*.sql")))
 
 

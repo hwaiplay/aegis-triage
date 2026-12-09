@@ -6,6 +6,7 @@ CREATE DATABASE aegis_triage_test_0000000002
 
 CREATE USER 'aegis_ci_migration'@'%' IDENTIFIED BY 'ci-only-migration-password';
 CREATE USER 'aegis_test'@'%' IDENTIFIED BY 'ci-only-runtime-password';
+CREATE USER 'aegis_cleanup'@'%' IDENTIFIED BY 'ci-only-cleanup-password';
 
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
     ON aegis_triage_test_0000000001.* TO 'aegis_ci_migration'@'%';

@@ -98,7 +98,9 @@ finish() {
   trap - EXIT INT TERM
   if [[ "$result" -ne 0 && "$changed" = true ]]; then
     echo 'Deployment failed; restoring the previous Slack configuration and image.' >&2
-    if cp -p "$backup/.env.app" .env.app \
+    if guard_image "$previous" \
+      && cp -p "$backup/.env.app" .env.app \
+\
       && AEGIS_APP_IMAGE="$previous" compose_with "$backup/compose.previous.yml" up -d --no-deps --no-build --pull never \
         --wait --wait-timeout 120 app >/dev/null 2>&1 \
       && healthy "$previous" "$previous_mode" "$backup/compose.previous.yml"; then
@@ -120,6 +122,25 @@ permission() {
 
 owner() {
   if [[ $(uname -s) = Darwin ]]; then stat -f '%u' "$1"; else stat -c '%u' "$1"; fi
+}
+
+# 실제 검증한 guard-aware JAR만 허용합니다. 파일이 없으면 기존 배포 계약을 유지합니다.
+guard_hash() {
+  local sha=$1 floor=secrets/retention-guard-jars.txt
+  [[ -e "$floor" || -L "$floor" ]] || return 0
+  [[ -f "$floor" && ! -L "$floor" && -s "$floor" ]] || return 1
+  [[ $(permission "$floor") = 600 && $(owner "$floor") = "$(id -u)" ]] || return 1
+  [[ $(wc -c < "$floor") -le 6500 ]] || return 1
+  if LC_ALL=C grep -Eqv '^[a-f0-9]{64}$' "$floor"; then return 1; fi
+  LC_ALL=C grep -Fxq "$sha" "$floor"
+}
+
+guard_image() {
+  local hash
+  [[ -e secrets/retention-guard-jars.txt || -L secrets/retention-guard-jars.txt ]] || return 0
+  hash=$("$docker_bin" run --rm --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --entrypoint sha256sum "$1" /app/app.jar 2>/dev/null) || return 1
+  guard_hash "${hash%% *}"
 }
 
 check_override() {
@@ -275,6 +296,7 @@ healthy "$previous" "$previous_mode" "$(override_for "$previous_mode")" || exit 
 actual_sha=$("$docker_bin" run --rm --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --entrypoint sha256sum "$image" /app/app.jar 2>/dev/null) || exit 1
 [[ "${actual_sha%% *}" = "$jar_sha" ]] || { echo 'Verified JAR hash mismatch.' >&2; exit 1; }
+guard_hash "$jar_sha" && guard_image "$previous" || { echo 'Retention guard JAR floor rejected deployment or rollback image.' >&2; exit 1; }
 override=$(override_for "$mode")
 AEGIS_APP_IMAGE="$image" compose_with "$override" config --quiet >/dev/null 2>&1 || { echo 'Compose validation failed.' >&2; exit 1; }
 

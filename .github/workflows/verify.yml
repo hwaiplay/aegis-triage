@@ -38,6 +38,8 @@ jobs:
       AEGIS_TEST_DB_PASSWORD: ci-only-runtime-password
       AEGIS_TEST_MIGRATION_USERNAME: aegis_ci_migration
       AEGIS_TEST_MIGRATION_PASSWORD: ci-only-migration-password
+      AEGIS_TEST_CLEANUP_DB_USERNAME: aegis_cleanup
+      AEGIS_TEST_CLEANUP_DB_PASSWORD: ci-only-cleanup-password
     defaults:
       run:
         shell: bash
@@ -55,6 +57,7 @@ jobs:
           bash deploy/test-backup-prod-db.sh
           python3 -c "import py_compile; py_compile.compile('deploy/production-backups.py', cfile='build/verification/production-backups.pyc', doraise=True)"
           python3 deploy/test-production-backups.py
+          python3 -B deploy/test-retention-cleanup.py
 
       - name: Record verification revision
         env:
@@ -111,7 +114,9 @@ jobs:
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
           MYSQL_ROOT_PASSWORD: ci-only-root-password
-        run: docker exec -i --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root < .github/mysql/runtime-grants.sql
+        run: |
+          docker exec -i --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root < .github/mysql/runtime-grants.sql
+          docker exec -i --env MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$MYSQL_CONTAINER" mysql --user=root < .github/mysql/retention-grants.sql
 
       - name: Run actual MySQL integration tests
         run: |

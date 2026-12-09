@@ -10,6 +10,9 @@ public final class AnalysisFixtureCleanup {
 
     public static void forSource(JdbcTemplate jdbc, long sourceId) {
 
+        // 합성 출처의 가드만 제거하는 테스트 관리자 정리. 운영 정리기는 가드를 보존
+        jdbc.update("DELETE FROM TB_TRIAGE_REPLAY_GUARD WHERE TRIAGE_SOURCE_SN=?", sourceId);
+
         jdbc.update("""
                 UPDATE TB_TRIAGE_EXECUTION_GATE gate JOIN CT_TRIAGE_ACTION_EXECUTION execution
                 ON execution.TRIAGE_ACTION_EXECUTION_SN=gate.ACTIVE_EXECUTION_SN

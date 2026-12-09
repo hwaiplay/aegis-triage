@@ -35,7 +35,7 @@ if [ "$identity" != 'aegis-triage-prod-infra|mysql|true' ]; then
 fi
 
 dump() {
-# shortcut: V1~V7 기본 테이블만 백업, view/trigger/routine/event 도입 전 백업·권한·복원 계약 변경
+# shortcut: V1~V8 기본 테이블만 백업, view/trigger/routine/event 도입 전 백업·권한·복원 계약 변경
 docker exec "$container" mysqldump \
   --defaults-extra-file=/run/secrets/mysql-backup-client.cnf \
   --host=127.0.0.1 --protocol=TCP --user=aegis_prod_backup \

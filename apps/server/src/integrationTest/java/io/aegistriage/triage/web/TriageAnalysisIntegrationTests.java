@@ -452,6 +452,52 @@ class TriageAnalysisIntegrationTests {
     }
 
     @Test
+    void oldCompletedWorkAndConfirmedTicketCannotMutateBudgetsAfterContentCleanup() throws Exception {
+
+        long event = receive("completed-before-cleanup", "connection unavailable").eventId();
+        Work work = persistence.claim(settings.snapshot());
+        var reservation = persistence.reserve(work, settings.snapshot(), 1);
+        var started = persistence.startGeneration(reservation.work(), reservation.ticket(), "{}");
+        var usage = new TriageAnalysisPersistence.Usage(100, 50,
+                "synthetic-request", "synthetic-response", "gpt-6-luna");
+        persistence.settle(reservation.ticket(), usage);
+        persistence.settle(reservation.ticket(), usage);
+        assertThat(persistence.finish(started.work(), Resolution.fallback("REFUSAL"))).isTrue();
+        java.sql.Timestamp expired = java.sql.Timestamp.from(Instant.now().minusSeconds(1));
+        long group = jdbc.queryForObject("SELECT TRIAGE_FINGERPRINT_SN FROM CT_TRIAGE_EVENT "
+                + "WHERE TRIAGE_EVENT_SN=?", Long.class, event);
+        for (String table : List.of("CT_TRIAGE_EVENT", "CT_TRIAGE_ANALYSIS_JOB", "CT_TRIAGE_ANALYSIS",
+                "CT_TRIAGE_NOTIFICATION")) {
+            admin.update("UPDATE " + table + " SET RETAIN_UNTIL_DT=? WHERE TRIAGE_EVENT_SN=?", expired, event);
+        }
+        admin.update("UPDATE CT_TRIAGE_NOTIFICATION SET STATUS_CD='FAILED' WHERE TRIAGE_EVENT_SN=?", event);
+        admin.update("UPDATE CT_TRIAGE_ANALYSIS_ATTEMPT SET RETAIN_UNTIL_DT=? WHERE TRIAGE_ANALYSIS_JOB_SN=?",
+                expired, work.jobId());
+        admin.update("UPDATE TB_TRIAGE_FINGERPRINT SET RETAIN_UNTIL_DT=?, EXPIRES_DT=?, COOLDOWN_STARTED_DT=? "
+                + "WHERE TRIAGE_FINGERPRINT_SN=?", expired, expired,
+                java.sql.Timestamp.from(expired.toInstant().minusSeconds(600)), group);
+        String budgetQuery = "SELECT * FROM TB_TRIAGE_AI_BUDGET ORDER BY TRIAGE_AI_BUDGET_SN";
+        String guardQuery = "SELECT * FROM TB_TRIAGE_REPLAY_GUARD WHERE TRIAGE_SOURCE_SN=?";
+        List<Map<String, Object>> budgets = admin.queryForList(budgetQuery);
+        List<Map<String, Object>> guards = admin.queryForList(guardQuery, sourceId);
+        try (var connection = java.sql.DriverManager.getConnection(required("AEGIS_TEST_DB_URL"),
+                required("AEGIS_TEST_CLEANUP_DB_USERNAME"), required("AEGIS_TEST_CLEANUP_DB_PASSWORD"))) {
+            assertThat(io.aegistriage.database.RetentionCleanup.execute(connection,
+                    new io.aegistriage.database.RetentionCleanup.Command(true, "GROUP", group)).status())
+                    .isEqualTo("DELETED");
+        }
+        assertThatThrownBy(() -> persistence.settle(reservation.ticket(), usage))
+                .isInstanceOf(org.springframework.dao.InvalidDataAccessApiUsageException.class)
+                .hasMessage("Unknown analysis reservation");
+        assertThat(persistence.beforeNetwork(started.work())).isEqualTo("EXECUTION_STALE");
+        assertThat(persistence.finish(started.work(), Resolution.fallback("REFUSAL"))).isFalse();
+        persistence.enqueueMissing();
+        assertThat(admin.queryForList(budgetQuery)).isEqualTo(budgets);
+        assertThat(admin.queryForList(guardQuery, sourceId)).isEqualTo(guards);
+        verifyNoInteractions(provider);
+    }
+
+    @Test
     void settlementRemainsInItsOriginalUtcMonthAndDayAfterClockRollover() {
 
         now = Instant.parse("2035-03-31T23:59:59.500000Z");

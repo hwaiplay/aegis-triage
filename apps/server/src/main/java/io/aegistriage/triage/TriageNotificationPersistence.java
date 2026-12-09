@@ -259,6 +259,9 @@ public class TriageNotificationPersistence {
             return null;
         }
         TriageEvent initial = entityManager.find(TriageEvent.class, found.eventId);
+        if (initial == null) {
+            return null;
+        }
         TriageSource source = entityManager.find(TriageSource.class, initial.getSource().getId(),
                 LockModeType.PESSIMISTIC_WRITE);
         entityManager.refresh(source, LockModeType.PESSIMISTIC_WRITE);
@@ -270,10 +273,14 @@ public class TriageNotificationPersistence {
         }
         entityManager.detach(initial);
         TriageEvent event = entityManager.find(TriageEvent.class, found.eventId, LockModeType.PESSIMISTIC_WRITE);
+        if (event == null) {
+            return null;
+        }
+        entityManager.refresh(event, LockModeType.PESSIMISTIC_WRITE);
         entityManager.detach(found);
         TriageNotification notification = entityManager.find(TriageNotification.class, id,
                 LockModeType.PESSIMISTIC_WRITE);
-        return new Locked(source, group, event, notification);
+        return notification == null ? null : new Locked(source, group, event, notification);
     }
 
     private void complete(TriageNotification notification, String status, String reason, Instant now, Instant next) {

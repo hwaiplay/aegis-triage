@@ -42,6 +42,7 @@
 | `AEGIS_RETENTION_DB_URL` | 단일 MySQL JDBC 주소·`aegis_triage_prod` 또는 이지스 테스트 DB·운영 TLS 신뢰 설정 |
 | `AEGIS_RETENTION_DB_USERNAME` | 읽기 전용 DB 계정 |
 | `AEGIS_RETENTION_DB_PASSWORD` | 비공개 비밀번호. CLI 인자 사용 금지 |
+| `AEGIS_RETENTION_DB_TRUSTSTORE_PASSWORD` | 선택 PKCS12 비밀번호. Task 6b 공용 JDBC 설정에서 Properties로만 전달하며 URL/JVM 옵션에 넣지 않습니다. |
 
 ```powershell
 .\gradlew.bat :apps:server:retentionAudit --args="--limit 100" --console=plain
