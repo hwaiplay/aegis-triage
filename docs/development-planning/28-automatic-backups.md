@@ -1,6 +1,6 @@
 # 암호화 자동 백업·호스트 밖 복사와 격리 복원
 
-운영 V7을 age 1.4.0으로 암호화하고 Windows 운영자 PC로 가져오는 준비입니다. 정책은 [POLICY](../../POLICY.md#운영-db-자동-백업과-복원), 수동 백업의 당시 검증은 [20 기록](20-production-database.md), 현재 V7은 [27 기록](27-operational-github.md)을 따릅니다. 파일 구현·대역 검사와 실제 등록·백업·복원을 구분합니다.
+운영 V7의 age 1.4.0 암호화 백업·Windows 운영자 PC 수신·같은 파일의 격리 복원을 실제로 검증하고 양쪽 예약 작업을 등록·실행했습니다. 정책은 [POLICY](../../POLICY.md#운영-db-자동-백업과-복원), 수동 백업의 당시 검증은 [20 기록](20-production-database.md), 현재 V7은 [27 기록](27-operational-github.md)을 따릅니다. 아래 실제 실행 기록과 아직 관찰하지 않은 24시간 주기를 구분합니다.
 
 ## 범위와 한계
 
@@ -8,7 +8,7 @@
 - Windows는 운영자 로그인 중 매시간·로그인 시 빠진 암호문을 가져옵니다. PC 중단·로그아웃·네트워크 단절 시 복사가 지연됩니다. 호스트 밖 복구 지점은 **실제로 PC에 수신·검증된 마지막 백업의 시각**입니다. 원격 백업 성공만으로 수신 성공을 기록하지 않습니다.
 - 암호문/복호화 SQL 각각 256 MiB, 작업 전체 300초, 암호문 루트는 메타데이터·미완성 암호문까지 합쳐 1 GiB가 상한입니다. 새 백업은 최대 256 MiB와 메타데이터 공간을 먼저 예약합니다. dump/복호화는 제한 메모리에서만 처리하며 예약 실행은 평문 SQL 파일을 만들지 않습니다.
 - **기존 수동 백업과 새 암호문 모두 자동 삭제하지 않습니다.** 업무 30일 보관을 백업 삭제 정책으로 쓰지 않습니다. 한도 도달 시 중단하고 별도 보관/삭제 결정을 받은 후 정확한 파일만 수동 처리합니다. 자동 가지치기·클라우드·추가 모니터링은 없습니다.
-- DB 사용자/권한·비밀·인증서·호스트 설정·age 개인키는 SQL 백업에 포함되지 않습니다. 개인키를 잃으면 복호화할 수 없습니다. 별도 키 복구 수단이 없는 상태를 재해복구 완료로 보고하지 않습니다.
+- DB 사용자/권한·비밀·인증서·호스트 설정·age 개인키는 SQL 백업에 포함되지 않습니다. 현재 개인키는 Windows PC 한 곳에만 있고 별도 키 복구 수단은 마련하지 않았습니다. PC/개인키를 잃으면 암호문을 복호화할 수 있으리라 보장하지 않으며 호스트/비밀을 포함한 재해복구 완료로 보고하지 않습니다.
 
 ## 파일과 신뢰 경계
 
@@ -66,16 +66,18 @@ Windows 비공개 JSON입니다. 일반 수신에는 **새 읽기 전용 SSH 키
 `identity_file`, `restore_ssh_identity`, `docker`는 수동 복원에만 필요합니다. SSH는 BatchMode·IdentitiesOnly·StrictHostKeyChecking·전용 known_hosts, 연결 제한 15초/1회·keepalive 15초/2회를 사용합니다. 대화형 비밀번호·호스트 키 자동 수락으로 전환하지 않습니다.
 
 ```powershell
-& 'C:/EXISTING/Python/python.exe' ./deploy/production-backups.py pull --config 'C:/PRIVATE/pull-config.json'
-./deploy/register-backup-pull.ps1 -Pythonw 'C:/EXISTING/Python/pythonw.exe' -Config 'C:/PRIVATE/pull-config.json'
+& 'C:/EXISTING/Python/python.exe' 'C:/PRIVATE/secrets/backup-tools/maintenance-v1/production-backups.py' pull --config 'C:/PRIVATE/pull-config.json'
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File 'C:/PRIVATE/secrets/backup-tools/maintenance-v1/register-backup-pull.ps1' -Pythonw 'C:/EXISTING/Python/pythonw.exe' -Config 'C:/PRIVATE/pull-config.json'
 ```
 
 [등록 스크립트](../../deploy/register-backup-pull.ps1)는 `AegisTriageEncryptedBackupPull` 기존 작업을 덮어쓰지 않습니다. 현재 USER의 Interactive/Limited·로그인+매시간·StartWhenAvailable·IgnoreNew·실행 상한 10분을 사용하며 비밀번호를 저장하지 않고 pythonw로 창을 띄우지 않습니다. 실제 사용자 세션에서 조회·실행·LastTaskResult를 확인합니다. 중단은 정확한 전용 작업의 `Disable-ScheduledTask`만 사용합니다.
 
+실제 Windows 기본 실행 정책은 `Restricted`여서 PS1 직접 실행이 제한됐습니다. 해시를 대조한 고정 등록 PS1을 위 한 번의 하위 PowerShell 프로세스에서 `RemoteSigned`로 실행했습니다. 영속 실행 정책은 바꾸지 않았고 다섯 정책 범위는 모두 `Undefined`, 기본 유효 정책은 계속 `Restricted`입니다. 예약은 변경 가능한 Git checkout이 아닌 `secrets/backup-tools/maintenance-v1`의 고정 utility/PS1을 사용합니다. 반복 실행은 pythonw이며 자식 PowerShell/SSH에도 `CREATE_NO_WINDOW`를 적용합니다.
+
 Mac `authorized_keys`는 기존 행을 보존하고 새 읽기 키 한 행만 추가합니다. 아래 가상 키·경로를 바꾸고 경로를 안전하게 인용하여 검증한 소유 utility와 고정 root를 결속합니다.
 
 ```text
-restrict,command="/usr/bin/python3 /ABSOLUTE/VERIFIED/production-backups.py serve --root /ABSOLUTE/ENCRYPTED_ROOT" ssh-ed25519 SYNTHETIC_PUBLIC_READER_KEY aegis-backup-reader
+restrict,command="/usr/bin/python3 -I /ABSOLUTE/VERIFIED/production-backups.py serve --root /ABSOLUTE/ENCRYPTED_ROOT" ssh-ed25519 SYNTHETIC_PUBLIC_READER_KEY aegis-backup-reader
 ```
 
 `restrict`로 forwarding·PTY·user rc를 금지합니다. SSH_ORIGINAL_COMMAND는 정확히 `list` 또는 `get <엄격한 암호문 이름>`만 허용하며 셸·SCP·임의 경로·쓰기·삭제·비밀 읽기는 거부합니다. Windows SSH 서버는 만들지 않습니다.
@@ -108,4 +110,20 @@ python3 deploy/test-production-backups.py
 
 [기존 수동 경계 검사](../../deploy/test-backup-prod-db.sh)를 추적 파일로 옮겼습니다. [Python 검사](../../deploy/test-production-backups.py)는 완성본/해시·변조/절단·강제 명령·링크·권한·충돌·잠금·용량/시간·실패 상태·수신/재전송·키 실패·두 격리 복원/실패 정리를 합성 대역으로 확인합니다. [Verify](../../.github/workflows/verify.yml)의 기존 배포 검사에 추가했습니다. CI 작성과 원격 실행, 대역과 native age/MySQL/스케줄러 실행은 구분합니다. Java/Gradle/V1~V7은 바꾸지 않습니다.
 
-실제 Mac/Windows age·개인 ACL·전용 SSH 제한·즉시 백업/수신·같은 파일 격리 복원·예약 등록/실행·기존 서비스/비밀 보존은 독립 검증과 실행 증거를 받은 뒤 별도로 기록합니다. 현재 이 문서만으로 운영 완료를 주장하지 않습니다.
+## 실제 적용·독립 검증 — 2026년 12월 9일 UTC
+
+검증·설치한 utility SHA-256은 `cfeaa82ec358840b6ebeb1bfdf7cf1c3b562da0514f15a68b1b8e4d92aa2763a`입니다. 실제 실행은 검증한 고정 복사본을 사용하며 이 문서 후속 변경은 utility·앱·스키마를 바꾸지 않습니다. Mac/Windows의 공식 age·공개 수신자/개인키 분리·개인 권한·새 SSH 읽기 키의 고정 강제 명령을 확인했습니다. 기존 무인자 수동 백업과 과거 파일을 보존했습니다. 개인키를 Mac에 배치하지 않았으며 평문 SQL 파일도 생성하지 않았습니다.
+
+| 검사 | 실제 결과·증거 |
+| --- | --- |
+| 암호화 백업 | `2026-12-09T04:00:17Z` 암호문 1개·91,739바이트. 암호문/manifest 완성 쌍과 SUCCESS 확인. `ops-backup.json` |
+| 호스트 밖 수신 | 전용 읽기 SSH 키로 같은 암호문을 실제 Windows PC에 수신, SHA-256·USER 전용 ACL 확인. 이후 CURRENT 재확인에서 실제 수신 `last_success`를 연장하지 않음. `ops-pull.json` |
+| 실제 격리 복원 | 수신한 암호문을 Windows에서 인증 복호화한 뒤 새 MySQL 8.4.11 컨테이너 2개에 순차 복원. Flyway 포함 16테이블/업무 195컬럼·V1~V7/체크섬/success·전체 DDL/한글/FK/CHECK·두 복원의 행 수/데이터 체크섬 일치. 소유 격리 컨테이너/잠금 제거 확인. `ops-restore.json` |
+| 잘못된 키·변조·절단 | 실제 native age가 세 경우를 모두 거부했고 SSH 호출·성공 영수증이 없음을 독립 sentinel로 확인. 평문 SQL 파일 생성 없음. 독립 `actual-data-review.json` |
+| Mac 예약 | LaunchAgent 등록과 실제 실행 exit 0. NOT_DUE 판정으로 추가 백업을 만들지 않고 최초 성공 시각 유지. `ops-schedule-mac.json` |
+| Windows 예약 | 전용 Interactive/Limited 작업의 매시간/로그인 trigger·정확한 고정 action·IgnoreNew·10분 상한 확인. 등록 후 실제 실행 LastTaskResult 0, CURRENT·실제 수신 시각 유지. `ops-schedule-windows.json` |
+| 최종 읽기 전용 감사 | 두 예약의 exit 0·암호문 1개·Mac NOT_DUE/Windows CURRENT·기존 8개 서비스와 운영 설정/DB 기록 횟수 보존 확인. 앱/DB 재시작·AI/Slack/GitHub 호출 없음. `ops-audit.json`, 독립 `final-schedules-review.json` |
+
+암호문의 SHA-256은 `1dc005f8bb46646681fbecf8b0f20bb07b5fca6a9444efb68270738dedc79a93`입니다. 진행 증거의 기준 디렉터리는 Git 제외 `build/verification/automatic-backups/`, 독립 증거는 `build/verification/automatic-backups-review/`입니다. 최종 독립 판정은 `APPROVE_COMPLETED_AUTOMATIC_ENCRYPTED_BACKUP_AND_ISOLATED_RESTORE`이며 `FINAL_OPERATIONAL_REVIEW.json`에 기록했습니다. 평문 데이터/개인키를 이 증거나 문서에 복사하지 않았습니다.
+
+**실제 24시간이 지난 뒤의 다음 백업 실행은 아직 관찰하지 않았습니다.** 이번 결과는 즉시 백업 1개·실제 수신/복원·예약 등록과 초기 실행 검증입니다. PC 로그인/가동·네트워크 조건에 따른 수신 지연, 개인키 단일 PC 보관, 전체 재해복구의 미완료 한계는 유지합니다. 자동 삭제·용량 상한 상향·새 모니터링을 추가하지 않았고 이번 문서 변경에서 Java/Gradle 제품 테스트는 재실행하지 않았습니다.

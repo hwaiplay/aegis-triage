@@ -186,6 +186,12 @@ class BackupTests(unittest.TestCase):
     self.assertEqual(B.run([sys.executable, "-c", "import sys;sys.stdout.buffer.write(sys.stdin.buffer.read())"],
                            data, limit=len(data)), data)
 
+  @unittest.skipUnless(os.name == "nt", "Windows background process launch")
+  def test_windows_child_process_has_no_console_window(self):
+    with patch.object(B.subprocess, "Popen", wraps=subprocess.Popen) as launch:
+      self.assertEqual(B.run([sys.executable, "-c", "print('synthetic')"]).strip(), b"synthetic")
+    self.assertEqual(launch.call_args.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)
+
   def test_pull_download_hash_and_replay(self):
     value = {"name": NAME, "size": len(ENCRYPTED), "sha256": B.hashlib.sha256(ENCRYPTED).hexdigest(),
              "created_utc": int(time.time()) - 10}

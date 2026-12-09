@@ -43,7 +43,7 @@ def run(arguments, data=None, limit=MAX_METADATA, timeout=TIMEOUT):
   if DEADLINE is not None:
     timeout = min(timeout, DEADLINE - time.monotonic())
   require(timeout > 0, "TIMEOUT")
-  options = {"start_new_session": True} if os.name != "nt" else {}
+  options = {"start_new_session": True} if os.name != "nt" else {"creationflags": subprocess.CREATE_NO_WINDOW}
   process = subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, **options)
   output = bytearray()
