@@ -68,9 +68,11 @@ V1~V7을 바꾸지 않고 [V8](../../apps/server/src/main/resources/db/migration
 
 ## 검증 상태
 
-교정본은 동시 승인 8건·결정 커밋 후 알림의 현재 상태 조회·늦은 정산의 기존 회귀 **3개**를 그대로 실행해 통과했습니다(실패/오류/건너뜀 0, exit 0). SOURCE 뒤 detach+locking find의 현재 읽기를 유지하고 불필요한 추가 refresh를 제거했습니다. 최초 자체 선택 17개와 독립 검사에서 발견한 상태 영속 회귀의 증거는 구분하며, 교정본의 전체 독립 검사/CI 결과로 대체하지 않습니다.
+2026년 12월 9일 교정 소스 `4cfe6b84d19a8527f2dc2f1c9f78233179377512`의 독립 검증에서 **기본 155개·영향 MySQL 11개**, build·maintenance 패키징·V1~V8 validate를 통과했습니다. 실패·오류·건너뜀은 0입니다. MySQL 11개에는 동시 승인·결정 커밋 후 알림의 현재 상태 조회·늦은 정산 회귀가 포함됩니다. SOURCE 뒤 detach+locking find의 현재 읽기를 유지하고 불필요한 추가 refresh를 제거했습니다.
 
-Docker 컨텍스트는 `**` 뒤 정확한 Dockerfile·앱/관리/JDBC JAR·health 파일 5개만 예외로 둡니다. 디렉터리 예외는 하위 내용을 다시 포함하므로 허용하지 않습니다. [정적 입력 검사](../../deploy/test-docker-context.py)는 이 목록과 COPY 계약만 확인하며 실제 포함/제외는 합성 canary를 사용한 native Docker 검사로 확인해야 합니다. 교정본의 독립 검증·전체 테스트/빌드·원격 CI 및 운영 적용은 후속 증거로 갱신합니다. 아직 실행하지 않은 검사를 완료로 보고하지 않습니다.
+변경 없는 정리 MySQL 14개와 채워진 V7→V8 승격 1개는 최초 독립 검사에서 통과했습니다. 그 최초 검사는 전체 26개 중 상태 영속 회귀 2건이 실패한 결과이며 전체 통과로 합산하지 않습니다. 위 교정본의 11개 재검증과 원래 검사 증거를 구분합니다. 정확한 SHA의 원격 CI 증거는 [Verify 실행 기록](https://github.com/hwaiplay/aegis-triage/actions/workflows/verify.yml)과 별도 완료 보고를 따르며 아직 끝나지 않은 CI를 성공으로 간주하지 않습니다.
+
+Docker 컨텍스트는 `**` 뒤 정확한 Dockerfile·앱/관리/JDBC JAR·health 파일 5개만 예외로 둡니다. 디렉터리 예외는 하위 내용을 다시 포함하므로 허용하지 않습니다. [정적 입력 검사](../../deploy/test-docker-context.py)와 별도로 Mac의 native Docker에서 합성 금지 파일 **6개가 모두 제외됨**을 확인했고, 원래 Dockerfile로 이미지를 빌드해 앱/관리/JDBC JAR 3개의 실제 해시가 검증 산출물과 일치함을 확인했습니다. 기존 컨테이너 8개는 그대로였습니다. 이 검사는 앱 시작·DB 접근·비밀 mount 없이 수행했으며 **운영 V8 적용·내용 삭제·예약 활성화 검증은 아닙니다.**
 
 테스트는 정상 그룹/레거시·preview 무변경·NOOP·경계/상한·진행/UNKNOWN/게이트/대표/guard·실제 FK 오류 rollback·commit ACK 유실·잠금 대기·최소 권한·재전송 부활 차단·V7→V8 backfill을 포함합니다. 테스트 정리는 자신이 만든 출처의 guard와 실제 INSERT한 기간 예산 ID만 migrator로 정리하며 운영 정리 계약과 구분합니다.
 
