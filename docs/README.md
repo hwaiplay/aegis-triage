@@ -22,7 +22,7 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [Task 4b Slack 전달](development-planning/16-task-4b-slack.md): V5·고정 본문·전역 전송 제어·429/UNKNOWN·연결 검사와 검증 범위
 - [Task 5b·5c GitHub 실행](development-planning/26-task-5bc-execution.md): 새 v2 불변 결속·V7·승인 후 단일 허가·결과/UNKNOWN·기본 off와 검증 범위
 - [운영 GitHub 연결](development-planning/27-operational-github.md): 운영 V7·bind/issues·전용 키 격리·합성 접수/중복/Slack·사람의 승인 후 실제 이슈 1건 생성·재전송/재시작 무추가
-- [암호화 자동 백업·격리 복원](development-planning/28-automatic-backups.md): 실제 암호화 백업/호스트 밖 수신·V7 복원·양쪽 예약 등록/초기 실행·다음 24시간 미관찰·용량 상한과 자동 삭제 없음
+- [암호화 자동 백업·격리 복원](development-planning/28-automatic-backups.md): 최초 V7 검증과 이후 V8 정기 백업/PC 수신·두 격리 복원·개인키 추가 보관 준비(미실행)·용량 상한과 자동 삭제 없음
 - [프로젝트 실행](../README.md): 빌드·실행·MySQL 연결 설정
 - [Task 6a 보관 만료 점검](development-planning/29-retention-audit.md): 독립 읽기 전용 스냅샷·그룹/레거시 기한·보류 사유·제한 보고서. 실제 삭제/예약 없음
 - [AI 작업 진입점](../AGENTS.md): 변경 영역별 필수 문서와 검증 명령
@@ -35,3 +35,4 @@ aegis-triage의 요구사항·운영 정책·기술 스택·개발 및 배포 �
 - [사다리 익명 HTTP 장애 수집기](development-planning/18-sadari-collector.md): 기본 비활성 생산자·정보 제한·전송 격리·DB 없는 수신 계약과 운영 미적용 범위
 
 - [Task 6b 보관 만료 내용 정리](development-planning/30-retention-cleanup.md): V8 최소 replay guard·단건 재검증/삭제·최소 권한·롤백 하한과 운영 백업/복원·수동 검증·예약의 실제 적용 기록.
+- [운영 점검·장애 대응과 서버 복구 준비](development-planning/31-operations-runbook.md): 읽기 전용 정상 판정·UNKNOWN/승인 게이트·앱 복구의 V8 하한·미검증 서버 DR 자원과 재개 전 대조 절차.
