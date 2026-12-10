@@ -24,7 +24,7 @@
 | 현재 운영 | V8·`issues`·검증 소스 `3cd88de`의 교정 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
 | 실제 연동 검증 | 사다리 수집기의 합성 오류로 AI/Slack 도착과 중복·재시작 무추가를 확인한 범위는 [25 기록](docs/development-planning/25-operational-ai.md), 새 고정 제안에 사람의 명시적 승인 후 합성 이슈 1건 생성·재전송 무추가는 [27 기록](docs/development-planning/27-operational-github.md) |
 | 보관·백업 후속 관찰 | 교정본 재등록 후 정기 정리 runs=16·최근 종료 0/SUCCESS·후보 0건. 12월 10일 17:31 KST 새 정기 백업 생성, 18:13 KST PC 실제 자동 수신 SUCCESS/copied=1 확인. Mac/PC 암호문·manifest 4쌍을 보존하고 새 파일을 두 격리 MySQL에 복원해 V8 전체 구조·데이터 일치 확인 |
-| 남은 운영 검증 | 실제 만료 내용 삭제·지속 부하·공개 배포/CD·전체 재해복구는 미검증. PC 로그인/가동에 따른 수신 지연과 개인키 단일 PC 보관 한계 유지 |
+| 남은 운영 검증 | 실제 만료 내용 삭제·지속 부하·공개 배포/CD·전체 재해복구는 미검증. PC 로그인/가동에 따른 수신 지연과 개인키 단일 PC 보관 한계 유지. [개인키 추가 보관·유실 복구 준비](docs/development-planning/28-automatic-backups.md#개인키-추가-보관과-유실-복구-준비--미실행)는 문서만 작성했으며 실제 추가 보관은 미실행 |
 
 제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 제안 텍스트 검증과 격리 복원 중단 처리 교정을 운영 앱 및 Mac/PC 고정 도구에 반영했습니다. [Verify #24](https://github.com/hwaiplay/aegis-triage/actions/runs/48347579519) 성공 후 배포했으며, 실제 교체·보존·후속 점검은 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
 
