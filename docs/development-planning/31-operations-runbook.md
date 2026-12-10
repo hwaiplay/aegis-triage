@@ -98,3 +98,26 @@ Git 제외 `build/verification/`의 과거 helper·닫힌 단계·완료 marker�
 | 알림·민감정보 | 사람이 이해한 요약/다음 행동·조회 식별자·폴백/승인 구분과 PII/비밀·멘션/링크 노출 여부. 안전 계약과 실제 가독성 판단을 구분 |
 | 중복·폴백·비용 | 발생/지문/분석/알림의 관계·폴백 사유·중복 유료 호출/발송 여부·앱 DB 예약/정산을 확인. 앱 비용과 계정 Billing을 혼동하지 않음 |
 | 최종 판단 | 확인 범위·문제·N/A 이유·사람의 검토 결과. 개선에 쓴 사례와 최종 확인 사례를 구분하고 변경이 필요할 때만 해당 경계의 회귀를 검토 |
+
+## 6. 통제 예외의 실제 AI·슬랙 검증
+
+2026년 12월 10일 KST, 사전 정답을 정한 합성 예외 1사례를 대표·새 발생 ID 중복 각 1회로 검증했습니다. 별도 Java 17 JVM에서 실제 배포 WAR의 `CommonExceptionHandler` → `RequestLogFilter` → `AegisCollector`를 거쳤습니다. 실제 정수 0 나눗셈의 `ArithmeticException`을 `IllegalStateException`으로 감쌌으며 스택/원인 체인을 변경하지 않았습니다. 요청·응답은 Servlet proxy이므로 **실제 HTTP/Servlet 컨테이너·사용자 요청·업무 DB 장애를 검증한 것은 아닙니다.** 공개 endpoint나 운영 라우트를 추가하지 않았습니다.
+
+프로브의 전송 비활성 자체검사와 독립 Java 17 검증 후, 교정 앱 소스 `3cd88de`·V8/issues·배포 WAR·공개 설정 핀·자동 작업 0·비용 여유를 확인하고 실행했습니다. 새 자식 JVM에만 외부 JVM 옵션 3개를 비워 제한을 유지했으며 기존 운영 앱/환경은 바꾸지 않았습니다.
+
+| 확인 항목 | 실제 결과 |
+| --- | --- |
+| 대표 접수 | 이벤트 `13`·`PENDING_APPROVAL` 버전 `2`, `UNHANDLED_EXCEPTION`. 상태 200인 합성 응답을 HTTP 5xx로 저장하지 않음 |
+| 중복 접수 | 새 필터 UUID의 이벤트 `14`·`DUPLICATED` 버전 `1`, 그룹 `7`의 대표 `13` 유지·발생 횟수 `2`·그룹 버전 `4` |
+| 고정 쿨다운 | 서버 UTC `2026-12-10 11:56:33.599917`부터 `12:06:33.599917`까지. 중복 수신 뒤 만료 시각 불변 |
+| AI·비용 | OpenAI `gpt-6-luna`·실제 반환 모델 동일, `triage-v1`/schema `1`/`contract-v1`. 생성 1회·형식 보정 0회·CONFIRMED, 예약 `$0.00092160`·앱 원장 정산액 `$0.00021940`(설정 단가 계산, 제공자 Billing 미대조). 중복의 추가 분석/시도 0 |
+| Slack | [이벤트 13의 실제 메시지](https://sadari-zhk1100.slack.com/archives/C0BKUEFJ2DD/p1796903801013149) 20:56:41 KST 도착·같은 메시지 1개. 중복의 별도 알림 0. 본문 횟수 1은 준비 시점 고정값이며 현재 그룹 횟수 2와 구분 |
+| 후속 권한 | 이번 실험의 승인 API·GitHub 실행 0. 새 제안은 승인 대기로 유지하고 기존 결정/실행 각 1건은 그대로 확인 |
+
+실제 LLM 전달 `CONTEXT_CN`의 원인 인덱스 `0·1`은 `IllegalStateException`/`ArithmeticException`, 프레임 인덱스 `0~2`는 실제 `divide`/`fail`/호출 프레임이었습니다. 모델은 나눗셈 중 산술 예외와 래핑을 **가설**로 설명하고, 통제 테스트인지 운영 결함인지 근거만으로 확정할 수 없다고 밝혔습니다. 분모 0·실제 사용자 피해·DB/네트워크 장애를 단정하지 않았습니다. 참조가 실제 전달 자료에 있고 해당 가설을 지지함을 확인했으며, 이는 자연 장애 전반의 진단 정확도 증명이 아닙니다. `LOW`/confidence `0.55`는 이 사례의 출력이고 교정된 확률이나 승인 권한이 아닙니다.
+
+모델의 요약·원인·액션 문장은 영어였습니다. 현재 생성 언어 정책은 지정하지 않았으며 한국어 고정 안내와 구분합니다. 이번에는 모델·프롬프트·제품 코드·예산 설정을 변경하지 않았습니다. 자연 장애의 원인 정확도·precision·confidence 교정은 계속 **N/A**입니다.
+
+대표 호출 뒤 검증 helper가 기존 `state.json`에 덮어쓸 수 없는 저장 함수를 사용해 로컬 기록에서 `FileExistsError`/exit 1이 발생했습니다. 이를 전송 실패로 보고 재호출하지 않고, 사전 생성한 attempted marker와 실제 필터 UUID를 읽기 전용으로 회수해 AI·Slack 완료를 확인했습니다. 원본 helper/state/marker를 보존한 채 별도 검토된 후속 경로로 중복 1회만 실행하고 새 영수증에 저장했습니다. **이 Git 제외 helper는 실행 증거이며 다시 실행할 운영 절차가 아닙니다.**
+
+영수증은 Git 제외 `build/verification/controlled-fault/`의 `preparation-v3.json`, `recovered-first-observation.json`, `followup-inspect-1796904116657675100.json`, `slack-first-receipt.json`/`slack-final-receipt.json`입니다. 자기 합성 이벤트/작업의 정제된 결과·전달 근거만 조회했고 다른 이벤트 payload나 전체 설정을 가져오지 않았습니다. 독립 사후 검증은 기존 12건의 상태 건수·컬럼 메타데이터·공개 핀·기존 8컨테이너 보존과 예약 잔액 0을 확인했습니다. 소유 임시 파일 정리도 exit 0, 21:05:37 KST 독립 읽기 전용 점검에서 해당 호스트/컨테이너 경로·프로브 JVM 부재와 앱 healthy·여섯 플래그 보존을 확인했습니다. 근거는 `build/verification/controlled-fault-review/`의 `post-readonly-review.json`, `cleanup-readonly-review.json`, `quality-scope-review.json`입니다. 전체 업무 행/dump 체크섬 무변경이나 제공자 Billing 대조를 검증한 것으로 확대하지 않습니다.
