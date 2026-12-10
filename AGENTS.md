@@ -16,8 +16,8 @@
 - Task 5b·5c의 새 v2 목적지 결속·V7·승인 후 GitHub 이슈 실행은 [실행 기록](docs/development-planning/26-task-5bc-execution.md)을 따릅니다. 기본 실행은 off이며 기존 v1 제안에 실행 권한을 소급하지 않습니다. 이후 운영 V7·bind/issues 적용은 별도 [운영 GitHub](docs/development-planning/27-operational-github.md)를 따르며 명시적으로 승인한 합성 이벤트 1건의 실제 이슈 생성을 확인했습니다. 이후 제안에도 각각 사람의 승인이 필요합니다.
 - 운영 GitHub 연결의 별도 bind/issues 모드·전용 비밀·V7 적용/복구·공개 본문을 보여준 뒤 사람의 승인을 기다리는 절차와 실제 적용 상태는 [운영 GitHub](docs/development-planning/27-operational-github.md)를 따릅니다.
 - 프로젝트 요구사항과 구현·검증 상태를 구분합니다. 문서 안내는 [docs/README.md](docs/README.md)입니다.
-- age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·호스트 밖 파일의 V7 격리 복원·양쪽 예약 등록/초기 실행의 실제 검증과 아직 관찰하지 않은 다음 24시간 주기는 [28 자동 백업](docs/development-planning/28-automatic-backups.md)을 따릅니다. 정책은 POLICY의 운영 DB 자동 백업 절이며 기존/새 백업 모두 자동 삭제하지 않습니다. 해당 영역 변경은 20/27 기록과 보안·설정·스크립트·SQL 규칙을 함께 적용하고 개인 age 키를 Mac에 배치하지 않습니다.
-- Task 6b 운영은 V8·guard-aware 앱·전용 TLS 정리 계정·JAR floor·V8 백업의 PC 수신/두 격리 복원 후 매시간 정리를 등록했습니다. 수동/실제 launchd 최초 실행은 각 후보 0건, 미만료 apply는 SKIPPED/무변경입니다. 2026년 12월 10일 KST 후속 읽기 전용 점검에서 정기 정리 runs=6·마지막 종료 0·SUCCESS/후보 0건을 확인했습니다. 실제 만료 삭제와 다음 새 백업/새 파일 자동 수신은 미관찰입니다. [30 보관 정리](docs/development-planning/30-retention-cleanup.md)의 실제 적용 증거와 기본 off 예시를 구분합니다.
+- 최초 age 암호화 백업 1개·Windows 전용 읽기 SSH 수신·호스트 밖 파일의 V7 격리 복원·양쪽 예약 등록/초기 실행은 [28 자동 백업](docs/development-planning/28-automatic-backups.md)의 당시 기록입니다. 이후 V8 정기 백업·수신·복원의 현재 상태는 30 기록을 따릅니다. 정책은 POLICY의 운영 DB 자동 백업 절이며 기존/새 백업 모두 자동 삭제하지 않습니다. 해당 영역 변경은 20/27 기록과 보안·설정·스크립트·SQL 규칙을 함께 적용하고 개인 age 키를 Mac에 배치하지 않습니다.
+- Task 6b 운영은 V8·guard-aware 앱·전용 TLS 정리 계정·JAR floor·V8 백업의 PC 수신/두 격리 복원 후 매시간 정리를 등록했습니다. 수동/실제 launchd 최초 실행은 각 후보 0건, 미만료 apply는 SKIPPED/무변경입니다. 2026년 12월 10일 KST 교정본의 후속 관찰에서 정기 정리 runs=16·최근 종료 0·SUCCESS/후보 0건을 확인했습니다. 새 정기 백업의 PC 자동 수신과 같은 새 파일의 두 격리 복원을 검증했고 암호문/manifest 4쌍을 보존합니다. 실제 만료 삭제는 미관찰이며 PC 가동 조건·개인키 단일 PC·전체 재해복구 미완료 한계는 유지합니다. [30 보관 정리](docs/development-planning/30-retention-cleanup.md)의 실제 적용 증거와 기본 off 예시를 구분합니다.
 
 ## 작업 전에 읽을 문서
 

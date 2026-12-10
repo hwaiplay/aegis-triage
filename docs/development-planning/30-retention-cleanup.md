@@ -145,3 +145,22 @@ Mac 관찰 시각은 **2026-12-10 00:08:50 KST (`2026-12-09T15:08:50Z`)**, Windo
 | Windows 수신 예약 | enabled/Ready·최근 종료 0·IgnoreNew·10분 상한 유지. 최근 `2026-12-09T16:13Z` 수신 확인은 CURRENT/copied=0·기존 3쌍이며 실제 수신 last_success `2026-12-09T09:20:47Z` 보존. 수동 task 실행/pull 없음 |
 
 이번 재배포는 새 23시간 백업 주기나 만료 내용 삭제의 양성 검증을 추가하지 않습니다. 다음 새 백업이 가능한 기준 시각은 위 17:20:23 KST이며, 이후 정상 예약에서 생성된 새 파일과 Windows의 실제 수신 시각을 구분해 확인해야 합니다. 정리의 48시간 조건은 Mac 백업 신선도만 검사하므로 PC의 연속 수신 보장으로 해석하지 않습니다. 개인 age 키의 단일 PC 보관과 전체 재해복구 미완료 한계도 유지합니다.
+
+## 새 정기 백업·PC 수신·두 격리 복원 — 2026년 12월 10일 KST
+
+위 01:31 KST 재배포 직후의 runs=0·NOT_DUE·기존 3쌍은 당시 기록으로 보존합니다. 이후 원래 예약의 자연 실행에서 새 암호문 생성과 Windows의 실제 수신을 확인하고, 그 파일의 격리 복원만 별도 수동 검증했습니다. 새 백업·pull·정리의 수동 실행이나 예약 변경으로 주기 성공을 만들지 않았습니다.
+
+| 관찰·검증 | 실제 결과 |
+| --- | --- |
+| 교정본 정기 정리 | 18:14 KST 읽기 전용 관찰에서 재등록 후 runs=16·최근 종료 0·SUCCESS/checked_targets=0. 관찰 시점의 최근 상태이며 중간 모든 실행의 성공이나 실제 만료 삭제를 증명하지 않음 |
+| Mac 새 정기 백업 | 17:31:14 KST(`2026-12-10T08:31:14Z`) SUCCESS. 이전 백업 이후 23시간 기준을 지난 정기 실행에서 생성. 백업 agent runs=17·최근 종료 0 |
+| Windows 실제 수신 | 18:13:52 KST(`2026-12-10T09:13:52Z`) SUCCESS/copied=1·last_success 갱신. 최근 task 실행 18:13:19 KST·종료 0. Mac/PC 완성 쌍 4개 일치·기존 3쌍 보존, 암호문별 크기/SHA-256·개인 권한 확인. 특정 scheduler trigger 이벤트 귀속은 미확인 |
+| 새 파일 식별 | `aegis-prod-20261210T083114Z-032bbdf4f3554a3889e27b78c1cb9c5f.sql.age`, 95,463바이트, SHA-256 `60c5bfc01ea11ebc0f4c311aba4bc6da8c7e97888ab75e6966a42588c5c52632` |
+| 새 파일 격리 복원 | 고정 utility `dce53203…`의 restore CLI 1회가 새 MySQL 8.4.11 두 개에 순차 복원. 새 파일의 상태는 18:26:31 KST fresh SUCCESS, 보존 검사까지 포함한 실행 wrapper는 18:26:58 KST 종료 0. 기존 private V8 canonical과 Flyway V1~V8/체크섬/success·17테이블/업무 201컬럼·전체 DDL/한글/FK/CHECK/인덱스 일치, 두 복원의 전체 DDL·행 수·데이터 체크섬 일치 |
+| 보존·격리 | 기존 8개 서비스의 ID/이미지/시작 시각/재시작/상태·복원용 설정/키/canonical·암호문 4쌍 보존. 소유 격리 복원 컨테이너 0·PC 백업 잠금 0. network none·포트/운영 볼륨/운영 비밀 없음·tmpfs 512 MiB·메모리 768 MiB/CPU 1/PID 256 경계 유지 |
+
+정기 생성/수신의 읽기 전용 관찰 증거는 Git 제외 `build/verification/natural-backup-review/after-pc-cycle/observation.json`, 새 파일의 실제 복원 영수증은 `build/verification/natural-backup-restore/restore.json`입니다. 실행 대상은 문서 커밋 `5d952db` 당시의 변경 없는 고정 utility이며 새 제품 코드·스키마·프로필·권한은 추가하지 않았습니다. 개인 age 키는 Windows에 남았고 전체 인증 복호화 성공 뒤에만 제한 메모리의 평문 SQL을 SSH stdin으로 격리 DB에 전달했습니다. 평문 SQL 파일·운영 복원·운영 앱 재시작·새 AI/Slack/GitHub 호출은 없었습니다. 복원 데이터가 현재 실운영 데이터와 같다고 요구하지 않고 같은 백업의 두 복원을 비교했습니다.
+
+별도 검증자가 추가 복원 없이 18:28:07 KST 읽기 전용 사후 감사를 수행해 새 파일의 fresh SUCCESS·V8/17테이블/201컬럼·두 복원 일치 증거·4쌍/개인 입력/기존 8서비스 보존·소유 컨테이너/잠금 0을 재확인했습니다. 독립 판정은 `APPROVE_EXACT_NATURAL_BACKUP_ISOLATED_RESTORE_RESULT`이며 영수증은 Git 제외 `build/verification/natural-backup-restore-review/post-readonly.json`입니다. 업무 데이터 snapshot hash나 비밀 파일 fingerprint는 공개하지 않았습니다.
+
+핵심 기능·허용 운영 연동과 정기 백업/PC 수신/호스트 밖 두 격리 복원까지의 **1차 MVP 검증 범위는 완료**했습니다. 실제 만료 내용 삭제·지속 부하·공개 배포/CD·계정/비밀/호스트 설정을 포함한 전체 재해복구는 미검증입니다. 매 주기 성공·호스트 중단 중의 항상 24시간 RPO·PC의 연속 수신을 보장하지 않으며 개인키 단일 PC 보관과 백업 자동 삭제 금지 기준은 유지합니다.

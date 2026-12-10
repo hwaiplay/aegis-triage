@@ -696,4 +696,4 @@ Task 5는 5a~5c와 실제 제공자 선택을 갖춰야 완료입니다. 정상 
 
 V8의 최소 `TB_TRIAGE_REPLAY_GUARD`는 EVENT/DECISION 도메인 분리 SHA-256·출처 FK·원래 이벤트 숫자 ID·생성 시각만 보존합니다. 살아 있는 사건/결정은 기존 HMAC replay 계약을 먼저 처리합니다. 내용 삭제 후 같은 출처/발생 ID는 본문/시각을 바꿔도 404, 과거 운영자/결정 키를 새 사건/다른 출처에 적용하면 409입니다. 새 발생 ID/결정 키만 새 요청이 될 수 있습니다. SOURCE/TARGET/예산/게이트/guard/Flyway/백업은 삭제하지 않습니다. 보관 예외와 배포/복원/롤백 하한은 POLICY·30 기록을 따릅니다.
 
-현재 운영 DB/앱은 V8·issues입니다. guard-aware 이미지·최소 권한·V8 암호화 백업/PC 수신/두 격리 복원·scan 0건·미만료 단건 SKIPPED/무변경을 확인했습니다. 매시간 예약과 수동/실제 launchd 최초 실행 각 0건을 확인했습니다. 이후 정기 정리의 최근 정상 상태는 [30 후속 관찰](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 내용 삭제와 다음 새 백업 생성/새 파일 자동 수신은 미관찰입니다. 저장소의 기본 off 예시와 운영자의 명시적 활성화를 구분합니다.
+현재 운영 DB/앱은 V8·issues입니다. guard-aware 이미지·최소 권한·V8 암호화 백업/PC 수신/두 격리 복원·scan 0건·미만료 단건 SKIPPED/무변경을 확인했습니다. 매시간 예약과 수동/실제 launchd 최초 실행 각 0건을 확인했습니다. 이후 정기 정리의 정상 상태와 새 정기 백업의 PC 자동 수신·같은 새 파일의 두 격리 복원 검증은 [30 후속 관찰](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 실제 만료 내용 삭제는 미관찰입니다. 저장소의 기본 off 예시와 운영자의 명시적 활성화를 구분합니다.

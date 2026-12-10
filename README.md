@@ -23,12 +23,14 @@
 | 저장소 구현 | Task 2 접수/조회·전송 멱등성·600초 지문 집계, Task 3 근거/출력 검증·AI 호출/비용 예약, Task 4 제안 구성/Slack, Task 5 사람의 결정/승인 후 GitHub 실행, Task 6 보관 점검/제한 정리 |
 | 현재 운영 | V8·`issues`·검증 소스 `3cd88de`의 교정 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
 | 실제 연동 검증 | 사다리 수집기의 합성 오류로 AI/Slack 도착과 중복·재시작 무추가를 확인한 범위는 [25 기록](docs/development-planning/25-operational-ai.md), 새 고정 제안에 사람의 명시적 승인 후 합성 이슈 1건 생성·재전송 무추가는 [27 기록](docs/development-planning/27-operational-github.md) |
-| 보관·백업 후속 관찰 | 교정 배포 전 정기 정리 누적 runs=7·최근 종료 0/SUCCESS·후보 0건. 교정본의 예약 재등록 뒤 정리 runs=0으로 새 주기는 미관찰. Mac 백업 RunAtLoad 종료 0/NOT_DUE·PC 수신 CURRENT/copied=0, 기존 암호문/manifest 3쌍과 같은 V8 파일의 두 격리 복원 증거 보존 |
-| 남은 운영 검증 | 실제 만료 내용 삭제와 23시간 대기 후 새 백업 생성·새 파일 자동 수신은 미관찰. PC 로그인/가동에 따른 수신 지연·개인키 단일 PC 보관·전체 재해복구 미완료 한계 유지 |
+| 보관·백업 후속 관찰 | 교정본 재등록 후 정기 정리 runs=16·최근 종료 0/SUCCESS·후보 0건. 12월 10일 17:31 KST 새 정기 백업 생성, 18:13 KST PC 실제 자동 수신 SUCCESS/copied=1 확인. Mac/PC 암호문·manifest 4쌍을 보존하고 새 파일을 두 격리 MySQL에 복원해 V8 전체 구조·데이터 일치 확인 |
+| 남은 운영 검증 | 실제 만료 내용 삭제·지속 부하·공개 배포/CD·전체 재해복구는 미검증. PC 로그인/가동에 따른 수신 지연과 개인키 단일 PC 보관 한계 유지 |
 
 제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 제안 텍스트 검증과 격리 복원 중단 처리 교정을 운영 앱 및 Mac/PC 고정 도구에 반영했습니다. [Verify #24](https://github.com/hwaiplay/aegis-triage/actions/runs/48347579519) 성공 후 배포했으며, 실제 교체·보존·후속 점검은 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
 
 배포 후 독립 읽기 전용 점검에서 무인증 조회 `401`·운영자 조회 `200`·업무 포트의 관리 경로 `404`, 미처리/진행/UNKNOWN 등 12개 작업 점검 수 모두 0을 확인했습니다. 이번 배포 검증을 위한 새 유료 AI·Slack·GitHub 호출은 하지 않았습니다.
+
+핵심 기능·허용한 운영 연동·정기 백업과 PC 수신·두 격리 복원까지의 **1차 MVP 검증을 마쳤습니다.** 새 백업 생성·자동 수신을 관찰한 뒤, 그 파일의 복원만 별도 수동 검증했습니다. 위 미검증 운영 범위를 포함한 전체 완료를 뜻하지 않습니다.
 
 ## 프로젝트가 해결하는 문제
 
@@ -394,7 +396,7 @@ macOS/Linux에서는 `bash ./gradlew :apps:server:test build`, `bash ./gradlew :
 | Task 4b | Slack 전달과 실패 격리 | 구현, 검증은 [4b 기록](docs/development-planning/16-task-4b-slack.md) |
 | Task 5a | 사람의 승인/반려·감사·WAITING 결정 | 구현·검증 범위는 [5a 기록](docs/development-planning/17-task-5a-decisions.md) |
 | Task 5b~5c | 새 v2 불변 대상·GitHub 이슈 생성·승인 후 실행/복구 | 구현·기본 off. [구현 검증](docs/development-planning/26-task-5bc-execution.md), [운영 V7/issues·승인 후 단일 실행](docs/development-planning/27-operational-github.md) |
-| Task 6a·6b | 보관 점검·V8 재사용 차단·제한 정리 | [운영 V8/전용 TLS/백업 두 복원·매시간 예약](docs/development-planning/30-retention-cleanup.md). 수동/launchd 최초 각 0건·미만료 SKIPPED. 후속 정기 정리 runs=6·마지막 종료 0·후보 0건 확인, 실제 만료 내용 삭제/다음 새 백업은 미관찰 |
+| Task 6a·6b | 보관 점검·V8 재사용 차단·제한 정리 | [운영 V8/전용 TLS/매시간 예약·새 정기 백업 복원](docs/development-planning/30-retention-cleanup.md). 수동/launchd 최초 각 0건·미만료 SKIPPED. 교정본 정기 정리 runs=16·최근 종료 0·후보 0건, 새 백업의 PC 자동 수신과 두 격리 복원 확인. 실제 만료 내용 삭제는 미관찰 |
 
 후속 분석은 `RECEIVED → ANALYZED → PENDING_APPROVAL → APPROVED / REJECTED`, 분석 실패는 `FALLBACK_COMPLETED`로 확정하도록 설계했습니다. `APPROVED`는 사람의 승인 결정이며 외부 액션 성공을 뜻하지 않습니다. 접수는 `RECEIVED → DUPLICATED`, 분석은 `RECEIVED → ANALYZED / FALLBACK_COMPLETED`, 별도 4a 인계는 `ANALYZED → PENDING_APPROVAL`까지 처리합니다. 5a가 `PENDING_APPROVAL → APPROVED / REJECTED`와 결정 감사를 원자 저장합니다. 새 v2의 후속 실행은 별도 기본 off 워커가 담당하며 현재 운영에서는 `issues` 모드로 명시적으로 활성화했습니다. 제안 구성과 사람의 승인·후속 실행은 구분합니다. 상태·액션·실패 계약은 [SPEC](SPEC.md)과 [POLICY](POLICY.md)가 기준입니다.
 
