@@ -16,19 +16,20 @@
 
 ## 현재 구현과 운영
 
-기준일: 2026년 12월 10일 KST. 이 절은 현재 상태의 요약이며, 운영 적용·백업·복원과 후속 관찰의 실행 증거는 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 기준으로 합니다. 개별 Task 문서의 당시 off·테스트 수·스키마 버전은 역사 기록입니다.
+기준일: 2026년 12월 11일 KST. 이 절은 현재 상태의 요약이며, 운영 적용·백업·복원과 후속 관찰의 실행 증거는 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 기준으로 합니다. 개별 Task 문서의 당시 off·테스트 수·스키마 버전은 역사 기록입니다.
 
 | 구분 | 확인한 상태와 범위 |
 | --- | --- |
 | 저장소 구현 | Task 2 접수/조회·전송 멱등성·600초 지문 집계, Task 3 근거/출력 검증·AI 호출/비용 예약, Task 4 제안 구성/Slack, Task 5 사람의 결정/승인 후 GitHub 실행, Task 6 보관 점검/제한 정리 |
-| 현재 운영 | V8·`issues`·검증 소스 `3cd88de`의 교정 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
+| 현재 운영 | V8·`issues`·검증 소스 `7f73658`의 한국어 생성 앱. 제한 AI·제안 구성·Slack·승인 결정·승인 후 실행 활성화, 무료 폴백 전용 모드 비활성. Mac mini loopback 18080·전용 MySQL/TLS·비공개 Tailnet 수집이며 공개 수신 경로는 비활성 |
 | 실제 연동 검증 | 사다리 수집기의 합성 오류로 AI/Slack 도착과 중복·재시작 무추가를 확인한 범위는 [25 기록](docs/development-planning/25-operational-ai.md), 새 고정 제안에 사람의 명시적 승인 후 합성 이슈 1건 생성·재전송 무추가는 [27 기록](docs/development-planning/27-operational-github.md). 배포 WAR의 처리기·필터·수집기를 거친 [통제 예외 1사례](docs/development-planning/31-operations-runbook.md#6-통제-예외의-실제-ai슬랙-검증)는 진단 근거·Slack 도착·중복 억제를 확인했으며 자연 장애 품질 평가와 구분 |
-| 보관·백업 후속 관찰 | 교정본 재등록 후 정기 정리 runs=16·최근 종료 0/SUCCESS·후보 0건. 12월 10일 17:31 KST 새 정기 백업 생성, 18:13 KST PC 실제 자동 수신 SUCCESS/copied=1 확인. Mac/PC 암호문·manifest 4쌍을 보존하고 새 파일을 두 격리 MySQL에 복원해 V8 전체 구조·데이터 일치 확인 |
+| 한국어 생성 실검증 | 12월 11일 새 합성 대표 1건에서 설명 5필드의 한국어와 기술 식별자 보존·실제 Slack 1개를 확인. 생성 1회·형식 보정 0회·앱 정산액 USD 0.00027880. 이번에는 중복/재시작 검증·승인 API·GitHub 실행을 하지 않음. [실제 결과와 한계](docs/development-planning/31-operations-runbook.md#7-한국어-생성과-실제-slack--2026년-12월-11일) |
+| 12월 10일 보관·백업 관찰 | 교정본 재등록 후 정기 정리 runs=16·최근 종료 0/SUCCESS·후보 0건. 12월 10일 17:31 KST 새 정기 백업 생성, 18:13 KST PC 실제 자동 수신 SUCCESS/copied=1 확인. 당시 Mac/PC 암호문·manifest 4쌍을 보존하고 새 파일을 두 격리 MySQL에 복원해 V8 전체 구조·데이터 일치 확인 |
 | 남은 운영 검증 | 실제 만료 내용 삭제·지속 부하·공개 배포/CD·전체 재해복구는 미검증이며 [자연 장애 진단 품질](docs/development-planning/31-operations-runbook.md#5-분석알림-품질-기준선과-다음-평가)은 미평가. PC 로그인/가동에 따른 수신 지연과 개인키 단일 PC 보관 한계 유지. [개인키 추가 보관·유실 복구 준비](docs/development-planning/28-automatic-backups.md#개인키-추가-보관과-유실-복구-준비--미실행)는 문서만 작성했으며 실제 추가 보관은 미실행 |
 
-제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 제안 텍스트 검증과 격리 복원 중단 처리 교정을 운영 앱 및 Mac/PC 고정 도구에 반영했습니다. [Verify #24](https://github.com/hwaiplay/aegis-triage/actions/runs/48347579519) 성공 후 배포했으며, 실제 교체·보존·후속 점검은 [30 운영 기록](docs/development-planning/30-retention-cleanup.md)을 따릅니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
+제품의 AI·Slack·승인/실행은 기본 off이며 위 운영 활성화와 다릅니다. `local`은 DB 없이 실행하고 `prod`는 DB TLS를 요구합니다. 한국어 생성 소스의 [Verify #31](https://github.com/hwaiplay/aegis-triage/actions/runs/48755596125)은 기본 164개·MySQL 136개와 build를 통과했습니다. 실제 앱 교체·V8/기존 데이터·정리 핀/복구 하한·예약 보존은 [30 운영 기록](docs/development-planning/30-retention-cleanup.md#한국어-생성-앱-배포--2026년-12월-11일)을 따릅니다. 과거 무료 폴백 운영은 [23 기록](docs/development-planning/23-operational-slack.md), 배포 설정/복구 계약은 [24 기록](docs/development-planning/24-deployment-sync.md)을 따릅니다. 새 후속 액션에도 각각 사람의 승인이 필요합니다.
 
-배포 후 독립 읽기 전용 점검에서 무인증 조회 `401`·운영자 조회 `200`·업무 포트의 관리 경로 `404`, 미처리/진행/UNKNOWN 등 12개 작업 점검 수 모두 0을 확인했습니다. 이번 배포 검증을 위한 새 유료 AI·Slack·GitHub 호출은 하지 않았습니다.
+12월 10일 교정본 배포 후 독립 읽기 전용 점검에서 무인증 조회 `401`·운영자 조회 `200`·업무 포트의 관리 경로 `404`, 미처리/진행/UNKNOWN 등 12개 작업 점검 수 모두 0을 확인했습니다. 당시 배포 검증을 위한 새 유료 AI·Slack·GitHub 호출은 하지 않았습니다.
 
 핵심 기능·허용한 운영 연동·정기 백업과 PC 수신·두 격리 복원까지의 **1차 MVP 검증을 마쳤습니다.** 새 백업 생성·자동 수신을 관찰한 뒤, 그 파일의 복원만 별도 수동 검증했습니다. 위 미검증 운영 범위를 포함한 전체 완료를 뜻하지 않습니다.
 
@@ -159,7 +160,7 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 
 Task 3b 자체는 **순수 판정 로직**이고, Task 3c가 실제 호출·영속 시도/예산 예약·`ANALYZED` 또는 `FALLBACK_COMPLETED` 저장에 연결합니다. 구조와 참조 검증이 실제 모델의 원인 추정 정확도를 증명하지도 않습니다.
 
-신규 AI 설명은 `triage-v2-ko` 고정 지시로 한국어 생성을 요청하며 기술 식별자와 출력 계약은 유지합니다. 과거 영어 분석·고정 Slack 본문은 보존합니다. 이번 변경의 테스트·운영 배포·실제 한국어 AI/Slack 검증은 아직 대기이며 [한국어 생성 기록](docs/development-planning/14-task-3c-analysis.md#한국어-생성-지시--2026년-12월-11일)에서 실행 결과와 구분합니다.
+신규 AI 설명은 `triage-v2-ko` 고정 지시로 한국어 생성을 요청하며 기술 식별자와 출력 계약은 유지합니다. 과거 영어 분석·고정 Slack 본문은 보존합니다. 기본/MySQL 회귀·운영 배포와 합성 1건의 실제 한국어 AI/Slack을 확인했으며, [한국어 생성 기록](docs/development-planning/14-task-3c-analysis.md#한국어-생성-지시--2026년-12월-11일)에서 일반 진단 품질과 구분합니다.
 
 근거: [출력 검증](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisOutput.java) · [보정·폴백 판정](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisDecision.java) · [v1 스키마](apps/server/src/main/resources/triage/analysis-output-v1.schema.json) · [Task 3b 기록](docs/development-planning/13-task-3b-output.md)
 

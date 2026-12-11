@@ -1,12 +1,12 @@
 # 운영 점검·장애 대응과 서버 복구 준비
 
-2026년 12월 10일 기준 운영자의 진입점입니다. 현재 운영은 **V8·issues**이며 AI·Slack·승인 대기 구성·승인 결정·승인 후 실행이 활성화되어 있고 무료 폴백 전용 모드는 비활성입니다. 제품 기본 off와 구분합니다. 실제 이미지/JAR·권한·백업/복원·관찰 증거는 [30 운영 기록](30-retention-cleanup.md), 상태/API 계약은 [SPEC](../../SPEC.md), 안전 기준은 [POLICY](../../POLICY.md)를 따릅니다.
+2026년 12월 11일 기준 운영자의 진입점입니다. 현재 운영은 **V8·issues**이며 AI·Slack·승인 대기 구성·승인 결정·승인 후 실행이 활성화되어 있고 무료 폴백 전용 모드는 비활성입니다. 제품 기본 off와 구분합니다. 실제 이미지/JAR·권한·백업/복원·관찰 증거는 [30 운영 기록](30-retention-cleanup.md), 상태/API 계약은 [SPEC](../../SPEC.md), 안전 기준은 [POLICY](../../POLICY.md)를 따릅니다.
 
 확인 대상은 Mac mini `~/aegis-triage`의 `aegis-triage-app` 프로젝트/app 서비스와 전용 `aegis-triage-mysql-prod`입니다. 업무 포트는 `127.0.0.1:18080`, 비공개 Tailnet 수집 경로는 [22 기록](22-sadari-live-intake.md)을 따릅니다. 다른 프로젝트의 서비스·DB를 복구 대상으로 삼지 않습니다.
 
 핵심 기능·허용 연동·정기 백업/PC 수신·두 격리 복원까지 1차 MVP를 검증했습니다. 실제 만료 내용 삭제·지속 부하·공개 배포/CD·전체 서버 재해복구는 미검증이며 **RPO/RTO 목표를 확정하거나 준수 여부를 검증하지 않았습니다.** age 개인키는 Windows PC 한 곳에만 있고 추가 보관 위치는 선택 대기입니다.
 
-다음은 별도 검증 담당의 읽기 전용 관찰 시점 결과이며 실시간 상태판이 아닙니다.
+다음은 12월 10일 별도 검증 담당의 읽기 전용 관찰 시점 결과이며 실시간 상태판이 아닙니다. 이후 한국어 앱 배포와 새 합성 사례는 [7절](#7-한국어-생성과-실제-slack--2026년-12월-11일)을 따릅니다.
 
 | 관찰 시각(KST) | 확인 결과 |
 | --- | --- |
@@ -121,3 +121,23 @@ Git 제외 `build/verification/`의 과거 helper·닫힌 단계·완료 marker�
 대표 호출 뒤 검증 helper가 기존 `state.json`에 덮어쓸 수 없는 저장 함수를 사용해 로컬 기록에서 `FileExistsError`/exit 1이 발생했습니다. 이를 전송 실패로 보고 재호출하지 않고, 사전 생성한 attempted marker와 실제 필터 UUID를 읽기 전용으로 회수해 AI·Slack 완료를 확인했습니다. 원본 helper/state/marker를 보존한 채 별도 검토된 후속 경로로 중복 1회만 실행하고 새 영수증에 저장했습니다. **이 Git 제외 helper는 실행 증거이며 다시 실행할 운영 절차가 아닙니다.**
 
 영수증은 Git 제외 `build/verification/controlled-fault/`의 `preparation-v3.json`, `recovered-first-observation.json`, `followup-inspect-1796904116657675100.json`, `slack-first-receipt.json`/`slack-final-receipt.json`입니다. 자기 합성 이벤트/작업의 정제된 결과·전달 근거만 조회했고 다른 이벤트 payload나 전체 설정을 가져오지 않았습니다. 독립 사후 검증은 기존 12건의 상태 건수·컬럼 메타데이터·공개 핀·기존 8컨테이너 보존과 예약 잔액 0을 확인했습니다. 소유 임시 파일 정리도 exit 0, 21:05:37 KST 독립 읽기 전용 점검에서 해당 호스트/컨테이너 경로·프로브 JVM 부재와 앱 healthy·여섯 플래그 보존을 확인했습니다. 근거는 `build/verification/controlled-fault-review/`의 `post-readonly-review.json`, `cleanup-readonly-review.json`, `quality-scope-review.json`입니다. 전체 업무 행/dump 체크섬 무변경이나 제공자 Billing 대조를 검증한 것으로 확대하지 않습니다.
+
+## 7. 한국어 생성과 실제 Slack — 2026년 12월 11일
+
+소스 `7f73658`의 [한국어 앱 배포](30-retention-cleanup.md#한국어-생성-앱-배포--2026년-12월-11일) 후 새 합성 대표 **1건만** 전송했습니다. 별도 Java 17 JVM에서 같은 배포 WAR의 처리기·필터·수집기를 거친 통제 예외이며, 실제 0 나눗셈의 `ArithmeticException`을 `IllegalStateException`으로 감쌌습니다. Servlet proxy를 사용한 합성 사례로 실제 사용자 요청·HTTP/Servlet 컨테이너 장애·자연 장애 평가가 아닙니다. 6절의 12월 10일 영어 결과·중복 검증은 당시 기록으로 보존합니다.
+
+| 확인 항목 | 실제 결과 |
+| --- | --- |
+| 대표/그룹 | 이벤트 15·`PENDING_APPROVAL` 버전 2·분석 8 버전 1·고정 액션 4 버전 0. 그룹 8·대표 15·발생 횟수 1·그룹 버전 3 |
+| 생성 버전·비용 | OpenAI `gpt-6-luna`·반환 모델 동일, `triage-v2-ko`/schema `1`/`contract-v1`. 생성 1회·형식 보정 0회·CONFIRMED, 입력 1,353/출력 287토큰. 예약 USD 0.00092160·앱 정산액 USD 0.00027880 |
+| 한국어·식별자 | summary·rootCause·recommendations·액션 title/description 5필드를 직접 읽어 한국어 확인. `ControlledFaultProbe`·`ArithmeticException`·`IllegalStateException`·`divide`/`fail`, `CREATE_ISSUE`·논리 targetRef와 근거 인덱스 유지 |
+| 실제 Slack | [이벤트 15 메시지](https://sadari-zhk1100.slack.com/archives/C0BKUEFJ2DD/p1796982979492819)를 연결 도구로 확인. 알림 8·SENT·시도 1, 관찰한 새 메시지 1개·발생 횟수 1. 한국어 요약/원인·불확실성·기술 식별자 표시 확인 |
+| 후속 권한 | 이번 승인 API·GitHub 실행 0. 새 제안은 승인 대기이며 기존 결정 1개·외부 실행 1개 유지. Slack 열람은 승인이 아님 |
+
+실제 전달 근거에는 예외 타입 2개와 `divide`/`fail`/호출 프레임 3개가 있고 원인 메시지는 둘 다 빈 문자열입니다. 모델의 0 나눗셈 가설은 주입한 정답과 부합하지만 **분모가 0이라는 값은 전달 근거에서 직접 확인되지 않습니다.** 참조 인덱스 0·1과 프레임 0~2의 유효성, 예외/래핑 관계와 호출 위치를 대조했고, 모델이 호출 맥락·영향 범위를 확정할 수 없다고 명시한 점을 확인했습니다. 근거 참조가 유효하다는 사실을 모든 서술의 사실성 증명으로 확대하지 않습니다. `MEDIUM`·confidence `0.76`은 모델 출력이며 자연 장애 정확도·precision·confidence 교정은 계속 N/A입니다.
+
+최종 실행 담당 읽기 전용 확인에서 이벤트 15개·분석/알림 각 8개·결정/외부 실행 각 1개, 자동 작업/UNKNOWN/게이트 12항목 모두 0이었습니다. UTC 일 원장은 예약 횟수 1·확인 지출 USD 0.00027880, 월은 횟수 4·USD 0.00093470이며 잔여 예약은 모두 0입니다. 일/월 값을 합산하지 않으며 제공자 Billing은 대조하지 않았습니다. 이번에는 중복·재전송·앱 재시작 검증을 수행하지 않았습니다.
+
+소유한 호스트/컨테이너의 임시 프로브 클래스는 제거했고 비공개 실행 영수증·로그·attempted marker는 보존했습니다. 정리 중 제공자 호출은 0이며 원격 증거는 다시 실행할 운영 절차가 아닙니다. 실행 증거는 Git 제외 `build/verification/korean-deployment/`의 `canary-send.json`, `canary-inspect-1796982985340938600.json`, `canary-cleanup.json`, `canary-final-readonly.json`, 채널 직접 관찰은 `build/verification/korean-root/slack-observation.json`입니다.
+
+최종 독립 판정은 `APPROVE_SINGLE_KOREAN_CONTROLLED_CANARY_RESULT`입니다. 별도 읽기 전용 SSH(exit 0)와 Slack 직접 조회로 자기 사건·한국어 5필드·전달 참조·비용/버전·동일 메시지 1개를 확인했습니다. 정리의 임시 클래스 부재는 실행 담당의 최종 영수증을 검토한 근거이며 별도 직접 재조회와 구분합니다. 단일 합성 사례에 한정한 판정은 `build/verification/korean-review/FINAL_KOREAN_CANARY_REVIEW.json`에 보관합니다.

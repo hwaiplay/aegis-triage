@@ -48,7 +48,9 @@ Task 3a의 정제 컨텍스트와 Task 3b의 검증·폴백 판정을 실제 분
 
 추가/보완한 회귀는 최초·보정의 count/generate 지시 일치와 역할 분리, 한국어/기술 식별자·마스킹, 과거 영어 분석·고정 Slack 본문 보존, 신규 DB snapshot/provenance 버전 일치, 이전 v1 복구의 무호출/비용 예약 보존입니다. 언어 감지기·번역 후처리·언어 실패 재호출·의존성·출력 스키마·공개 API·모델/비용 설정은 추가하거나 변경하지 않았습니다.
 
-**현재는 구현 인계 단계이며 테스트 실행·독립 검증·운영 배포·실제 한국어 AI/Slack 검증은 대기입니다.** 대역이 반환한 한국어 예시만으로 실모델의 한국어 생성이나 일반 진단 품질을 검증했다고 판단하지 않습니다. 이 변경은 사람의 승인 API 호출이나 GitHub 이슈 생성 허가를 포함하지 않습니다. 구현 동결 해시와 자체 정적 검사 기록은 Git 제외 `build/verification/korean-implementation/`에 남깁니다.
+소스 `7f73658d04c2032c72f005c7436395cef11e400c`의 독립 로컬 `:apps:server:test build :apps:server:integrationTestClasses --offline --no-daemon --rerun-tasks --console=plain`은 종료 0·기본 164개(22 suite), 실패/오류/건너뜀 0입니다. [Verify #31](https://github.com/hwaiplay/aegis-triage/actions/runs/48755596125)도 같은 SHA로 기본 164개·MySQL 136개·build·마이그레이션을 통과했습니다. 신규 snapshot/provenance와 과거 v1 복구 회귀의 실행을 확인했습니다. 최초 로컬 실행에서는 새 영어 호환 테스트가 JSON 노드 표현 동등성을 잘못 요구해 1건 실패했습니다. 제품 코드를 바꾸지 않고 정확한 문장·기술 필드·수치와 원본 바이트 보존을 단언하도록 교정한 뒤 전체를 재검증했습니다. 원래 실패는 `build/verification/korean-review/failed-run-01/`에 보존합니다.
+
+같은 앱 JAR의 [운영 배포](30-retention-cleanup.md#한국어-생성-앱-배포--2026년-12월-11일)와 [새 합성 대표 1건의 실제 한국어 AI/Slack](31-operations-runbook.md#7-한국어-생성과-실제-slack--2026년-12월-11일)을 확인했습니다. 언어 필드 5개와 기술 식별자는 직접 대조했지만 일반 진단 정확도나 confidence 교정을 검증한 것은 아닙니다. 이번 승인 API·GitHub 실행·중복/재시작 실검증은 0입니다. 구현 동결/자체 검사는 Git 제외 `build/verification/korean-implementation/`, 독립 소스·CI 증거는 `build/verification/korean-review/FINAL_SOURCE_CI_REVIEW.json`에 보관합니다.
 
 ## 영속 예약과 결과 확정
 

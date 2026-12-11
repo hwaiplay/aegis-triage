@@ -164,3 +164,20 @@ Mac 관찰 시각은 **2026-12-10 00:08:50 KST (`2026-12-09T15:08:50Z`)**, Windo
 별도 검증자가 추가 복원 없이 18:28:07 KST 읽기 전용 사후 감사를 수행해 새 파일의 fresh SUCCESS·V8/17테이블/201컬럼·두 복원 일치 증거·4쌍/개인 입력/기존 8서비스 보존·소유 컨테이너/잠금 0을 재확인했습니다. 독립 판정은 `APPROVE_EXACT_NATURAL_BACKUP_ISOLATED_RESTORE_RESULT`이며 영수증은 Git 제외 `build/verification/natural-backup-restore-review/post-readonly.json`입니다. 업무 데이터 snapshot hash나 비밀 파일 fingerprint는 공개하지 않았습니다.
 
 핵심 기능·허용 운영 연동과 정기 백업/PC 수신/호스트 밖 두 격리 복원까지의 **1차 MVP 검증 범위는 완료**했습니다. 실제 만료 내용 삭제·지속 부하·공개 배포/CD·계정/비밀/호스트 설정을 포함한 전체 재해복구는 미검증입니다. 매 주기 성공·호스트 중단 중의 항상 24시간 RPO·PC의 연속 수신을 보장하지 않으며 개인키 단일 PC 보관과 백업 자동 삭제 금지 기준은 유지합니다.
+
+## 한국어 생성 앱 배포 — 2026년 12월 11일
+
+소스 `7f73658d04c2032c72f005c7436395cef11e400c`의 `triage-v2-ko` 앱을 기존 V8·`issues`에 적용했습니다. 독립 로컬 기본 164개·build·통합 테스트 컴파일과 [Verify #31](https://github.com/hwaiplay/aegis-triage/actions/runs/48755596125)의 기본 164개·MySQL 136개·build·마이그레이션이 모두 통과했습니다. 한국어 지시·영어 호환·이전 snapshot 복구의 구현/검증은 [14 기록](14-task-3c-analysis.md#한국어-생성-지시--2026년-12월-11일)을 따릅니다.
+
+| 적용·보존 | 실제 결과 |
+| --- | --- |
+| 불변 이미지/JAR | ARM64 이미지 `sha256:80540f0fefc00eafdfd85b6e4bc3b3351c4ffd21cb20551b186ae34977a8336a`, 앱 JAR `3c5f2050a620f18fb2e52f45b908f3f86a3946d62120772eb1dbd30350aa2295`. 이미지 안 앱/관리/JDBC JAR를 직접 대조했고 관리/JDBC는 이전 값 보존 |
+| 앱과 DB | 기존 명시적 `issues` 진입점으로 앱만 교체해 healthy 확인. 여섯 플래그·다른 서비스 7개·V8/Flyway 포함 17테이블/업무 201컬럼·배포 전후 DDL/행 수/데이터 체크섬 보존, guard 누락/매핑 불일치 0 |
+| 복구 하한·정리 핀 | 기존 guard-aware floor 2개를 보존하고 새 앱 해시를 추가해 3개. 정리 설정은 `image_id`·`app_jar_sha256` 두 키만 갱신하고 원본 보존 |
+| 기존 예약 | idle 상태에서 잠시 해제한 Mac 정리/백업의 원본 plist 2개 복원. 재등록 직후 정리 runs=0·아직 종료 코드 없음, 백업 runs=1·종료 0/NOT_DUE. 수동 kickstart·강제 백업·새 백업 생성·내용 삭제 없음 |
+
+최초 준비는 호스트 기본 Compose의 원시 해시가 저장소와 달라 변경 전에 안전 중단했습니다. 저장소에 추가된 실행 기본 off 한 줄이 과거 호스트 기본본에는 없었고, `issues` override의 실행 true는 유지되었습니다. 읽기 전용 대조로 확인한 정확한 과거 기본본을 별도 해시로 고정한 뒤 재개했으며, 호스트 Compose를 덮어쓰거나 비교 조건을 제거하지 않았습니다. 앱·정리 설정·floor 원본도 보존했습니다.
+
+독립 읽기 전용 배포 점검은 `APPROVE_APP_ROLLOUT_RESULT`로 위 이미지/JAR·DB/다른 서비스·floor/정리 핀·예약 복원·잠금 부재를 확인했습니다. 근거는 Git 제외 `build/verification/korean-review/POST_ROLLOUT_READONLY_REVIEW.json`이며 실행 영수증은 `build/verification/korean-deployment/`의 `deploy.json`, `resume.json`입니다. 이 배포 점검 자체의 제공자 호출은 0입니다. 이후 별도로 허용한 [한국어 실제 AI/Slack 1사례](31-operations-runbook.md#7-한국어-생성과-실제-slack--2026년-12월-11일)는 신규 대표 1건이며 승인 API·GitHub 실행은 하지 않았습니다.
+
+기존 백업/개인키·48시간 신선도 조건·만료 삭제 미관찰·전체 DR 미검증 한계는 유지합니다. 이번 예약 재등록과 NOT_DUE를 새 정기 백업·PC 수신·두 격리 복원의 성공으로 보고하지 않습니다.
