@@ -159,6 +159,8 @@ Task 3b는 3a의 실제 전달 컨텍스트와 JSON 응답을 받아 검증한 �
 
 Task 3b 자체는 **순수 판정 로직**이고, Task 3c가 실제 호출·영속 시도/예산 예약·`ANALYZED` 또는 `FALLBACK_COMPLETED` 저장에 연결합니다. 구조와 참조 검증이 실제 모델의 원인 추정 정확도를 증명하지도 않습니다.
 
+신규 AI 설명은 `triage-v2-ko` 고정 지시로 한국어 생성을 요청하며 기술 식별자와 출력 계약은 유지합니다. 과거 영어 분석·고정 Slack 본문은 보존합니다. 이번 변경의 테스트·운영 배포·실제 한국어 AI/Slack 검증은 아직 대기이며 [한국어 생성 기록](docs/development-planning/14-task-3c-analysis.md#한국어-생성-지시--2026년-12월-11일)에서 실행 결과와 구분합니다.
+
 근거: [출력 검증](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisOutput.java) · [보정·폴백 판정](apps/server/src/main/java/io/aegistriage/triage/web/TriageAnalysisDecision.java) · [v1 스키마](apps/server/src/main/resources/triage/analysis-output-v1.schema.json) · [Task 3b 기록](docs/development-planning/13-task-3b-output.md)
 
 ### 6. AI 호출 전에 비용과 실행 권한을 DB에 예약

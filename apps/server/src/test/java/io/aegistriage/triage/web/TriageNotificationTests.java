@@ -91,7 +91,8 @@ class TriageNotificationTests {
     @Test
     void normalMessageIncludesOnlyBoundedSafeSummaryAndIdentifiersInPlainText() {
 
-        Claim claim = claim(false, "요약 <@U123> @channel https://untrusted.example/path user@example.com "
+        Claim claim = claim(false, "연결 장애 SQLTransientConnectionException <@U123> @channel "
+                + "https://untrusted.example/path user@example.com "
                 + WEBHOOK, "가설 " + "한😀".repeat(800));
         String payload = renderer.render(claim);
         assertThat(payload.getBytes(StandardCharsets.UTF_8).length).isLessThanOrEqualTo(16384);
@@ -100,7 +101,8 @@ class TriageNotificationTests {
         var parsed = json.readTree(payload);
         var block = parsed.path("blocks").get(0).path("text");
         assertThat(block.path("type").stringValue()).isEqualTo("plain_text");
-        assertThat(block.path("text").stringValue()).contains("HIGH", "0.75", "원인 추정", "발생 횟수: 총 7",
+        assertThat(block.path("text").stringValue()).contains("연결 장애 SQLTransientConnectionException",
+                "HIGH", "0.75", "원인 추정", "가설", "발생 횟수: 총 7",
                 "고정 액션: 300 / 버전 0", "GET /api/v1/triage/events/1");
         assertThat(block.path("text").stringValue().codePointCount(0,
                 block.path("text").stringValue().length())).isLessThanOrEqualTo(3000);
@@ -267,16 +269,18 @@ class TriageNotificationTests {
     }
 
     @Test
-    void legacyFrozenApprovalWaitingWordingIsNeverRewrittenDuringReplay() {
+    void legacyFrozenEnglishBodyAndApprovalWaitingWordingAreNeverRewrittenDuringReplay() {
 
         String legacy = TriageNotificationRenderer.payload("[aegis-triage] 이벤트 1 알림",
                 "[aegis-triage] 분석 완료 / 승인 대기\n현재 상태: PENDING_APPROVAL\n"
+                    + "장애 요약: Database connection refused\n원인 추정: Connection pool exhausted\n"
                     + "발생 횟수: 총 7회 (전송 준비 시점)");
         String hash = TriageNotificationPersistence.hash(legacy);
         Claim changed = withState(claim(false, "정상", "가설"), "APPROVED", 9);
         Claim replay = new Claim(1, 1, "retry-execution", 5, NOW.plusSeconds(60), 1,
                 changed.message(), legacy, hash);
         assertThat(renderer.render(replay)).isEqualTo(legacy);
+        assertThat(renderer.render(replay)).contains("Database connection refused", "Connection pool exhausted");
         assertThat(TriageNotificationPersistence.hash(renderer.render(replay))).isEqualTo(hash);
     }
 

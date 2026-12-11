@@ -151,6 +151,8 @@ Task 3a의 [핵심 근거 보존 설계 메모](SPEC.md#task-3a-설계-보완-�
 
 ### 구조와 의미를 함께 검증
 
+새 AI 분석의 `summary`·`rootCause`·선택 `recommendations`·`suggestedAction.parameters.title/description`은 한국어로 생성하도록 고정 지시합니다. JSON 키·enum·`targetRef`·근거 인덱스·예외명·코드 식별자는 원래 값을 유지합니다. 이는 생성 언어 정책이며 별도 언어 감지·언어 실패 재호출 조건을 추가하지 않습니다. 기존 영어 분석·고정 제안·Slack 본문은 번역하거나 재발송하지 않습니다. 구현/검증 상태는 [Task 3c 한국어 생성 기록](docs/development-planning/14-task-3c-analysis.md#한국어-생성-지시--2026년-12월-11일)을 따릅니다.
+
 LLM 출력은 버전 있는 지정 JSON 스키마의 검증을 통과해야 합니다. 제공자의 구조화 출력 기능을 사용하더라도 서버에서 다시 검증합니다. Markdown 코드 블록이나 추가 설명에서 JSON처럼 보이는 일부를 임의 추출해 성공 처리하지 않습니다.
 
 | 필드 | 필수 검증 기준 |

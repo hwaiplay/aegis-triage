@@ -142,7 +142,7 @@ public class TriageAnalysisPersistence {
             job.claimExpiresAt = now.plus(settings.claimLease());
             if (!recovering) {
                 ObjectNode snapshot = json.valueToTree(settings);
-                snapshot.put("promptVersion", "triage-v1").put("schemaVersion", "1")
+                snapshot.put("promptVersion", "triage-v2-ko").put("schemaVersion", "1")
                         .put("evaluationVersion", "contract-v1");
                 job.snapshot = json.writeValueAsString(snapshot);
             }

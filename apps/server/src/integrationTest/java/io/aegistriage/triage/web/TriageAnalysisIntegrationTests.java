@@ -54,6 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -207,6 +208,13 @@ class TriageAnalysisIntegrationTests {
         assertThat(view.action()).isNull();
         assertThat(view.notification()).isNull();
         assertThat(view.analysis().provenance().path("model").stringValue()).isEqualTo("gpt-6-luna");
+        assertThat(view.analysis().provenance().path("promptVersion").stringValue())
+                .isEqualTo(OpenAiResponses.promptVersion());
+        JsonNode snapshot = json.readTree(jdbc.queryForObject(
+                "SELECT CONFIG_SNAPSHOT_CN FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?", String.class, event));
+        assertThat(snapshot.path("promptVersion").stringValue()).isEqualTo(OpenAiResponses.promptVersion());
+        assertThat(snapshot.path("schemaVersion").stringValue()).isEqualTo("1");
+        assertThat(snapshot.path("evaluationVersion").stringValue()).isEqualTo("contract-v1");
         assertThat(json.writeValueAsString(view)).doesNotContain("_triageEvidence", "CONFIG_SNAPSHOT_CN",
                 "CONTEXT_CN", "synthetic-provider-secret");
         assertThat(events.list(null, 100, null).items()).anySatisfy(item -> {
@@ -303,15 +311,27 @@ class TriageAnalysisIntegrationTests {
     }
 
     @Test
-    void fallbackOnlyRecoveryPreservesAnEarlierUnknownReservationInsteadOfRefundingOrCallingAgain() {
+    void fallbackOnlyRecoveryPreservesLegacySnapshotAndUnknownReservationWithoutCallingAgain() {
 
         long event = receive("fallback-recovery", "connection unavailable").eventId();
         Work claimed = persistence.claim(settings.snapshot());
         persistence.reserve(claimed, settings.snapshot(), 1);
+        ObjectNode legacySnapshot = (ObjectNode) json.readTree(jdbc.queryForObject(
+                "SELECT CONFIG_SNAPSHOT_CN FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?", String.class, event));
+        legacySnapshot.put("promptVersion", "triage-v1");
+        admin.update("UPDATE CT_TRIAGE_ANALYSIS_JOB SET CONFIG_SNAPSHOT_CN=? WHERE TRIAGE_EVENT_SN=?",
+                json.writeValueAsString(legacySnapshot), event);
+        String originalSnapshot = jdbc.queryForObject(
+                "SELECT CONFIG_SNAPSHOT_CN FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?", String.class, event);
         now = now.plus(settings.snapshot().claimLease()).plusSeconds(1);
         settings = settings(Map.of("enabled", "false", "fallback-only", "true"));
         assertThat(worker(provider).runOne()).isTrue();
         assertThat(events.find(event).analysis().fallbackReasonCode()).isEqualTo("LLM_RESULT_UNKNOWN");
+        assertThat(events.find(event).analysis().provenance().path("promptVersion").stringValue())
+                .isEqualTo("triage-v1");
+        assertThat(jdbc.queryForObject(
+                "SELECT CONFIG_SNAPSHOT_CN FROM CT_TRIAGE_ANALYSIS_JOB WHERE TRIAGE_EVENT_SN=?", String.class, event))
+                .isEqualTo(originalSnapshot);
         assertThat(jdbc.queryForObject("SELECT STATUS_CD FROM CT_TRIAGE_ANALYSIS_ATTEMPT", String.class))
                 .isEqualTo("UNKNOWN");
         assertThat(jdbc.queryForObject("SELECT RESERVED_AMT FROM TB_TRIAGE_AI_BUDGET WHERE PERIOD_CD='DAY'",

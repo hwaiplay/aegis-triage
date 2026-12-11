@@ -52,6 +52,36 @@ class TriageAnalysisOutputTests {
     }
 
     @Test
+    void storedEnglishNarrativeRemainsReadableWithoutTranslation() {
+
+        ObjectNode legacy = valid();
+        legacy.put("summary", "Database connection refused");
+        legacy.put("rootCause", "Connection pool exhaustion is a hypothesis.");
+        legacy.putArray("recommendations").add("Inspect the DataSource connection settings.");
+        parameters(legacy).put("title", "Inspect connection failure")
+                .put("description", "Review the supplied SQLException evidence.");
+        byte[] stored = bytes(legacy);
+        byte[] original = stored.clone();
+        var result = output.validateStored(stored, select(input()).contextJson());
+        assertThat(result.valid()).isTrue();
+        var analysis = result.analysis();
+        assertThat(analysis.schemaVersion()).isEqualTo("1");
+        assertThat(analysis.summary()).isEqualTo("Database connection refused");
+        assertThat(analysis.rootCause()).isEqualTo("Connection pool exhaustion is a hypothesis.");
+        assertThat(analysis.recommendations()).containsExactly("Inspect the DataSource connection settings.");
+        assertThat(analysis.severity().name()).isEqualTo("HIGH");
+        assertThat(analysis.confidence()).isEqualByComparingTo(new BigDecimal("0.62"));
+        assertThat(analysis.evidence()).hasSize(1);
+        assertThat(analysis.evidence().getFirst().stackFrameIndexes()).containsExactly(0);
+        assertThat(analysis.suggestedAction().type()).isEqualTo("CREATE_ISSUE");
+        assertThat(analysis.suggestedAction().targetRef()).isEqualTo("sample-tracker");
+        assertThat(analysis.suggestedAction().parameters().title()).isEqualTo("Inspect connection failure");
+        assertThat(analysis.suggestedAction().parameters().description())
+                .isEqualTo("Review the supplied SQLException evidence.");
+        assertThat(stored).containsExactly(original);
+    }
+
+    @Test
     void validatesAllDeliveredEvidenceAndReturnsImmutableTypedData() {
 
         ObjectNode json = valid();
@@ -365,14 +395,14 @@ class TriageAnalysisOutputTests {
     }
 
     @Test
-    void masksAllDisplayFieldsBeforeReturningOrLoggingValidationResults() {
+    void masksKoreanDisplayFieldsAndPreservesTechnicalIdentifiersBeforeReturningOrLoggingResults() {
 
         ObjectNode json = valid();
-        json.put("summary", "password=synthetic-password");
-        json.put("rootCause", "Bearer synthetic-bearer");
-        parameters(json).put("title", "email=sample@example.invalid")
-                .put("description", "Authorization: Basic synthetic-basic");
-        json.putArray("recommendations").add("https://example.invalid/?token=synthetic-token");
+        json.put("summary", "연결 장애 SQLTransientConnectionException password=synthetic-password");
+        json.put("rootCause", "가설: DataSource 연결 실패 Bearer synthetic-bearer");
+        parameters(json).put("title", "연결 장애 검토 email=sample@example.invalid")
+                .put("description", "DB 연결 설정 확인 Authorization: Basic synthetic-basic");
+        json.putArray("recommendations").add("의존성 상태 확인 https://example.invalid/?token=synthetic-token");
         Logger logger = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
@@ -383,6 +413,15 @@ class TriageAnalysisOutputTests {
             String safe = result.analysis().toString();
             assertThat(safe).contains("***").doesNotContain("synthetic-password", "synthetic-bearer",
                     "sample@example.invalid", "synthetic-basic", "synthetic-token");
+            assertThat(result.analysis().summary()).contains("연결 장애", "SQLTransientConnectionException");
+            assertThat(result.analysis().rootCause()).contains("가설", "DataSource");
+            assertThat(result.analysis().recommendations()).singleElement().asString().contains("의존성 상태 확인");
+            assertThat(result.analysis().suggestedAction().parameters().title()).contains("연결 장애 검토");
+            assertThat(result.analysis().suggestedAction().parameters().description()).contains("DB 연결 설정 확인");
+            assertThat(result.analysis().severity().name()).isEqualTo("HIGH");
+            assertThat(result.analysis().evidence().getFirst().stackFrameIndexes()).containsExactly(0);
+            assertThat(result.analysis().suggestedAction().type()).isEqualTo("CREATE_ISSUE");
+            assertThat(result.analysis().suggestedAction().targetRef()).isEqualTo("sample-tracker");
             assertThat(logs.list).allSatisfy(log -> assertThat(log.getFormattedMessage())
                     .doesNotContain("synthetic-password", "synthetic-bearer", "synthetic-token"));
             json.put("extra", "password=synthetic-invalid");
